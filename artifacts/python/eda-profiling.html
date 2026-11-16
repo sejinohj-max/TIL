@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>프로파일링 리포트 읽는 법</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* VOICE everyday learning: 탐정 수첩의 2권, 자동 보고서를 같이 읽는 시간
+   IDEA 병원 건강검진 결과지: 리포트는 데이터의 검진표, 우리는 그걸 해석하는 의사 탐정
+   PICTURE 맨 위에 리포트 탭 바 모형: 탭을 누르면 그 탭에서 볼 것과 이 리포트의 실제 값이 뜸
+   COLOUR 1권과 같은 흰 바탕+검정, 민트 필드, 빨강 하나
+   TYPE Black Han Sans + Noto Sans KR + JetBrains Mono
+   LAYOUT 노트북: 제목 위, 탭 바 모형 전체 폭 / 폰: 탭이 줄바꿈되고 설명이 아래로 */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1110);--ink:light-dark(#111312,#eef1ef);--muted:light-dark(#5a605d,#a2aaa6);
+--line:light-dark(#e2e5e3,#2a2f2c);--soft:light-dark(#f3f5f4,#171a19);
+--mint:light-dark(#b8f5d0,#163a2a);--mintInk:light-dark(#0a5a38,#9cf0c0);
+--hot:light-dark(#e2362a,#ff7b6f);--hotSoft:light-dark(#ffe1dd,#4a1c18);--hl:light-dark(#fff07a,#5c5414)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(32px,4.5vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+.mintband{background:var(--mint)}
+.softband{background:var(--soft)}
+nav.top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px max(5vw,16px);border-bottom:2px solid var(--ink)}
+nav.top a{color:var(--ink);text-decoration:none;font-weight:700;padding:8px 14px;border-radius:999px;min-height:40px;display:inline-flex;align-items:center}
+nav.top a[aria-current]{background:var(--ink);color:var(--bg)}
+nav.top a:hover{background:var(--soft)}
+nav.top a[aria-current]:hover{background:var(--ink)}
+h1,h2,h3{font-family:"Black Han Sans","Noto Sans KR",sans-serif;font-weight:400;line-height:1.12;letter-spacing:-.01em;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5.6vw,54px)}
+h2{font-size:clamp(28px,3.8vw,40px);margin-bottom:10px}
+h3{font-size:21px;margin-bottom:6px}
+p{margin:0 0 12px}
+.lead{font-size:17px;max-width:70ch;color:var(--muted)}
+.mintband .lead{color:var(--mintInk)}
+.mark{background:linear-gradient(transparent 55%,var(--hl) 55%);padding:0 2px}
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px;background:var(--soft);padding:1px 6px;border-radius:5px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;align-items:start}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.mintband .card{border-color:transparent}
+.btn{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:8px 16px;border-radius:999px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn:hover{background:var(--soft)}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--mint);color:var(--mintInk)}
+.tag.hot{background:var(--hotSoft);color:var(--hot)}
+.small{font-size:14px;color:var(--muted)}
+.scroll{overflow-x:auto}
+/* report mock */
+.mock{margin-top:22px;border:2px solid var(--ink);border-radius:16px;overflow:hidden;background:var(--bg)}
+.mockbar{display:flex;flex-wrap:wrap;gap:4px;padding:10px;background:var(--ink)}
+.mockbar button{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:6px 14px;border:0;border-radius:10px;background:transparent;color:var(--bg);cursor:pointer}
+.mockbar button[aria-pressed=true]{background:var(--mint);color:var(--mintInk)}
+.mockbody{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:0}
+.mockbody>div{padding:22px}
+.mockbody>div+div{background:var(--soft);border-left:1px solid var(--line)}
+.mockbody ul{margin:6px 0 0;padding-left:20px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:10px}
+.stat{background:var(--soft);border-radius:12px;padding:10px 12px}
+.mockbody .stat{background:var(--bg)}
+.stat b{display:block;font-family:"Black Han Sans",sans-serif;font-size:clamp(22px,3vw,30px);font-weight:400;white-space:nowrap}
+.stat span{font-size:13px;color:var(--muted)}
+/* alerts */
+.alerts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}
+.alert{background:var(--bg);border-radius:14px;padding:16px 18px;border:2px solid var(--ink)}
+.alert .ans{display:none;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+.alert.open .ans{display:block}
+/* variable dictionary */
+.vchips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.vchip{font:inherit;font-size:15px;min-height:44px;padding:6px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.vchip.n{border-color:var(--ink)}
+.vchip.c{border-color:var(--mintInk)}
+.vchip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.vchip .w{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--hot);margin-left:6px;vertical-align:middle}
+.vcard{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:24px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:20px}
+.fig{position:relative;min-height:220px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px "Noto Sans KR",sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.cbars{display:flex;flex-direction:column;gap:8px}
+.cbar{display:grid;grid-template-columns:minmax(90px,auto) minmax(0,1fr) 92px;gap:10px;align-items:center;font-size:15px}
+.ctrack{height:26px;background:var(--soft);border-radius:6px;overflow:hidden}
+.ctrack i{display:block;height:100%;background:var(--mintInk);border-radius:6px}
+.cbar .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.memo{border-left:5px solid var(--hot);padding:8px 14px;background:var(--hotSoft);border-radius:0 10px 10px 0;margin-top:12px}
+/* shape meter */
+.meter{position:relative;height:120px;margin-top:18px}
+.meter .axis{position:absolute;left:0;right:0;top:58px;height:4px;background:var(--ink);border-radius:2px}
+.meter .zone{position:absolute;top:44px;height:32px;background:var(--mint);border-radius:8px}
+.meter .pin{position:absolute;top:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;font-size:13px;font-weight:700;white-space:nowrap}
+.meter .pin i{width:16px;height:16px;border-radius:50%;background:var(--ink);margin-top:4px;border:3px solid var(--bg)}
+.meter .pin.hi i{background:var(--hot)}
+.meter .pin.low{top:auto;bottom:0;flex-direction:column-reverse}
+.meter .pin.low i{margin:0 0 4px}
+.mlab{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:4px}
+/* heatmap */
+.heat{display:grid;gap:2px;font-size:12px}
+.heat button{font:inherit;font-size:11px;border:0;padding:0;aspect-ratio:1;border-radius:4px;cursor:pointer;color:var(--ink);font-variant-numeric:tabular-nums}
+.heat button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}
+.heat .hd{font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:flex-end;padding-right:4px;white-space:nowrap;overflow:hidden}
+.heat .hc{writing-mode:vertical-rl;transform:rotate(180deg);justify-content:flex-start;padding:4px 0;height:70px}
+.tbars{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.tbar{display:grid;grid-template-columns:76px minmax(0,1fr) 48px;gap:8px;align-items:center;font-size:14px}
+.tbar .ctrack{height:20px}
+.tbar.top .ctrack i{background:var(--hot)}
+/* sample */
+.samp th,.samp td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.samp th{font-size:13px;color:var(--muted);cursor:help}
+.samp td.t{font-weight:900}
+table{border-collapse:collapse;width:100%}
+/* quiz */
+.q{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-top:14px}
+.q h3{font-family:"Noto Sans KR",sans-serif;font-weight:700;font-size:17px;line-height:1.5}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.opt{font:inherit;font-size:15px;text-align:left;min-height:44px;padding:8px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
+.opt.right{background:var(--mint);border-color:var(--mintInk);color:var(--mintInk);font-weight:700}
+.opt.wrong{background:var(--hotSoft);border-color:var(--hot);color:var(--hot)}
+.fb{margin-top:10px;font-size:15px}
+.score{position:sticky;bottom:12px;margin-top:18px;display:inline-block;background:var(--ink);color:var(--bg);padding:8px 18px;border-radius:999px;font-weight:700}
+.checklist{counter-reset:c;list-style:none;padding:0;margin:14px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.checklist li{background:var(--bg);border-radius:12px;padding:12px 14px 12px 52px;position:relative}
+.checklist li::before{counter-increment:c;content:counter(c);position:absolute;left:12px;top:12px;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:900;font-size:14px}
+@media(max-width:860px){.grid2,.vcard,.mockbody{grid-template-columns:minmax(0,1fr)}.mockbody>div+div{border-left:0;border-top:1px solid var(--line)}}
+@media(max-width:680px){.alerts,.opts,.checklist{grid-template-columns:minmax(0,1fr)}.heat button{font-size:0}.heat .hc{height:56px;font-size:11px}.heat .hd{font-size:11px}.cbar{grid-template-columns:minmax(70px,auto) minmax(0,1fr) 84px;font-size:14px}}
+@media(prefers-reduced-motion:no-preference){.ctrack i,.meter .pin{transition:all .4s ease}}
+</style>
+</head>
+<body>
+<nav class="top" aria-label="페이지">
+  <a href="eda.html">1권 · EDA 탐정 수첩</a>
+  <a href="eda-profiling.html" aria-current="page">2권 · 자동 리포트 읽는 법</a>
+</nav>
+
+<section class="band">
+<div class="wrap">
+<h1>자동 리포트, 건강검진표처럼 읽기</h1>
+<p class="lead" style="margin-top:10px">ydata-profiling이 만든 <b>Heart Disease EDA Report</b>를 같이 해석해요. 리포트는 데이터의 <span class="mark">건강검진 결과지</span>, 우리는 그걸 읽는 의사 탐정이에요. 아래는 실제 리포트의 탭 6개를 본뜬 모형이에요. 탭을 눌러 보세요.</p>
+<div class="mock">
+  <div class="mockbar" role="group" aria-label="리포트 탭" id="tabs"></div>
+  <div class="mockbody"><div id="tabWhat"></div><div id="tabHere"></div></div>
+</div>
+</div>
+</section>
+
+<section class="band mintband" id="alerts-sec">
+<div class="wrap">
+  <h2>경고 4개: 빨간 불이 다 병은 아니에요</h2>
+  <p class="lead">Overview 탭의 Alerts는 "여기 한번 봐!"라는 <b>메모</b>지 "문제 있음" 판정이 아니에요. 카드를 눌러 탐정의 해석을 열어 보세요.</p>
+  <div class="alerts" id="alertBox"></div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+  <h2>변수 사전: 14명의 용의자 신상 카드</h2>
+  <p class="lead">Variables 탭은 변수 하나씩 단변량 분석을 해 준 결과예요. 이름을 누르면 쉬운 뜻, 리포트의 핵심 숫자, 그래프, 탐정 메모가 나와요. 검은 테두리는 수치형, 초록 테두리는 범주형, 빨간 점은 경고가 붙은 변수예요.</p>
+  <div class="vchips" id="vchips"></div>
+  <div class="vcard" id="vcard"></div>
+  <p class="small" style="margin-top:10px">변수 뜻은 UCI 심장병(Cleveland) 데이터셋의 일반적인 정의를 따랐어요. 수업 자료의 정의와 다르면 수업 쪽을 따르세요.</p>
+</div>
+</section>
+
+<section class="band softband">
+<div class="wrap">
+  <h2>수치형 5개의 몸매 비교: 왜도·첨도·변동계수</h2>
+  <p class="lead">리포트의 Descriptive statistics에 나오는 어려운 단어 3개예요. 버튼을 바꿔 가며 다섯 변수가 어디에 서 있는지 보세요.</p>
+  <div class="row" role="group" aria-label="지표" id="shapeBtns">
+    <button class="btn" data-m="skew" aria-pressed="true">왜도 Skewness</button>
+    <button class="btn" data-m="kurt" aria-pressed="false">첨도 Kurtosis</button>
+    <button class="btn" data-m="cv" aria-pressed="false">변동계수 CV</button>
+  </div>
+  <div class="grid2" style="margin-top:12px">
+    <div class="card">
+      <div class="meter" id="meter"></div>
+      <div class="mlab" id="mlab"></div>
+    </div>
+    <div class="card" id="shapeTxt" aria-live="polite"></div>
+  </div>
+</div>
+</section>
+
+<section class="band mintband" id="corr-sec">
+<div class="wrap">
+  <h2>상관 히트맵: 진하게 칠해진 칸이 단서예요</h2>
+  <p class="lead">Correlations 탭의 표를 그대로 옮겼어요. 칸을 누르면 두 변수가 무슨 사이인지 풀어 줘요. 진한 초록은 같이 움직임, 빨강은 반대로 움직임이에요.</p>
+  <div class="grid2">
+    <div class="card"><div class="scroll"><div class="heat" id="heat"></div></div></div>
+    <div>
+      <div class="card" id="pairTxt" aria-live="polite"></div>
+      <div class="card" style="margin-top:14px">
+        <h3>target(심장병)과 친한 순서</h3>
+        <div class="tbars" id="tbars"></div>
+        <p class="small" style="margin:10px 0 0">상위 3개(빨강)가 경고에 뜬 cp, thal과 그 다음 후보 ca예요.</p>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <h3>잠깐! 'Auto' 상관은 섞어찌개예요</h3>
+    <p style="margin:0">ydata-profiling의 Auto는 변수 종류에 맞춰 계산법을 골라 써요. 수치끼리는 순위 기반 상관(스피어만 계열)이라 <b>+ / −</b> 방향이 있고, 범주가 끼면 크래머 V 같은 방법이라 <b>0~1, 방향 없음</b>이에요. 그래서 이 표에서 음수는 수치형 5개 사이에서만 나와요. "cp와 target 0.505"는 관계가 꽤 있다는 뜻이지, "cp 숫자가 클수록 병이 많다"는 뜻이 아니에요. 방향은 교차표나 막대그래프로 따로 확인해야 해요.</p>
+  </div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+  <h2>나머지 세 탭도 30초씩</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3>Interactions</h3>
+      <p>수치형 두 개를 골라 <b>산점도</b>를 그려 주는 탭이에요. 히트맵에서 찾은 단서를 눈으로 확인하는 곳. 이 리포트에선 age와 thalach(−0.384)를 골라 보면 나이가 많을수록 최대 심박수가 내려가는 모양이 보일 거예요.</p>
+      <h3 style="margin-top:14px">Missing values</h3>
+      <p style="margin:0">빈칸 지도예요. 이 리포트는 모든 막대가 꽉 차 있어요(결측 0). 그래도 원본 UCI Cleveland 데이터는 303명이라고 알려져 있는데 여기는 299명이에요. <b>누군가 빈칸 있는 줄을 미리 지웠을 수도</b> 있으니, 노트북의 전처리 코드를 확인해 봐요.</p>
+    </div>
+    <div class="card">
+      <h3>Sample</h3>
+      <p class="small">리포트의 첫 5줄이에요. 열 이름에 마우스를 올리면(폰은 꾹 누르면) 뜻이 나와요. 마지막 target 1이 심장병 있음.</p>
+      <div class="scroll"><table class="samp" id="samp"></table></div>
+      <p class="small" style="margin:10px 0 0">sex, cp는 정수인데 trestbps부터는 145.0처럼 소수점이 붙어 있죠? 불러올 때 일부 열이 실수형으로 바뀐 흔적이에요. ca, thal도 실은 칸 이름이라 리포트가 범주형으로 판단했어요.</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="band softband">
+<div class="wrap">
+  <h2>과제용: 리포트 해석 6단계 체크리스트</h2>
+  <ol class="checklist">
+    <li><b>Overview 숫자 확인</b>: 299명 × 14변수, 결측 0, 중복 0. "왜 0이지?"까지 의심하기</li>
+    <li><b>Alerts 하나씩 판정</b>: 진짜 문제 / 정상 특성 / 오히려 좋은 단서로 분류</li>
+    <li><b>변수 타입 점검</b>: 숫자인데 범주형으로 잡힌 cp, ca, thal 등이 맞게 잡혔나</li>
+    <li><b>분포와 이상치</b>: chol 564, oldpeak 0이 32% 같은 튀는 지점 메모</li>
+    <li><b>target과의 관계 순위</b>: thal, cp, ca, oldpeak, exang, thalach 순. 방향은 따로 확인</li>
+    <li><b>다음 질문 쓰기</b>: "cp=4(무증상)인 사람이 왜 병이 많을까?"처럼 확인할 가설로 마무리</li>
+  </ol>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+  <h2>리포트 해석 테스트</h2>
+  <div id="quiz"></div>
+  <div class="score" id="score">0 / 6</div>
+  <p class="small" style="margin-top:22px">모든 숫자는 업로드한 report.html(ydata-profiling v4.20.0, 2026-11-16 생성)에서 가져왔어요.</p>
+</div>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt=v=>Number(v).toLocaleString('ko-KR',{maximumFractionDigits:2});
+
+/* ---------- data from report ---------- */
+const NUM={
+ age:{k:'나이',u:'세',q:[29,40,48,56,61,68,77],mean:54.52,sd:9.03,skew:-0.21,kurt:-0.52,cv:0.17,memo:'29~77세, 가운데 50%가 48~61세. 평균(54.5)과 중앙값(56)이 가까워서 거의 좌우대칭이에요. 심장병 데이터라 중장년층이 많아요.'},
+ trestbps:{k:'쉴 때 혈압',u:'mmHg',q:[94,108,120,130,140,160.4,200],mean:131.72,sd:17.75,skew:0.70,kurt:0.80,cv:0.13,memo:'120, 130, 140이 가장 많아요. 사람이 혈압을 10 단위로 반올림해 적은 흔적이에요. 박스플롯 기준(140+1.5×20=170)을 넘는 값들이 이상치 후보예요.'},
+ chol:{k:'콜레스테롤',u:'mg/dl',q:[100,174.9,211,242,275.5,327.3,564],mean:246.79,sd:52.53,skew:1.03,kurt:4.35,cv:0.21,memo:'최댓값 564가 혼자 멀리 있어요(2등은 417). 275.5+1.5×64.5≈372를 넘는 394, 407, 409, 417, 564 다섯 명이 이상치 후보. 오른쪽 꼬리가 길어서 평균이 중앙값보다 커요.'},
+ thalach:{k:'최대 심박수',u:'회/분',q:[71,107.8,132.5,152,165.5,182,202],mean:149.33,sd:23.12,skew:-0.53,kurt:-0.09,cv:0.15,memo:'왼쪽(낮은 값) 꼬리가 조금 길어요. 운동 검사에서 심박수가 잘 안 올라가는 사람들이 있다는 뜻. target과 0.412로 꽤 친해요.'},
+ oldpeak:{k:'운동 후 ST 하강',u:'mm',q:[0,0,0,0.8,1.6,3.4,6.2],mean:1.06,sd:1.16,skew:1.24,kurt:1.52,cv:1.10,memo:'0이 96명(32.1%)! 그래서 최솟값, 5%, Q1이 전부 0이에요. 경고가 떴지만 결측이 아니라 "하강 없음"이라는 진짜 0일 가능성이 커요. CV가 1.1로 다섯 중 압도적으로 들쭉날쭉.'}
+};
+const CAT={
+ sex:{k:'성별',c:[['1 (남)',203],['0 (여)',96]],memo:'남성이 68%로 두 배 넘게 많아요. 결과를 해석할 때 "여성 데이터는 적다"는 한계를 기억해요.'},
+ cp:{k:'가슴 통증 유형',c:[['4 무증상',144],['3 비협심성 통증',83],['2 비전형 협심증',49],['1 전형 협심증',23]],warn:1,memo:'숫자 1~4는 크기가 아니라 통증 종류 이름표예요. 그래서 범주형. 의외로 4(무증상)가 제일 많고 target과의 관계도 강해요. 다음 질문거리!'},
+ fbs:{k:'공복 혈당 > 120',c:[['0.0 아니오',256],['1.0 예',43]],memo:'86%가 "아니오". 한쪽으로 크게 쏠려 있고 target과의 상관도 0이에요. 단서로는 약해 보여요.'},
+ restecg:{k:'쉴 때 심전도',c:[['0.0 정상',149],['2.0 좌심실 비대',146],['1.0 ST-T 이상',4]],memo:'1번 칸은 단 4명(1.3%). 이렇게 아주 작은 칸은 나중에 다른 칸과 합칠지 고민해요.'},
+ exang:{k:'운동하면 협심증',c:[['0.0 아니오',200],['1.0 예',99]],memo:'세 명 중 한 명꼴로 운동 중 가슴 통증. target과 0.417, cp와 0.452로 친해요.'},
+ slope:{k:'ST 기울기',c:[['1.0 오르막',139],['2.0 평평',139],['3.0 내리막',21]],memo:'1과 2가 정확히 139명씩 동점. 3(내리막)은 21명뿐이에요.'},
+ ca:{k:'혈관 조영 개수',c:[['0',176],['1',65],['2',38],['3',20]],memo:'형광 투시로 보인 주요 혈관 수(0~3). 59%가 0개. target과 0.475로 3번째로 친해요.'},
+ thal:{k:'탈륨 검사 결과',c:[['3.0 정상',164],['7.0 가역적 결손',117],['6.0 고정 결손',18]],warn:1,memo:'3, 6, 7이라는 이상한 숫자는 그냥 결과 코드예요. target과 0.525로 1등 단서!'},
+ target:{k:'심장병 여부 (정답)',c:[['0 없음',160],['1 있음',139]],warn:1,memo:'53.5% 대 46.5%로 꽤 균형 잡혀 있어요. 정답 비율이 비슷하면 나중에 모델을 평가하기 편해요.'}
+};
+const ORDER=['age','sex','cp','trestbps','chol','fbs','restecg','thalach','exang','oldpeak','slope','ca','thal','target'];
+const KO=Object.fromEntries(ORDER.map(v=>[v,(NUM[v]||CAT[v]).k]));
+
+/* ---------- tabs ---------- */
+const TABS=[
+ ['Overview','전체 검진 요약',['데이터 크기: 변수 몇 개, 관측치(줄) 몇 개','빈칸(Missing)과 중복 줄(Duplicate)이 몇 %','변수 타입: 수치형 vs 범주형 개수','Alerts: 리포트가 찍어 준 주의 메모'],
+  ()=>`<div class="figs">${[['변수',14],['관측치',299],['결측 셀','0%'],['중복 줄','0%'],['수치형',5],['범주형',9]].map(([a,b])=>`<div class="stat"><span>${a}</span><b>${b}</b></div>`).join('')}</div><p class="small" style="margin:12px 0 0">경고 4개: 높은 상관 3개 + oldpeak의 0이 32.1%. 분석에 걸린 시간은 3.16초.</p>`],
+ ['Variables','변수별 정밀 검사',['수치형: 평균, 최소·최대, 분위수, 표준편차, 왜도, 첨도, 히스토그램','범주형: 칸마다 몇 명, 몇 %','Extreme values: 가장 작은/큰 값 10개씩 (이상치 찾기용)'],
+  ()=>`<p><b>chol</b>을 예로 들면: 평균 246.8, 중앙값 242, 최댓값 <b style="color:var(--hot)">564</b>. 큰 값 쪽 Extreme values를 보면 564 다음이 417이라 혼자 멀리 떨어져 있어요.</p><p style="margin:0"><a href="#vdict" style="color:var(--ink);font-weight:700">아래 변수 사전에서 14개 전부 보기</a></p>`],
+ ['Interactions','두 변수 산점도',['수치형 둘을 골라 X축·Y축에 찍은 그래프','같이 오르는지, 반대로 가는지, 무관한지 눈으로 확인'],
+  ()=>`<p>이 리포트에선 수치형 5개(age, trestbps, chol, thalach, oldpeak)끼리 조합이 나와요.</p><p style="margin:0">추천 조합: <b>age × thalach</b>. 상관 −0.384로 나이 들수록 최대 심박수가 낮아지는 모양을 볼 수 있어요.</p>`],
+ ['Correlations','관계 강도표',['모든 변수 쌍의 상관을 색칠한 히트맵 + 표','진한 칸 = 강한 관계. 특히 target 줄을 먼저 보기'],
+  ()=>`<p>target과 가장 친한 변수: <b>thal 0.525</b>, <b>cp 0.505</b>, <b>ca 0.475</b>.</p><p style="margin:0">거의 무관한 변수: chol 0.000, fbs 0.000, trestbps 0.020. <a href="#corr-sec" style="color:var(--ink);font-weight:700">히트맵 직접 눌러보기</a></p>`],
+ ['Missing values','빈칸 지도',['열마다 값이 몇 개 채워져 있는지 막대(Count)','어디에 빈칸이 모여 있는지 그림(Matrix)'],
+  ()=>`<p>14개 열 모두 299개 꽉 참. 빈칸 0.</p><p style="margin:0">좋은 소식 같지만 "원래 없었나, 누가 지웠나?"를 꼭 확인. 지웠다면 몇 명이 왜 빠졌는지가 분석 한계가 돼요.</p>`],
+ ['Sample','실제 데이터 맛보기',['First rows: 처음 10줄, Last rows: 마지막 10줄','숫자 형식, 이상한 표기, 단위를 눈으로 확인'],
+  ()=>`<p>첫 줄: 63세 남성(sex 1), 통증 유형 1, 혈압 145, 콜레스테롤 233, target <b>0</b>(심장병 없음).</p><p style="margin:0">정수와 소수(145.0)가 섞여 있는 게 보이죠? 자료형 점검 포인트예요.</p>`]
+];
+function drawTab(i){
+ $('#tabs').innerHTML=TABS.map((t,j)=>`<button data-i="${j}" aria-pressed="${i===j}">${t[0]}</button>`).join('');
+ const t=TABS[i];
+ $('#tabWhat').innerHTML=`<span class="tag">${t[1]}</span><h3 style="margin-top:8px">이 탭에서 볼 것</h3><ul>${t[2].map(x=>`<li>${x}</li>`).join('')}</ul>`;
+ $('#tabHere').innerHTML=`<h3>이 리포트에서는</h3>${t[3]()}`;
+ document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>drawTab(+b.dataset.i)));
+}
+drawTab(0);
+
+/* ---------- alerts ---------- */
+const AL=[
+ ['High correlation','cp가 target과 전체적으로 상관이 높음','<b>판정: 좋은 단서</b>. 정답(target)과 관련이 큰 변수는 예측에 쓸모 있어요. 다만 방향은 모르니 cp 종류별 심장병 비율을 막대그래프로 확인해요.'],
+ ['High correlation','target이 cp 외 1개 변수와 상관이 높음','<b>판정: 같은 이야기의 반대편</b>. 나머지 1개는 thal이에요. target 입장에서 쓴 같은 경고라 따로 걱정할 필요 없어요.'],
+ ['High correlation','thal이 target과 전체적으로 상관이 높음','<b>판정: 1등 단서</b>(0.525). 입력 변수끼리 너무 비슷하면(다중공선성) 문제지만, 입력과 정답 사이 상관은 반가운 신호예요.'],
+ ['Zeros','oldpeak의 96개(32.1%)가 0','<b>판정: 정상일 가능성 높음</b>. ST 하강이 "없다"는 뜻의 진짜 0이에요. 결측을 0으로 채운 거라면 문제니까 데이터 설명서로 확인하고, 0인 사람과 아닌 사람의 심장병 비율을 비교해 봐요.']
+];
+$('#alertBox').innerHTML=AL.map((a,i)=>`<button class="alert" data-i="${i}" style="font:inherit;color:inherit;text-align:left;cursor:pointer" aria-expanded="false"><span class="tag hot">${a[0]}</span><h3 style="margin-top:8px">${a[1]}</h3><span class="small">눌러서 해석 보기</span><div class="ans">${a[2]}</div></button>`).join('');
+document.querySelectorAll('.alert').forEach(b=>b.addEventListener('click',()=>{const o=b.classList.toggle('open');b.setAttribute('aria-expanded',o)}));
+
+/* ---------- variable dictionary ---------- */
+let curV='chol';
+function drawChips(){
+ $('#vchips').innerHTML=ORDER.map(v=>`<button class="vchip ${NUM[v]?'n':'c'}" data-v="${v}" aria-pressed="${v===curV}">${v}${(CAT[v]&&CAT[v].warn)||v==='oldpeak'?'<span class="w" aria-label="경고"></span>':''}</button>`).join('');
+ document.querySelectorAll('.vchip').forEach(b=>b.addEventListener('click',()=>{curV=b.dataset.v;drawChips();drawV()}));
+}
+let boxD=null;
+function drawBox(){
+ const s=$('#vbox');if(!s||!boxD)return;const W=s.clientWidth,H=s.clientHeight;if(!W)return;
+ const q=boxD.q,L=16,R=16,lo=q[0],hi=q[6],x=v=>L+(W-L-R)*(v-lo)/(hi-lo||1),y=H/2,ink=css('--ink'),hot=css('--hot');
+ let g=`<line x1="${x(q[1])}" x2="${x(q[5])}" y1="${y}" y2="${y}" stroke="${ink}" stroke-width="2"/>`;
+ g+=`<rect x="${x(q[2])}" y="${y-28}" width="${Math.max(3,x(q[4])-x(q[2]))}" height="56" rx="5" fill="${css('--mint')}" stroke="${ink}" stroke-width="2"/>`;
+ g+=`<line x1="${x(q[3])}" x2="${x(q[3])}" y1="${y-28}" y2="${y+28}" stroke="${ink}" stroke-width="4"/>`;
+ [q[1],q[5]].forEach(v=>g+=`<line x1="${x(v)}" x2="${x(v)}" y1="${y-10}" y2="${y+10}" stroke="${ink}" stroke-width="2"/>`);
+ g+=`<circle cx="${x(q[0])}" cy="${y}" r="6" fill="${ink}"/><circle cx="${x(q[6])}" cy="${y}" r="7" fill="${hot}"/>`;
+ g+=`<line x1="${x(boxD.mean)}" x2="${x(boxD.mean)}" y1="${y+34}" y2="${y+46}" stroke="${hot}" stroke-width="3"/>`;
+ g+=`<text x="${x(q[0])}" y="${y-40}" text-anchor="start">최소 ${fmt(q[0])}</text><text x="${x(q[6])}" y="${y-40}" text-anchor="end">최대 ${fmt(q[6])}</text>`;
+ g+=`<text x="${x(q[3])}" y="${y+66}" text-anchor="middle">중앙값 ${fmt(q[3])}</text>`;
+ g+=`<text x="${Math.max(40,Math.min(W-40,x(boxD.mean)))}" y="${y+86}" text-anchor="middle" fill="${hot}">평균 ${fmt(boxD.mean)}</text>`;
+ s.innerHTML=g;
+}
+function drawV(){
+ const v=curV;
+ if(NUM[v]){const d=NUM[v];boxD=d;
+  $('#vcard').innerHTML=`<div><span class="tag">수치형 · Real number</span><h3 style="margin-top:8px">${v} = ${d.k}</h3><div class="figs" style="margin-top:10px">${[['평균',d.mean],['중앙값',d.q[3]],['표준편차',d.sd],['IQR',d.q[4]-d.q[2]]].map(([a,b])=>`<div class="stat"><span>${a}</span><b>${fmt(b)}</b></div>`).join('')}</div><p class="small" style="margin:8px 0 0">단위 ${d.u} · 5% 지점 ${fmt(d.q[1])} · 95% 지점 ${fmt(d.q[5])} · 왜도 ${d.skew} · 첨도 ${d.kurt}</p></div><div><div class="fig"><svg id="vbox" role="img" aria-label="${v} 박스플롯"></svg></div><p class="small" style="margin:0">수염은 5%~95% 지점, 상자는 Q1~Q3, 빨간 점은 최댓값</p><div class="memo">${d.memo}</div></div>`;
+  drawBox();
+ }else{const d=CAT[v],tot=d.c.reduce((a,b)=>a+b[1],0),mx=Math.max(...d.c.map(c=>c[1]));boxD=null;
+  $('#vcard').innerHTML=`<div><span class="tag">범주형 · Categorical</span>${d.warn?' <span class="tag hot">High correlation</span>':''}<h3 style="margin-top:8px">${v} = ${d.k}</h3><div class="figs" style="margin-top:10px"><div class="stat"><span>칸 개수</span><b>${d.c.length}</b></div><div class="stat"><span>결측</span><b>0</b></div></div><div class="memo">${d.memo}</div></div><div class="cbars">${d.c.map(([a,b])=>`<div class="cbar"><span>${a}</span><div class="ctrack"><i style="width:${b/mx*100}%"></i></div><span class="v">${b}명 · ${(b/tot*100).toFixed(1)}%</span></div>`).join('')}</div>`;
+ }
+}
+new ResizeObserver(drawBox).observe($('#vcard'));
+drawChips();drawV();
+document.querySelector('#vchips').parentElement.id='vdict';
+
+/* ---------- shape meter ---------- */
+const SH={
+ skew:{min:-1.5,max:1.5,zone:[-0.5,0.5],ends:['← 왼쪽 꼬리 김','오른쪽 꼬리 김 →'],hi:v=>Math.abs(v)>=1,
+  txt:'<h3>왜도 = 어느 쪽으로 기울었나</h3><p>0이면 좌우대칭, <b>+면 큰 값 쪽 꼬리</b>가 길고(평균 > 중앙값), −면 작은 값 쪽 꼬리가 길어요. 민트 구간(±0.5)은 "거의 대칭"으로 봐요.</p><p style="margin:0"><b>chol(1.03)과 oldpeak(1.24)</b>이 오른쪽으로 많이 치우쳤어요. 소수의 아주 큰 값이 있다는 뜻이라 나중에 로그 변환 같은 처리를 고민하게 돼요. age(−0.21)는 거의 대칭.</p>'},
+ kurt:{min:-1,max:5,zone:[-0.5,0.5],ends:['납작','뾰족·꼬리 두꺼움 →'],hi:v=>v>=2,
+  txt:'<h3>첨도 = 꼬리가 얼마나 두꺼운가</h3><p>리포트는 정규분포를 0으로 맞춘 값(초과 첨도)을 보여줘요. <b>클수록 극단값이 자주</b> 나오는 분포, 음수면 납작하고 꼬리가 얇은 분포예요.</p><p style="margin:0"><b>chol이 4.35로 압도적</b>. 564 같은 극단값이 꼬리를 두껍게 만든 거예요. 첨도가 튀면 "이상치부터 보자"는 신호예요.</p>'},
+ cv:{min:0,max:1.2,zone:[0,0.3],ends:['고르게 모임','들쭉날쭉 →'],hi:v=>v>=0.5,
+  txt:'<h3>변동계수 CV = 표준편차 ÷ 평균</h3><p>단위가 다른 변수끼리 "누가 더 퍼져 있나"를 비교하는 자예요. 혈압(mmHg)과 나이(세)는 표준편차로 직접 비교가 안 되니까 평균으로 나눠서 맞춰요.</p><p style="margin:0">대부분 0.13~0.21인데 <b>oldpeak만 1.10</b>. 평균 1.06에 비해 값이 엄청 들쭉날쭉해요. 0이 32%나 되는 게 큰 이유예요.</p>'}
+};
+let mode='skew';
+function drawMeter(){
+ const m=SH[mode],P=v=>((Math.max(m.min,Math.min(m.max,v))-m.min)/(m.max-m.min))*100;
+ const vs=Object.entries(NUM).map(([k,d])=>[k,d[mode]]).sort((a,b)=>a[1]-b[1]);
+ $('#meter').innerHTML=`<div class="zone" style="left:${P(m.zone[0])}%;width:${P(m.zone[1])-P(m.zone[0])}%"></div><div class="axis"></div>`+vs.map(([k,v],i)=>`<div class="pin${m.hi(v)?' hi':''}${i%2?' low':''}" style="left:${Math.max(6,Math.min(94,P(v)))}%">${k} ${v}<i></i></div>`).join('');
+ $('#mlab').innerHTML=`<span>${m.ends[0]}</span><span>${m.ends[1]}</span>`;
+ $('#shapeTxt').innerHTML=m.txt;
+ document.querySelectorAll('#shapeBtns .btn').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
+}
+document.querySelectorAll('#shapeBtns .btn').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.m;drawMeter()}));
+drawMeter();
+
+/* ---------- heatmap ---------- */
+const HV=['age','ca','chol','cp','exang','fbs','oldpeak','restecg','sex','slope','target','thal','thalach','trestbps'];
+const M=[
+[1,.230,.184,.112,.092,.039,.249,.199,0,0,.271,.079,-.384,.295],
+[.230,1,.098,.153,.172,.130,.226,.063,.088,.088,.475,.159,.157,.055],
+[.184,.098,1,0,0,0,.018,.133,.199,0,0,0,-.024,.141],
+[.112,.153,0,1,.452,.091,.167,.065,.116,.188,.505,.242,.217,.115],
+[.092,.172,0,.452,1,0,.290,.012,.129,.274,.417,.325,.398,.090],
+[.039,.130,0,.091,0,1,0,.026,0,.081,0,.067,0,.106],
+[.249,.226,.018,.167,.290,0,1,.359,0,.439,.423,.298,-.439,.156],
+[.199,.063,.133,.065,.012,.026,.359,1,.075,.099,.151,0,.062,.180],
+[0,.088,.199,.116,.129,0,0,.075,1,0,.269,.387,.178,0],
+[0,.088,0,.188,.274,.081,.439,.099,0,1,.379,.225,.307,0],
+[.271,.475,0,.505,.417,0,.423,.151,.269,.379,1,.525,.412,.020],
+[.079,.159,0,.242,.325,.067,.298,0,.387,.225,.525,1,.222,.059],
+[-.384,.157,-.024,.217,.398,0,-.439,.062,.178,.307,.412,.222,1,-.050],
+[.295,.055,.141,.115,.090,.106,.156,.180,0,0,.020,.059,-.050,1]];
+let sel=[10,11];
+const band=a=>a<.2?'거의 없음':a<.4?'약함':a<.6?'있음':a<.8?'강함':'매우 강함';
+function cellBg(v){const a=Math.abs(v);if(a===1)return 'var(--ink)';return `color-mix(in srgb, ${v<0?'var(--hot)':'var(--mintInk)'} ${Math.round(a*100)}%, var(--bg))`}
+function drawHeat(){
+ const n=HV.length;$('#heat').style.gridTemplateColumns=`minmax(58px,auto) repeat(${n},minmax(18px,1fr))`;
+ let g='<div></div>'+HV.map(h=>`<div class="hd hc">${h}</div>`).join('');
+ M.forEach((r,i)=>{g+=`<div class="hd">${HV[i]}</div>`+r.map((v,j)=>{const a=Math.abs(v),dark=a>=.45&&i!==j;return `<button data-i="${i}" data-j="${j}" aria-pressed="${sel[0]===i&&sel[1]===j}" aria-label="${HV[i]}와 ${HV[j]} ${v}" style="background:${cellBg(v)};${dark||i===j?'color:var(--bg)':''}">${i===j?'':v.toFixed(2).replace('0.','.')}</button>`}).join('')});
+ $('#heat').innerHTML=g;
+ document.querySelectorAll('#heat button').forEach(b=>b.addEventListener('click',()=>{sel=[+b.dataset.i,+b.dataset.j];drawHeat()}));
+ const [i,j]=sel,v=M[i][j],A=HV[i],B=HV[j],bothNum=NUM[A]&&NUM[B];
+ let t;
+ if(i===j)t=`<h3>${A} × ${A}</h3><p style="margin:0">자기 자신과의 상관은 늘 1이에요. 대각선은 그냥 넘어가요.</p>`;
+ else t=`<span class="tag${Math.abs(v)>=.4?' hot':''}">관계 ${band(Math.abs(v))}</span><h3 style="margin-top:8px">${A}(${KO[A]}) × ${B}(${KO[B]}) = ${v.toFixed(3)}</h3><p style="margin:0">${bothNum?(v<0?`둘 다 수치형이라 방향이 있어요. <b>−</b>이니까 ${KO[A]}가 클수록 ${KO[B]}는 작아지는 경향.`:`둘 다 수치형이고 <b>+</b>예요. ${KO[A]}가 클수록 ${KO[B]}도 커지는 경향.`):`범주형이 끼어 있어서 <b>방향 없이 세기만</b> 나타낸 값이에요. "관련이 ${band(Math.abs(v))}" 정도로만 읽고, 방향은 교차표로 확인해요.`}${Math.abs(v)<.2?' 사실상 따로 노는 사이예요.':''}</p>`;
+ $('#pairTxt').innerHTML=t;
+}
+drawHeat();
+const ti=HV.indexOf('target'),tr=HV.map((h,j)=>[h,M[ti][j]]).filter(x=>x[0]!=='target').sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+$('#tbars').innerHTML=tr.map(([h,v],k)=>`<div class="tbar${k<3?' top':''}"><span><b>${h}</b></span><div class="ctrack"><i style="width:${Math.abs(v)/.6*100}%"></i></div><span style="text-align:right;font-variant-numeric:tabular-nums">${v.toFixed(2)}</span></div>`).join('');
+
+/* ---------- sample ---------- */
+const SC=['age','sex','cp','trestbps','chol','fbs','restecg','thalach','exang','oldpeak','slope','ca','thal','target'];
+const SR=[[63,1,1,'145.0','233.0','1.0','2.0','150.0','0.0',2.3,'3.0','0.0','6.0',0],[67,1,4,'160.0','286.0','0.0','2.0','108.0','1.0',1.5,'2.0','3.0','3.0',1],[67,1,4,'120.0','229.0','0.0','2.0','129.0','1.0',2.6,'2.0','2.0','7.0',1],[37,1,3,'130.0','250.0','0.0','0.0','187.0','0.0',3.5,'3.0','0.0','3.0',0],[41,0,2,'130.0','204.0','0.0','2.0','172.0','0.0',1.4,'1.0','0.0','3.0',0]];
+$('#samp').innerHTML=`<thead><tr>${SC.map(c=>`<th title="${KO[c]}">${c}</th>`).join('')}</tr></thead><tbody>${SR.map(r=>`<tr>${r.map((v,i)=>`<td class="${i===13?'t':''}">${v}</td>`).join('')}</tr>`).join('')}</tbody>`;
+
+/* ---------- quiz ---------- */
+const Q=[
+ ['리포트 Alerts에 "High correlation"이 떴다. 가장 알맞은 생각은?',['바로 그 변수를 삭제','주의 메모일 뿐, 진짜 문제인지 단서인지 직접 판단','리포트가 고장 남','데이터 전체를 다시 수집'],1,'경고는 판정이 아니라 "여기 봐" 메모예요. 입력과 target의 높은 상관은 오히려 좋은 단서예요.'],
+ ['oldpeak의 0이 32.1%다. 탐정이 먼저 할 일은?',['0을 전부 평균으로 바꾸기','0이 "하강 없음"인지 "결측을 0으로 채운 것"인지 확인','oldpeak 열 삭제','그냥 무시'],1,'의미 있는 0인지 빈칸을 숨긴 0인지에 따라 처리가 완전히 달라져요.'],
+ ['chol의 왜도 1.03, 첨도 4.35가 말해주는 것은?',['완벽한 정규분포','큰 값 쪽 꼬리가 길고 극단값이 있다','값이 전부 똑같다','결측이 많다'],1,'왜도 +는 오른쪽 꼬리, 높은 첨도는 극단값(564!)이 있다는 신호예요.'],
+ ['이 리포트에서 target과 상관이 가장 높은 변수는?',['chol','thal','fbs','trestbps'],1,'thal 0.525가 1등, cp 0.505, ca 0.475가 뒤따라요.'],
+ ['cp와 target의 상관 0.505. 올바른 해석은?',['cp 숫자가 클수록 병이 많다','관련이 꽤 있지만 방향은 이 숫자만으로 모른다','cp가 병의 원인이다','관계가 거의 없다'],1,'범주형이 낀 Auto 상관은 방향 없는 0~1 값이에요. 방향은 교차표로, 원인은 더더욱 따로 따져야 해요.'],
+ ['단위가 다른 혈압과 나이 중 누가 더 들쭉날쭉한지 비교하려면?',['표준편차 비교','변동계수(CV) 비교','최댓값 비교','개수 비교'],1,'CV = 표준편차 ÷ 평균이라 단위가 사라져서 공정하게 비교할 수 있어요.']
+];
+let got=0,done=0;
+$('#quiz').innerHTML=Q.map((x,i)=>`<div class="q" data-i="${i}"><h3>Q${i+1}. ${x[0]}</h3><div class="opts">${x[1].map((o,j)=>`<button class="opt" data-j="${j}">${o}</button>`).join('')}</div><p class="fb" aria-live="polite"></p></div>`).join('');
+document.querySelectorAll('.q').forEach(box=>{
+ const x=Q[+box.dataset.i];
+ box.querySelectorAll('.opt').forEach(b=>b.addEventListener('click',()=>{
+  if(box.dataset.done)return;box.dataset.done=1;done++;
+  const j=+b.dataset.j,ok=j===x[2];if(ok)got++;
+  box.querySelectorAll('.opt')[x[2]].classList.add('right');if(!ok)b.classList.add('wrong');
+  box.querySelector('.fb').innerHTML=(ok?'<b>정답!</b> ':'<b>아깝다!</b> ')+x[3];
+  $('#score').textContent=`${got} / ${Q.length}`+(done===Q.length?(got>=5?' · 리포트 해독 마스터':' · 한 번 더 읽어봐요'):'');
+ }));
+});
+}
+</script>
+</body>
+</html>

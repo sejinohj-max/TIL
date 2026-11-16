@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EDA 데이터 탐정 수첩</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* VOICE everyday learning: 중학생도 웃으며 읽는 탐정 놀이, 그래도 내용은 강의 전부
+   IDEA 탐정 사건 수첩: 데이터는 용의자, EDA는 수사, 그래프는 돋보기
+   PICTURE 맨 위에 '수상한 출석부' 표: 버튼 누르면 결측·이상치·중복·형식오류가 형광펜으로 잡힘
+   COLOUR 흰 바탕+검정 잉크, 민트 필드(단서), 빨강(문제 발견) 하나
+   TYPE Black Han Sans 제목 + Noto Sans KR 본문 + JetBrains Mono 코드
+   LAYOUT 노트북: 제목 위, 표(왼)+민트 해설(오) / 폰: 제목, 표, 버튼, 해설 순으로 쌓기 */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1110);--ink:light-dark(#111312,#eef1ef);--muted:light-dark(#5a605d,#a2aaa6);
+--line:light-dark(#e2e5e3,#2a2f2c);--soft:light-dark(#f3f5f4,#171a19);
+--mint:light-dark(#b8f5d0,#163a2a);--mintInk:light-dark(#0a5a38,#9cf0c0);
+--hot:light-dark(#e2362a,#ff7b6f);--hotSoft:light-dark(#ffe1dd,#4a1c18);--hl:light-dark(#fff07a,#5c5414)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(32px,4.5vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+.mintband{background:var(--mint)}
+.softband{background:var(--soft)}
+h1,h2,h3{font-family:"Black Han Sans","Noto Sans KR",sans-serif;font-weight:400;line-height:1.12;letter-spacing:-.01em;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5.6vw,54px)}
+h2{font-size:clamp(28px,3.8vw,40px);margin-bottom:10px}
+h3{font-size:21px;margin-bottom:6px}
+p{margin:0 0 12px}
+.lead{font-size:17px;max-width:68ch;color:var(--muted)}
+.mark{background:linear-gradient(transparent 55%,var(--hl) 55%);padding:0 2px}
+code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+code{background:var(--soft);padding:1px 6px;border-radius:5px}
+pre{background:light-dark(#121413,#050606);color:#e9f5ee;padding:16px 18px;border-radius:12px;overflow-x:auto;line-height:1.6;margin:10px 0 0}
+pre .c{color:#8fd9ae}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;align-items:start}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.mintband .card{border-color:transparent}
+.btn{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:8px 16px;border-radius:999px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn:hover{background:var(--soft)}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.btn:focus-visible,.opt:focus-visible,.stn:focus-visible,.chip:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--mint);color:var(--mintInk)}
+.tag.hot{background:var(--hotSoft);color:var(--hot)}
+.small{font-size:14px;color:var(--muted)}
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;margin-top:22px;align-items:stretch}
+.sheet{border:2px solid var(--ink);border-radius:14px;padding:16px;background:var(--bg)}
+.sheet .scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+.sheet th,.sheet td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.sheet th{font-size:14px;color:var(--muted);font-weight:700}
+.sheet td.n{text-align:right;font-variant-numeric:tabular-nums}
+.sheet td.on{background:var(--hotSoft);color:var(--hot);font-weight:900;box-shadow:inset 0 0 0 2px var(--hot)}
+.sheet tr.dup td{background:var(--hotSoft)}
+.clue{background:var(--mint);border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:10px}
+.clue .big{font-family:"Black Han Sans",sans-serif;font-size:26px;line-height:1.2;color:var(--mintInk)}
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}
+.step{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px}
+.num{width:52px;height:52px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-family:"Black Han Sans",sans-serif;font-size:22px}
+.step .ex{font-size:14px;background:var(--soft);border-radius:8px;padding:6px 10px;margin-top:6px}
+/* crisp */
+.route{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:22px 0 14px}
+.route::before{content:"";position:absolute;left:6%;right:6%;top:30px;height:6px;background:var(--ink);border-radius:3px}
+.stn{position:relative;font:inherit;background:none;border:0;color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 2px;text-align:center}
+.stn .dot{width:66px;height:66px;border-radius:50%;background:var(--bg);border:5px solid var(--ink);display:grid;place-items:center;font-weight:900;font-size:20px}
+.stn[aria-pressed=true] .dot{background:var(--hot);border-color:var(--hot);color:#fff}
+.stn b{font-size:14px;line-height:1.3}
+.stn span{font-size:13px;color:var(--muted)}
+.panel{background:var(--bg);border-radius:14px;padding:20px 22px;min-height:180px}
+.panel ul{margin:6px 0 0;padding-left:20px}
+details{background:var(--bg);border-radius:14px;padding:14px 20px;margin-top:14px}
+summary{cursor:pointer;font-weight:700;min-height:32px}
+.drift{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.drift div{border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:15px}
+/* sort game */
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.chip{font:inherit;font-size:15px;min-height:44px;padding:6px 14px;border-radius:12px;border:2px dashed var(--muted);background:var(--bg);color:var(--ink);cursor:pointer;text-align:left}
+.chip small{display:block;font-size:13px;color:var(--muted)}
+.chip.cat{border:2px solid var(--mintInk);background:var(--mint)}
+.chip.num{border:2px solid var(--ink);background:var(--soft)}
+.chip.ok{box-shadow:0 0 0 3px var(--mintInk)}
+.chip.no{box-shadow:0 0 0 3px var(--hot)}
+/* lab */
+.lab{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;margin-top:16px}
+.fig{position:relative;min-height:320px;background:var(--bg);border:1px solid var(--line);border-radius:14px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px "Noto Sans KR",sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{background:var(--soft);border-radius:12px;padding:10px 12px}
+.stat b{display:block;font-family:"Black Han Sans",sans-serif;font-size:clamp(22px,3vw,28px);font-weight:400;white-space:nowrap}
+.stat span{font-size:13px;color:var(--muted)}
+input[type=range]{width:100%;accent-color:var(--hot);height:44px}
+label{font-weight:700}
+.verdict{border-left:5px solid var(--hot);padding:8px 14px;background:var(--hotSoft);border-radius:0 10px 10px 0;margin-top:12px}
+/* zoo */
+.zoo{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:16px}
+.zoo .card svg{width:100%;height:110px;display:block;margin-bottom:8px}
+.ztype{font-size:13px;color:var(--muted)}
+/* bars */
+.bars{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.bar{display:grid;grid-template-columns:150px minmax(0,1fr) 64px;gap:10px;align-items:center;font-size:15px}
+.track{position:relative;height:26px;background:var(--soft);border-radius:6px}
+.track i{position:absolute;top:0;bottom:0;border-radius:6px}
+.track::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+.xtab{width:100%;font-variant-numeric:tabular-nums}
+.xtab th,.xtab td{border:1px solid var(--line);padding:8px;text-align:center}
+.xtab th{background:var(--soft);font-size:14px}
+.methods th,.methods td{border-bottom:1px solid var(--line);padding:10px 8px;text-align:left;vertical-align:top}
+/* rules + quiz */
+.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px}
+.rules .card{border:2px solid var(--ink)}
+.q{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-top:14px}
+.q h3{font-family:"Noto Sans KR",sans-serif;font-weight:700;font-size:17px;line-height:1.5}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.opt{font:inherit;font-size:15px;text-align:left;min-height:44px;padding:8px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
+.opt.right{background:var(--mint);border-color:var(--mintInk);color:var(--mintInk);font-weight:700}
+.opt.wrong{background:var(--hotSoft);border-color:var(--hot);color:var(--hot)}
+.fb{margin-top:10px;font-size:15px}
+.score{position:sticky;bottom:12px;margin-top:18px;display:inline-block;background:var(--ink);color:var(--bg);padding:8px 18px;border-radius:999px;font-weight:700}
+.src a{color:var(--ink)}
+nav.top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px max(5vw,16px);border-bottom:2px solid var(--ink)}
+nav.top a{color:var(--ink);text-decoration:none;font-weight:700;padding:8px 14px;border-radius:999px;min-height:40px;display:inline-flex;align-items:center}
+nav.top a[aria-current]{background:var(--ink);color:var(--bg)}
+nav.top a:hover{background:var(--soft)}
+nav.top a[aria-current]:hover{background:var(--ink)}
+@media(max-width:860px){.hero,.lab,.grid2{grid-template-columns:minmax(0,1fr)}.rules{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:680px){.steps,.drift,.opts{grid-template-columns:minmax(0,1fr)}
+.route{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:18px}.route::before{display:none}
+.bar{grid-template-columns:96px minmax(0,1fr) 54px;font-size:14px}
+.methods thead{display:none}.methods tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.methods td{border:0;padding:3px 0}.methods td::before{content:attr(data-l);display:block;font-size:13px;color:var(--muted)}}
+@media(prefers-reduced-motion:no-preference){.sheet td,.track i,.stn .dot{transition:all .35s ease}}
+</style>
+</head>
+<body>
+<nav class="top" aria-label="페이지">
+  <a href="eda.html" aria-current="page">1권 · EDA 탐정 수첩</a>
+  <a href="eda-profiling.html">2권 · 자동 리포트 읽는 법</a>
+</nav>
+
+<section class="band">
+<div class="wrap">
+<h1>EDA, 데이터 탐정 수첩</h1>
+<p class="lead" style="margin-top:10px">EDA(Exploratory Data Analysis, 탐색적 데이터 분석)는 <span class="mark">본격적인 분석이나 모델을 만들기 전에, 데이터에게 질문을 던지며 "너 대체 어떤 애니?"를 알아내는 수사</span>예요. 아래 출석부부터 수사해 봐요.</p>
+<div class="hero">
+  <div class="sheet">
+    <div class="row" role="group" aria-label="수사 도구" id="tools">
+      <button class="btn" data-k="miss" aria-pressed="false">빈칸 찾기</button>
+      <button class="btn" data-k="out" aria-pressed="true">이상한 값 찾기</button>
+      <button class="btn" data-k="dup" aria-pressed="false">똑같은 줄 찾기</button>
+      <button class="btn" data-k="fmt" aria-pressed="false">형식 오류 찾기</button>
+    </div>
+    <div class="scroll" style="margin-top:12px">
+    <table id="roll"><thead><tr><th>번호</th><th>이름</th><th>키(cm)</th><th>몸무게(kg)</th><th>혈액형</th></tr></thead><tbody></tbody></table>
+    </div>
+    <p class="small" style="margin:10px 0 0">예시로 만든 2학년 3반 신체검사 기록</p>
+  </div>
+  <div class="clue">
+    <span class="tag hot" id="clueTag">이상치</span>
+    <div class="big" id="clueTitle">키가 1650cm?</div>
+    <p id="clueBody" style="margin:0"></p>
+    <p class="small" style="margin:auto 0 0;color:var(--mintInk)">이렇게 <b>데이터 품질 문제</b>를 모델 만들기 전에 잡아내는 것, 그게 EDA가 하는 일 중 하나예요.</p>
+  </div>
+</div>
+</div>
+</section>
+
+<section class="band softband">
+<div class="wrap grid2">
+  <div>
+    <h2>데이터가 쏟아지면, 숫자는 많은데 뜻은 안 보여요</h2>
+    <p>영화 <b>머니볼(2011)</b>은 돈 없는 야구팀이 "선수를 감으로 뽑지 말고 기록을 제대로 읽자"고 해서 강팀이 되는 이야기예요. 이렇게 야구를 통계로 분석하는 걸 <b>세이버메트릭스</b>라고 불러요.</p>
+    <p>핵심은 데이터를 <span class="mark">많이 모으는 게 아니라, 그 안에서 진짜 의미를 찾아내는 것</span>. EDA가 바로 그 첫 단계예요.</p>
+    <p>옛날 통계는 "아마 이런 모양일 거야" 하고 <b>가정부터</b> 세운 뒤 데이터로 확인했어요. EDA는 반대로 <b>데이터가 하는 말을 먼저 듣는</b> 방식이에요.</p>
+  </div>
+  <div class="card">
+    <h3>탐정이 수사하는 5가지 이유</h3>
+    <ul style="margin:6px 0 0;padding-left:20px">
+      <li><b>데이터 이해</b>: 어떻게 생겼고, 변수는 뭐고, 평균·표준편차는?</li>
+      <li><b>패턴·관계 발견</b>: 같이 움직이는 변수가 숨어 있나?</li>
+      <li><b>문제점 발견</b>: 결측값, 이상치, 서로 안 맞는 값</li>
+      <li><b>가설 만들기·확인</b>: "혹시 이것 때문 아닐까?"를 세우고 확인</li>
+      <li><b>분석 도구 고르기</b>: 데이터 성격에 맞는 모델·기법 선택</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+  <h2>탐정 체크리스트 8단계</h2>
+  <p class="lead">각 단계마다 <b>데이터에게 던질 질문</b>과 <b>쓰는 도구</b>가 있어요. 회색 칸은 '고객 이탈 데이터'를 수사한다면 어떤 질문을 할지 보여주는 예시예요.</p>
+  <div class="steps" id="steps"></div>
+</div>
+</section>
+
+<section class="band mintband">
+<div class="wrap">
+  <h2>EDA는 언제 하나요? CRISP-DM 노선도</h2>
+  <p class="lead" style="color:var(--mintInk)">CRISP-DM은 데이터 프로젝트가 흘러가는 6개 역이에요. EDA가 가장 크게 활약하는 곳은 2번 역 <b>데이터 이해</b>지만, 사실 모든 역에 들러요. 역을 눌러 보세요.</p>
+  <div class="route" id="route"></div>
+  <div class="panel" id="stPanel" aria-live="polite"></div>
+  <p class="small" style="margin-top:10px;color:var(--mintInk)">한 방향으로만 가지 않아요. 수사하다 새 문제를 찾으면 앞 역으로 <b>되돌아가서</b> 다시 정리하는 순환 구조예요.</p>
+  <details>
+    <summary>더 알아보기: 배포 후에 데이터가 변해버리는 '데이터 드리프트' 4가지</summary>
+    <p style="margin-top:8px">모델은 "학교에서 배운 세상"만 알아요. 그런데 실제 세상이 바뀌면 성적이 떨어져요. 그래서 배포 후에도 EDA로 계속 감시해요.</p>
+    <div class="drift">
+      <div><b>입력이 바뀜</b> (Covariate shift)<br>스팸이 예전엔 "무료·할인"을 썼는데 요즘은 "배송·인증"처럼 정상 메일인 척해요. 모델이 스팸을 자꾸 놓쳐요.</div>
+      <div><b>정답 비율이 바뀜</b> (Label shift)<br>평소 사기 결제가 1%였는데 명절 세일 때 4%로 늘어요. 같은 기준이면 경보가 폭발하거나 사기를 놓쳐요.</div>
+      <div><b>규칙 자체가 바뀜</b> (Concept drift, 제일 무서움)<br>금리가 오르니 같은 소득·빚이어도 대출 연체가 확 늘어요. 예전 공식이 더는 안 맞아요.</div>
+      <div><b>수집 방식이 바뀜</b> (Pipeline drift)<br>앱 업데이트로 클릭 집계 방식이 달라져 값이 갑자기 0이 되거나 두 번 세어져요. 사람은 그대로인데 모델이 망가져요.</div>
+    </div>
+  </details>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+  <h2>먼저 용의자 분류: 범주형일까, 수치형일까?</h2>
+  <p class="lead">변수 종류에 따라 쓰는 도구가 완전히 달라져요. <b>범주형</b>은 "어느 칸에 속하나"(성별, 등급), <b>수치형</b>은 "얼마나 큰가"(나이, 요금). 타이타닉 데이터의 변수를 눌러서 분류해 보세요. 한 번 누르면 범주형, 두 번 누르면 수치형이에요.</p>
+  <div class="chips" id="chips"></div>
+  <div class="row"><button class="btn" id="chk">채점하기</button><button class="btn" id="rst">다시</button></div>
+  <p id="chkMsg" class="fb" aria-live="polite"></p>
+  <div class="grid2" style="margin-top:14px">
+    <div class="card"><h3>단변량 분석 = 변수 하나 집중 수사</h3><p style="margin:0">다른 변수는 신경 쓰지 않고, <b>한 변수만</b> 깊게 봐요. 범주형이면 <b>전체 개수·칸별 개수·비율</b>, 수치형이면 <b>범위(최소·최대), 모양(어느 쪽으로 치우쳤나), 이상치, 결측치</b>를 봐요.</p></div>
+    <div class="card"><h3>다변량 분석 = 변수끼리의 관계 수사</h3><p style="margin:0">변수 <b>두 개 이상</b>을 같이 놓고 "얘네 같이 움직여?"를 봐요. 키가 크면 몸무게도 클까? 1등석 승객이 더 많이 살았을까?</p></div>
+  </div>
+</div>
+</section>
+
+<section class="band softband">
+<div class="wrap">
+  <h2>단변량 실험실: 전학생 한 명이 평균을 망쳐요</h2>
+  <p class="lead">반 친구 15명의 한 달 용돈(만원)이에요. 슬라이더로 전학생의 용돈을 바꿔 보세요. 평균은 휙휙 끌려가는데 중앙값은 거의 그대로예요.</p>
+  <div class="lab">
+    <div>
+      <div class="fig" id="labFig"><svg id="labSvg" role="img" aria-label="용돈 히스토그램과 박스플롯"></svg></div>
+      <label for="newKid" style="display:block;margin-top:12px">전학생 용돈: <span id="kidVal"></span></label>
+      <input type="range" id="newKid" min="0" max="100" step="1" value="60">
+      <div class="row"><button class="btn" id="noKid" aria-pressed="false">전학생 빼고 보기</button></div>
+    </div>
+    <div>
+      <div class="stats" id="stats"></div>
+      <div class="verdict" id="labVerdict"></div>
+      <p class="small" style="margin-top:12px"><b>박스플롯 읽는 법</b>: 상자 왼쪽 끝이 Q1(25% 지점), 가운데 선이 중앙값, 오른쪽 끝이 Q3(75% 지점). 상자 길이가 IQR(=Q3−Q1)이고, 상자에서 <b>IQR×1.5</b>보다 멀리 떨어진 값은 빨간 점, 즉 이상치 후보예요.</p>
+    </div>
+  </div>
+  <p class="small" style="margin-top:14px">표준편차는 pandas의 <code>df.std()</code>처럼 n−1로 나눠 계산했어요. 숫자 요약은 <code>df.describe()</code> 한 줄이면 평균·표준편차·최소·25%·50%·75%·최대가 한 번에 나와요.</p>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+  <h2>그래프 도감: 단변량 탐정의 돋보기 5종</h2>
+  <p class="lead">그래프 없이 숫자로만 보는 방법(평균, 중앙값, 최빈값, 분산, 표준편차, 사분위수, 빈도표)도 있고, 그림으로 보는 방법도 있어요. 그림 쪽 대표 선수들이에요.</p>
+  <div class="zoo" id="zoo"></div>
+  <div class="grid2" style="margin-top:24px">
+    <div>
+      <h3>QQ플롯 직접 보기</h3>
+      <p>가로축은 "완벽한 정규분포라면 10%, 20%… 지점이 여기일 거야"라는 <b>이론값</b>, 세로축은 내 데이터의 <b>실제값</b>이에요. 점들이 대각선 위에 줄 서면 정규분포를 잘 따르는 거예요.</p>
+      <div class="row" role="group" aria-label="데이터 모양"><button class="btn qb" data-q="norm" aria-pressed="true">정규분포 데이터</button><button class="btn qb" data-q="skew" aria-pressed="false">오른쪽 꼬리 긴 데이터</button></div>
+      <p id="qqMsg" class="fb"></p>
+      <p class="small">QQ플롯은 눈으로 보는 진단이라 사람마다 판단이 조금 달라요. 그래서 Shapiro-Wilk 같은 정규성 검정(p값 &lt; 0.05면 "정규 아님" 쪽)을 같이 쓰기도 해요.</p>
+    </div>
+    <div class="fig" style="min-height:300px"><svg id="qqSvg" role="img" aria-label="QQ 플롯"></svg></div>
+  </div>
+</div>
+</section>
+
+<section class="band mintband">
+<div class="wrap">
+  <h2>다변량 수사: 둘이 같이 움직일까?</h2>
+  <div class="grid2">
+    <div>
+      <p style="color:var(--mintInk)">슬라이더로 두 변수의 관계 강도를 바꿔 보세요. 점들이 한 줄로 모일수록 <b>상관계수 r</b>의 절댓값이 1에 가까워져요. 오른쪽 위로 올라가면 +, 오른쪽 아래로 내려가면 −예요.</p>
+      <div class="fig" style="min-height:300px"><svg id="scSvg" role="img" aria-label="산점도"></svg></div>
+      <label for="rS" style="display:block;margin-top:10px">관계 강도 조절</label>
+      <input type="range" id="rS" min="-100" max="100" value="70">
+    </div>
+    <div>
+      <div class="card">
+        <div class="stat" style="background:var(--mint)"><span>지금 상관계수 r</span><b id="rVal" style="color:var(--mintInk)"></b></div>
+        <p id="rTxt" style="margin:10px 0 6px;font-weight:700"></p>
+        <div class="bars" id="scale"></div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h3>교차표: 숫자로 보는 다변량</h3>
+        <p class="small" style="margin-bottom:8px">두 변수를 가로·세로에 놓고 각 조합이 몇 개인지 세는 표예요. 딸기 20개를 무게와 당도로 나눠 봤어요(예시).</p>
+        <div class="scroll"><table class="xtab"><thead><tr><th>무게 \ 당도</th><th>낮음</th><th>중간</th><th>높음</th></tr></thead>
+        <tbody><tr><th>가벼움</th><td>4</td><td>2</td><td>0</td></tr><tr><th>보통</th><td>1</td><td>5</td><td>2</td></tr><tr><th>무거움</th><td>0</td><td>2</td><td>4</td></tr></tbody></table></div>
+        <p class="small" style="margin:8px 0 0">대각선에 숫자가 몰려 있죠? 무거운 딸기일수록 달다, 즉 <b>양의 상관관계</b>가 보여요.</p>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:22px">
+    <h3>변수 조합별로 쓰는 도구</h3>
+    <div class="scroll"><table class="methods"><thead><tr><th>조합</th><th>그래프로</th><th>숫자로</th><th>예시</th></tr></thead><tbody>
+      <tr><td data-l="조합"><b>범주 + 범주</b></td><td data-l="그래프로">그룹 막대그래프</td><td data-l="숫자로">교차표, 크래머 V</td><td data-l="예시">성별 × 생존 여부</td></tr>
+      <tr><td data-l="조합"><b>범주 + 수치</b></td><td data-l="그래프로">나란히 놓은 박스플롯</td><td data-l="숫자로">그룹별 평균·중앙값, 점이연 상관계수</td><td data-l="예시">생존 여부 × 요금</td></tr>
+      <tr><td data-l="조합"><b>수치 + 수치</b></td><td data-l="그래프로">산점도, 상관 히트맵, 페어플롯</td><td data-l="숫자로">피어슨·스피어만 상관계수, 공분산</td><td data-l="예시">나이 × 요금</td></tr>
+    </tbody></table></div>
+    <p class="small" style="margin:10px 0 0"><b>페어플롯</b>은 모든 변수 쌍의 산점도를 바둑판처럼 한 번에, <b>평행좌표 플롯</b>은 변수들을 세로줄로 세우고 각 데이터를 선으로 이어 여러 변수를 한눈에 비교해요.</p>
+  </div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+  <h2>사건 파일: 타이타닉, 누가 살아남았나?</h2>
+  <p class="lead">종합 실습이에요. 생존(survived)과 각 변수의 피어슨 상관계수를 구하면 이렇게 나와요. 오른쪽(+)이면 "이 값이 클수록 더 많이 살았다", 왼쪽(−)이면 "클수록 덜 살았다"는 뜻이에요.</p>
+  <div class="grid2" style="margin-top:6px">
+    <div>
+      <div class="bars" id="tbars"></div>
+      <p class="small" style="margin-top:10px">seaborn 내장 titanic 데이터 기준 값(소수 둘째 자리 반올림). 가운데 검은 선이 0이에요.</p>
+    </div>
+    <div>
+      <p><b>범인 1순위는 "성인 남성 여부"(−0.56)</b>. 성인 남성일수록 생존율이 확 낮았어요. "여성과 아이 먼저" 구조 원칙과 잘 맞죠. 다음은 <b>객실 등급(−0.34)</b>: pclass 숫자가 클수록(3등석) 덜 살았어요. <b>요금(+0.26)</b>은 비싼 표일수록 더 살았다는 뜻이고요.</p>
+      <p>나이(−0.08)는 거의 0이라 <b>직선 관계</b>는 약해요. 하지만 0이라고 관계가 없는 건 아니에요. 아이만 따로 보면 다를 수 있어요. 그래서 <b>집단별 비교</b>도 해야 해요.</p>
+<pre><span class="c"># 모든 변수 간 상관계수</span>
+titanic_corr = titanic.corr(method='pearson', numeric_only=True)
+<span class="c"># 두 변수만 콕 집어서</span>
+titanic['survived'].corr(titanic['adult_male'])
+<span class="c"># 시각화</span>
+sns.pairplot(titanic, hue='survived')
+sns.heatmap(titanic_corr, annot=True, cmap='coolwarm')</pre>
+      <p class="small" style="margin-top:8px">최신 pandas는 문자열 열이 섞여 있으면 <code>corr()</code>에서 에러가 나서 <code>numeric_only=True</code>를 붙여요.</p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:22px">
+    <h3>숙제를 3줄로 끝내는 자동 탐정: ydata-profiling</h3>
+    <p>예전 이름은 <b>pandas-profiling</b>. 기초 통계, 결측치, 분포, 상관관계, 경고(너무 높은 상관 등)를 담은 <b>인터랙티브 HTML 보고서</b>를 자동으로 만들어 줘요. 실습의 heart_disease.csv로 만든 <code>report.html</code>을 읽고 해석하는 게 과제예요.</p>
+<pre>from ydata_profiling import ProfileReport
+profile = ProfileReport(df, title="Heart Disease EDA")
+profile.to_file("report.html")</pre>
+    <p class="small" style="margin:8px 0 0">자동 보고서는 "어디를 볼지" 알려줄 뿐, 해석은 여전히 탐정(나)의 몫이에요. <a href="eda-profiling.html" style="color:var(--ink);font-weight:700">실제 report.html 해석하러 2권으로 가기</a></p>
+  </div>
+  <div class="card" style="margin-top:14px;border:2px solid var(--ink)">
+    <h3>비슷한데 달라요: 프로파일링 vs 팔란티어 온톨로지</h3>
+    <p>둘 다 데이터를 열면 분포, 빈칸, 값 종류를 요약해서 보여줘서 비슷해 보여요. 하지만 <b>일하는 층</b>이 달라요.</p>
+    <div class="scroll"><table class="methods"><thead><tr><th></th><th>ydata-profiling</th><th>팔란티어 온톨로지</th></tr></thead><tbody>
+      <tr><td data-l=""><b>한마디로</b></td><td data-l="ydata-profiling">표 하나의 건강검진 보고서</td><td data-l="팔란티어 온톨로지">데이터를 현실 세계 지도로 정리한 의미 층</td></tr>
+      <tr><td data-l=""><b>다루는 단위</b></td><td data-l="ydata-profiling">행과 열 (DataFrame)</td><td data-l="팔란티어 온톨로지">대상(고객·비행기·주문)과 속성, 대상끼리의 관계</td></tr>
+      <tr><td data-l=""><b>언제 쓰나</b></td><td data-l="ydata-profiling">데이터를 처음 만났을 때 한 번</td><td data-l="팔란티어 온톨로지">정리된 데이터를 매일 업무에 계속 쓸 때</td></tr>
+      <tr><td data-l=""><b>결과물</b></td><td data-l="ydata-profiling">report.html 파일</td><td data-l="팔란티어 온톨로지">검색·필터·분석 화면과 업무 앱, 그리고 계속 도는 데이터 상태 검사</td></tr>
+      <tr><td data-l=""><b>CRISP-DM 위치</b></td><td data-l="ydata-profiling">2번 역 데이터 이해</td><td data-l="팔란티어 온톨로지">데이터 이해부터 6번 역 배포 후 감시까지 계속</td></tr>
+    </tbody></table></div>
+    <p class="small" style="margin:10px 0 0">데자뷔 포인트: 팔란티어의 Object Explorer에서 속성 값 분포를 그래프로 보며 걸러내거나, 데이터셋 미리보기에서 열 통계와 상태 검사를 보는 화면이 프로파일링 보고서와 많이 닮았어요. 프로파일링이 <b>EDA를 한 번 해 주는 도구</b>라면, 팔란티어는 <b>EDA를 플랫폼에 계속 붙여 두고 대상 단위로 보여주는</b> 쪽이에요. 메뉴 이름은 버전에 따라 다를 수 있어요.</p>
+  </div>
+</div>
+</section>
+
+<section class="band softband">
+<div class="wrap">
+  <h2>탐정 수칙 3가지</h2>
+  <div class="rules">
+    <div class="card"><h3>이상치는 바로 지우지 않기</h3><p style="margin:0">키 1650cm는 오타지만, 용돈 60만원 친구는 진짜일 수도 있어요. <b>맥락을 확인</b>하고 지울지, 고칠지, 남길지 정해요.</p></div>
+    <div class="card"><h3>상관은 원인이 아니에요</h3><p style="margin:0">아이스크림 판매량과 물놀이 사고는 같이 늘지만, 아이스크림이 사고를 내진 않아요. 둘 다 <b>여름</b>이라는 진짜 이유가 따로 있어요.</p></div>
+    <div class="card"><h3>그래프 그리고 끝내지 않기</h3><p style="margin:0">"무엇을 발견했고, 다음에 무엇을 확인할지"를 말로 정리해야 수사 끝. EDA의 목표는 그래프 개수가 아니라 <b>좋은 다음 질문</b>이에요.</p></div>
+  </div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+  <h2>수사 실력 테스트</h2>
+  <p class="lead">10문제. 보기를 누르면 바로 정답과 해설이 나와요.</p>
+  <div id="quiz"></div>
+  <div class="score" id="score">0 / 10</div>
+  <div class="src small" style="margin-top:28px">더 읽을거리: <a href="https://www.kaggle.com/code/subinium/kakr-eda">Kaggle KaKr EDA 설명</a> · <a href="https://www.jmp.com/ko_kr/statistics-knowledge-portal/exploratory-data-analysis.html">JMP 탐색적 데이터 분석</a> · <a href="https://www.ibm.com/kr-ko/topics/exploratory-data-analysis">IBM 탐색형 데이터 분석이란?</a> · <a href="https://blog.deeplink.kr/?p=2130">DeepLink EDA 개념과 절차</a></div>
+</div>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+/* ---------- hero table ---------- */
+const roll=[
+ ['1','민준','162','51','A'],
+ ['2','서연','158','','O'],
+ ['3','지호','1650','55','B'],
+ ['4','하은','155','47','AB'],
+ ['5','민준','162','51','A'],
+ ['6','도윤','168','60','b형']
+];
+const flags={miss:[[1,3]],out:[[2,2]],dup:[[0,-1],[4,-1]],fmt:[[5,4]]};
+const clues={
+ miss:['결측치','서연이 몸무게가 비었어요','안 잰 걸까, 적었는데 저장이 안 된 걸까? 이유에 따라 처리법이 달라요. 지우거나, 평균·중앙값으로 채우거나, "모름"으로 남겨요. 먼저 전체에서 빈칸이 몇 %인지부터 세요.'],
+ out:['이상치','키가 1650cm?','다른 친구들은 150~170cm인데 혼자 10배예요. 아마 165.0에서 점이 빠진 오타겠죠. 보통 값들과 크게 다른 값은 박스플롯이나 산점도로 금방 튀어나와요.'],
+ dup:['중복','민준이가 두 번 있어요','번호만 다르고 내용이 완전히 같아요. 이대로 두면 민준이가 평균에 두 번 들어가요. 진짜 동명이인인지, 같은 사람이 두 번 입력된 건지 확인해요.'],
+ fmt:['형식 오류','혈액형 "b형"?','다른 칸은 A, O, B처럼 대문자 한 글자인데 여기만 "b형". 컴퓨터는 B와 b형을 다른 혈액형으로 세요. 범위·형식이 맞는지도 EDA에서 확인해요.']
+};
+function drawRoll(k){
+ const f=flags[k];
+ $('#roll tbody').innerHTML=roll.map((r,i)=>{
+  const dup=f.some(([a,b])=>a===i&&b===-1);
+  return `<tr class="${dup?'dup':''}">`+r.map((c,j)=>{
+   const on=f.some(([a,b])=>a===i&&b===j);
+   const n=j>=2&&j<=3?' n':'';
+   return `<td class="${on?'on':''}${n}">${c===''?'&nbsp;&nbsp;':c}</td>`}).join('')+'</tr>'}).join('');
+ const c=clues[k];$('#clueTag').textContent=c[0];$('#clueTitle').textContent=c[1];$('#clueBody').textContent=c[2];
+ document.querySelectorAll('#tools .btn').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
+}
+document.querySelectorAll('#tools .btn').forEach(b=>b.addEventListener('click',()=>drawRoll(b.dataset.k)));
+drawRoll('out');
+
+/* ---------- 8 steps ---------- */
+const steps=[
+ ['데이터 구조와 의미 파악','한 줄(행)은 뭘 뜻하지? 각 칸(열)은 뭘 잰 거지?','행·열 개수, 변수 설명, 자료형, 단위, 수집 기간','한 줄이 고객 한 명일까, 고객의 한 달 기록일까?'],
+ ['데이터 품질 확인','빠지거나, 겹치거나, 잘못 적힌 값은?','결측치 비율, 중복 행, 범위·형식 오류','접속 기록이 없는 건 진짜 안 들어온 걸까, 기록이 빠진 걸까?'],
+ ['변수 분포 탐색','값이 어디에 몰려 있고 얼마나 퍼져 있지?','평균·중앙값·표준편차·분위수, 빈도표, 히스토그램','고객들의 이용 횟수와 가입 기간은 어떻게 퍼져 있지?'],
+ ['이상치 탐색','혼자 튀는 값은 누구지?','박스플롯, 산점도, 그 값의 맥락 확인','하루 500번 접속한 고객, 사람일까 봇일까?'],
+ ['변수 간 관계 탐색','같이 움직이는 변수는?','산점도, 상관계수, 교차표','이용 횟수와 이탈 여부 사이에 관계가 있을까?'],
+ ['집단별 비교','전체로는 안 보이던 차이가 그룹으로 나누면 보이나?','집단별 개수·평균·중앙값·비율','신규 고객과 오래된 고객의 이탈률은 다를까?'],
+ ['시간에 따른 변화','추세, 계절 패턴, 갑자기 변한 시점은?','시계열 그래프, 일·주·월별 집계','어느 시점부터 이탈률이 확 올랐을까?'],
+ ['발견과 다음 질문 정리','뭘 알게 됐고, 뭘 더 확인해야 하지?','관찰 사실, 가설, 한계, 필요한 추가 데이터','"요금 인상 뒤 이탈 증가" 가설 → 요금 데이터 더 받아보기']
+];
+$('#steps').innerHTML=steps.map((s,i)=>`<div class="step"><div class="num">${i+1}</div><div><h3>${s[0]}</h3><p style="margin:0">${s[1]}</p><p class="small" style="margin:4px 0 0">도구: ${s[2]}</p><div class="ex">${s[3]}</div></div></div>`).join('');
+
+/* ---------- CRISP-DM ---------- */
+const stns=[
+ ['비즈니스 이해','Business Understanding','목표 정하기 단계의 EDA',['목표와 성공 기준이 데이터로 잴 수 있는 건지 확인','정답(라벨)이 있는지, 데이터 양이 충분한지 살짝 들여다보기','"이 데이터로 이 목표, 가능하긴 해?" 타당성 검토']],
+ ['데이터 이해','Data Understanding','EDA의 본무대',['데이터 탐색(Explore Data)과 품질 검증(Verify Data Quality)','변수의 의미·단위·범위 파악','단변량·다변량으로 분포, 패턴, 관계 찾기','결측·이상치·오류·중복 발견']],
+ ['데이터 준비','Data Preparation','전처리 검사용 EDA',['전처리는 데이터를 바꾸니까, 바꾼 뒤 꼭 다시 확인','빈칸을 채웠더니 분포가 이상해지진 않았나?','핵심은 전처리 전·후 비교']],
+ ['모델링','Modeling','모델 진단용 EDA',['모델이 데이터에서 뭘 배웠는지 들여다보기','중요한 변수(피처 중요도) 해석','오류가 특정 나이대·지역에 몰리지 않는지 확인']],
+ ['평가','Evaluation','성능 설명용 EDA',['전체 정확도만 보지 말고 그룹별 성능 보기','틀린 사례를 모아 왜 틀렸는지 분석']],
+ ['배포','Deployment','감시용 EDA',['실제 서비스에 들어오는 데이터 분포가 학습 때와 같은지 감시','결측 증가, 이상치 급증 같은 품질 문제 체크','아래 "데이터 드리프트" 참고']]
+];
+function drawStn(k){
+ $('#route').innerHTML=stns.map((s,i)=>`<button class="stn" data-i="${i}" aria-pressed="${i===k}"><span class="dot">${i+1}</span><b>${s[0]}</b><span>${s[1]}</span></button>`).join('');
+ const s=stns[k];
+ $('#stPanel').innerHTML=`<span class="tag${k===1?' hot':''}">${s[2]}</span><h3 style="margin-top:8px">${k+1}. ${s[0]}</h3><ul>${s[3].map(x=>`<li>${x}</li>`).join('')}</ul>`;
+ document.querySelectorAll('.stn').forEach(b=>b.addEventListener('click',()=>drawStn(+b.dataset.i)));
+}
+drawStn(1);
+
+/* ---------- sort game ---------- */
+const vars=[['survived','생존 여부 0/1','c'],['pclass','객실 등급 1·2·3','c'],['sex','성별','c'],['age','나이','n'],['fare','요금','n'],['embarked','탑승 항구 S·C·Q','c'],['sibsp','함께 탄 형제·배우자 수','n'],['alone','혼자 탔나','c']];
+let pick=vars.map(()=>0);
+function drawChips(res){
+ $('#chips').innerHTML=vars.map((v,i)=>{
+  const cls=pick[i]===1?'cat':pick[i]===2?'num':'';
+  const lab=pick[i]===1?' · 범주형':pick[i]===2?' · 수치형':'';
+  const r=res?(pick[i]===(v[2]==='c'?1:2)?' ok':' no'):'';
+  return `<button class="chip ${cls}${r}" data-i="${i}">${v[0]}${lab}<small>${v[1]}</small></button>`}).join('');
+ document.querySelectorAll('.chip').forEach(b=>b.addEventListener('click',()=>{const i=+b.dataset.i;pick[i]=(pick[i]+1)%3;$('#chkMsg').textContent='';drawChips(false)}));
+}
+$('#chk').addEventListener('click',()=>{
+ const ok=vars.filter((v,i)=>pick[i]===(v[2]==='c'?1:2)).length;drawChips(true);
+ $('#chkMsg').innerHTML=`<b>${ok} / ${vars.length}</b> 맞았어요. 함정 포인트: <b>pclass</b>는 숫자 1·2·3이지만 "등급 칸"이라 범주형, <b>survived</b>도 0·1 숫자지만 "살았다/못 살았다" 두 칸이라 범주형이에요. 숫자로 적혀 있다고 다 수치형이 아니에요!`;
+});
+$('#rst').addEventListener('click',()=>{pick=vars.map(()=>0);$('#chkMsg').textContent='';drawChips(false)});
+drawChips(false);
+
+/* ---------- lab ---------- */
+const base=[3,4,4,5,5,5,6,6,6,7,7,8,8,9,10];
+let noKid=false;
+const q=(a,p)=>{const s=[...a].sort((x,y)=>x-y),h=(s.length-1)*p,l=Math.floor(h);return s[l]+(s[Math.min(l+1,s.length-1)]-s[l])*(h-l)};
+const f1=x=>(Math.round(x*10)/10).toLocaleString('ko-KR');
+function lab(){
+ const kid=+$('#newKid').value;$('#kidVal').textContent=noKid?'(빠짐)':kid+'만원';
+ const d=noKid?[...base]:[...base,kid];
+ const n=d.length,mean=d.reduce((a,b)=>a+b,0)/n,med=q(d,.5),q1=q(d,.25),q3=q(d,.75),iqr=q3-q1;
+ const sd=Math.sqrt(d.reduce((a,b)=>a+(b-mean)**2,0)/(n-1));
+ const lo=q1-1.5*iqr,hi=q3+1.5*iqr;
+ $('#stats').innerHTML=[['평균',mean],['중앙값',med],['표준편차',sd],['IQR',iqr],['Q1 (25%)',q1],['Q3 (75%)',q3]].map(([a,b])=>`<div class="stat"><span>${a}</span><b>${f1(b)}</b></div>`).join('');
+ const out=d.filter(x=>x<lo||x>hi);
+ $('#labVerdict').innerHTML=out.length?`평균(${f1(mean)})이 중앙값(${f1(med)})보다 <b>${f1(mean-med)}만원</b> 커졌어요. 한 명 때문에 평균이 끌려간 거예요. ${hi.toFixed(1)}만원보다 크면 이상치 후보라서 <b>${out.join(', ')}만원</b>이 빨간 점으로 잡혔어요.`:`이상치가 없어서 평균(${f1(mean)})과 중앙값(${f1(med)})이 비슷해요. 이럴 땐 평균도 믿을 만해요.`;
+ const s=$('#labSvg'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+ const L=24,R=24,mx=Math.max(20,...d)*1.05,x=v=>L+(W-L-R)*v/mx;
+ const bw=mx>40?10:2,bins={};d.forEach(v=>{const b=Math.floor(v/bw);bins[b]=(bins[b]||0)+1});
+ const top=26,hb=H*0.55,maxc=Math.max(...Object.values(bins)),ink=css('--ink'),hot=css('--hot'),mi=css('--mintInk'),ln=css('--line');
+ let g='';
+ Object.entries(bins).forEach(([b,c])=>{const x0=x(b*bw),x1=x((+b+1)*bw),h=hb*c/maxc;const isOut=(b*bw>hi||(+b+1)*bw<=lo);
+  g+=`<rect x="${x0+1}" y="${top+hb-h}" width="${Math.max(2,x1-x0-2)}" height="${h}" rx="3" fill="${isOut?hot:mi}"/>`;
+  g+=`<text x="${(x0+x1)/2}" y="${top+hb-h-6}" text-anchor="middle">${c}</text>`});
+ g+=`<line x1="${L}" x2="${W-R}" y1="${top+hb}" y2="${top+hb}" stroke="${ink}"/>`;
+ const ticks=mx>40?[0,20,40,60,80,100].filter(t=>t<=mx):[0,5,10,15,20];
+ ticks.forEach(t=>g+=`<text x="${x(t)}" y="${top+hb+18}" text-anchor="middle" fill="${css('--muted')}">${t}</text>`);
+ g+=`<text x="${L}" y="16">히스토그램 (만원별 인원)</text>`;
+ const by=top+hb+58,bh=34,wl=Math.min(...d.filter(v=>v>=lo)),wh=Math.max(...d.filter(v=>v<=hi));
+ g+=`<text x="${L}" y="${by-26}">박스플롯</text>`;
+ g+=`<line x1="${x(wl)}" x2="${x(wh)}" y1="${by}" y2="${by}" stroke="${ink}" stroke-width="2"/>`;
+ g+=`<line x1="${x(wl)}" x2="${x(wl)}" y1="${by-10}" y2="${by+10}" stroke="${ink}" stroke-width="2"/><line x1="${x(wh)}" x2="${x(wh)}" y1="${by-10}" y2="${by+10}" stroke="${ink}" stroke-width="2"/>`;
+ g+=`<rect x="${x(q1)}" y="${by-bh/2}" width="${Math.max(2,x(q3)-x(q1))}" height="${bh}" fill="${css('--mint')}" stroke="${ink}" stroke-width="2" rx="4"/>`;
+ g+=`<line x1="${x(med)}" x2="${x(med)}" y1="${by-bh/2}" y2="${by+bh/2}" stroke="${ink}" stroke-width="3"/>`;
+ out.forEach(v=>g+=`<circle cx="${x(v)}" cy="${by}" r="7" fill="${hot}"/>`);
+ g+=`<line x1="${x(mean)}" x2="${x(mean)}" y1="${by+bh/2+4}" y2="${by+bh/2+16}" stroke="${hot}" stroke-width="3"/><text x="${Math.min(x(mean),W-60)}" y="${by+bh/2+32}" text-anchor="middle" fill="${hot}">평균</text>`;
+ s.innerHTML=g;
+}
+$('#newKid').addEventListener('input',lab);
+$('#noKid').addEventListener('click',e=>{noKid=!noKid;e.currentTarget.setAttribute('aria-pressed',noKid);lab()});
+new ResizeObserver(lab).observe($('#labSvg'));
+
+/* ---------- zoo ---------- */
+const zoo=[
+ ['히스토그램','수치형','값을 구간으로 나눠 몇 개씩 있는지 막대로. 어디에 몰렸는지, 어느 쪽으로 치우쳤는지 한눈에.','<rect x="10" y="70" width="28" height="30"/><rect x="42" y="40" width="28" height="60"/><rect x="74" y="15" width="28" height="85"/><rect x="106" y="35" width="28" height="65"/><rect x="138" y="62" width="28" height="38"/><rect x="170" y="85" width="28" height="15"/>'],
+ ['막대그래프','범주형','칸(범주)마다 몇 개인지. 혈액형별 인원, 등급별 승객 수처럼.','<rect x="20" y="30" width="34" height="70"/><rect x="70" y="55" width="34" height="45"/><rect x="120" y="15" width="34" height="85"/><rect x="170" y="70" width="20" height="30"/>'],
+ ['박스플롯','수치형','중앙값, Q1~Q3 상자, 수염, 이상치 점. 이상치 찾기 대표 선수.','<line x1="20" y1="55" x2="60" y2="55" stroke-width="3"/><rect x="60" y="30" width="70" height="50" fill="none" stroke-width="3"/><line x1="92" y1="30" x2="92" y2="80" stroke-width="4"/><line x1="130" y1="55" x2="165" y2="55" stroke-width="3"/><circle cx="190" cy="55" r="7" class="hot"/>'],
+ ['바이올린 플롯','수치형','박스플롯 + 밀도 곡선. 폭이 넓은 곳 = 값이 많은 곳. 숨은 봉우리까지 보여요.','<path d="M100 8 C125 30 140 40 125 55 C115 65 140 80 112 100 L88 100 C60 80 85 65 75 55 C60 40 75 30 100 8Z" class="mint"/><line x1="100" y1="35" x2="100" y2="80" stroke-width="6"/>'],
+ ['QQ플롯','수치형','내 데이터가 정규분포를 따르는지 대각선과 비교. 점이 선 위에 서면 OK.','<line x1="10" y1="100" x2="200" y2="8" stroke-width="2" stroke-dasharray="5 4"/><circle cx="30" cy="94" r="5"/><circle cx="60" cy="78" r="5"/><circle cx="90" cy="64" r="5"/><circle cx="120" cy="50" r="5"/><circle cx="150" cy="34" r="5"/><circle cx="180" cy="10" r="5" class="hot"/>']
+];
+$('#zoo').innerHTML=zoo.map(z=>`<div class="card"><svg viewBox="0 0 210 105" aria-hidden="true" style="fill:var(--ink);stroke:var(--ink)">${z[3].replace(/class="hot"/g,'style="fill:var(--hot);stroke:none"').replace(/class="mint"/g,'style="fill:var(--mint);stroke:var(--ink);stroke-width:2"')}</svg><span class="ztype">${z[1]}</span><h3>${z[0]}</h3><p style="margin:0;font-size:15px">${z[2]}</p></div>`).join('');
+
+/* ---------- QQ ---------- */
+let qMode='norm';
+function invN(p){const a=[-39.6968,220.9461,-275.9285,138.3578,-30.6648,2.5066],b=[-54.4761,161.5858,-155.699,66.8013,-13.2807],c=[-0.00778,-0.32240,-2.40076,-2.54973,4.37466,2.93816],d=[0.00778,0.32247,2.44513,3.75441];
+ if(p<0.02425){const q=Math.sqrt(-2*Math.log(p));return(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1)}
+ if(p>0.97575)return -invN(1-p);const q=p-.5,r=q*q;return(((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1)}
+function qq(){
+ const s=$('#qqSvg'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+ const n=25,pts=[];let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+ for(let i=1;i<=n;i++){const p=(i-.5)/n,t=invN(p);const y=qMode==='norm'?t+(rnd()-.5)*0.18:(-Math.log(1-p)-1);pts.push([t,y])}
+ const M=40,lim=3.2,X=v=>M+(W-M-16)*(v+lim)/(2*lim),Y=v=>H-M-(H-M-16)*(v+lim)/(2*lim);
+ const ink=css('--ink'),hot=css('--hot'),mu=css('--muted');
+ let g=`<line x1="${X(-lim)}" y1="${Y(-lim)}" x2="${X(lim)}" y2="${Y(lim)}" stroke="${mu}" stroke-width="2" stroke-dasharray="6 5"/>`;
+ g+=`<line x1="${M}" y1="${H-M}" x2="${W-16}" y2="${H-M}" stroke="${ink}"/><line x1="${M}" y1="16" x2="${M}" y2="${H-M}" stroke="${ink}"/>`;
+ pts.forEach(([a,b])=>{const off=Math.abs(b-a)>0.45;g+=`<circle cx="${X(a)}" cy="${Y(Math.max(-lim,Math.min(lim,b)))}" r="6" fill="${off?hot:ink}"/>`});
+ g+=`<text x="${(W+M)/2}" y="${H-12}" text-anchor="middle">이론값 (정규분포라면)</text><text x="14" y="${(H-M)/2}" transform="rotate(-90 14 ${(H-M)/2})" text-anchor="middle">실제값</text>`;
+ s.innerHTML=g;
+ $('#qqMsg').innerHTML=qMode==='norm'?'점들이 대각선에 잘 붙어 있어요. <b>정규분포를 잘 따른다</b>는 뜻이에요.':'점들이 <b>바나나처럼 휘어요</b>. 왼쪽은 선 위로 붕 뜨고 오른쪽 끝은 위로 확 솟아요(빨간 점). 큰 값 쪽 꼬리가 긴 분포, 즉 <b>정규분포가 아니에요</b>.';
+}
+document.querySelectorAll('.qb').forEach(b=>b.addEventListener('click',()=>{qMode=b.dataset.q;document.querySelectorAll('.qb').forEach(x=>x.setAttribute('aria-pressed',x===b));qq()}));
+new ResizeObserver(qq).observe($('#qqSvg'));
+
+/* ---------- scatter ---------- */
+const bands=[[0,.2,'거의 없음'],[.2,.4,'약함'],[.4,.6,'있음'],[.6,.8,'강함'],[.8,1.01,'매우 강함']];
+let sx=[],sz=[];{let seed=42;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;const g=()=>Math.sqrt(-2*Math.log(rnd()+1e-9))*Math.cos(2*Math.PI*rnd());for(let i=0;i<70;i++){sx.push(g());sz.push(g())}}
+function sc(){
+ const rt=+$('#rS').value/100,ys=sx.map((x,i)=>rt*x+Math.sqrt(1-rt*rt)*sz[i]);
+ const n=sx.length,mx=sx.reduce((a,b)=>a+b)/n,my=ys.reduce((a,b)=>a+b)/n;let sxy=0,sxx=0,syy=0;
+ sx.forEach((x,i)=>{sxy+=(x-mx)*(ys[i]-my);sxx+=(x-mx)**2;syy+=(ys[i]-my)**2});const r=sxy/Math.sqrt(sxx*syy);
+ const ar=Math.abs(r),bi=bands.findIndex(b=>ar>=b[0]&&ar<b[1]);
+ $('#rVal').textContent=(r>=0?'+':'−')+Math.abs(r).toFixed(2);
+ $('#rTxt').textContent=`상관관계 ${bands[bi][2]}${ar>=.2?(r>0?' · 한쪽이 크면 다른 쪽도 커요':' · 한쪽이 크면 다른 쪽은 작아져요'):''}`;
+ $('#scale').innerHTML=bands.map((b,i)=>`<div style="display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;align-items:center;font-size:14px;${i===bi?'font-weight:900':'color:var(--muted)'}"><span style="white-space:nowrap">${b[0].toFixed(1)} ~ ${Math.min(1,b[1]).toFixed(1)}</span><span style="padding:3px 10px;border-radius:8px;${i===bi?'background:var(--ink);color:var(--bg)':'background:var(--soft)'}">${b[2]}</span></div>`).join('');
+ const s=$('#scSvg'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+ const P=22,X=v=>P+(W-2*P)*(v+3)/6,Y=v=>H-P-(H-2*P)*(v+3)/6;
+ let g=`<line x1="${P}" y1="${H-P}" x2="${W-P}" y2="${H-P}" stroke="${css('--ink')}"/><line x1="${P}" y1="${P}" x2="${P}" y2="${H-P}" stroke="${css('--ink')}"/>`;
+ sx.forEach((x,i)=>g+=`<circle cx="${X(Math.max(-3,Math.min(3,x)))}" cy="${Y(Math.max(-3,Math.min(3,ys[i])))}" r="5" fill="${css('--mintInk')}" fill-opacity=".75"/>`);
+ s.innerHTML=g;
+}
+$('#rS').addEventListener('input',sc);new ResizeObserver(sc).observe($('#scSvg'));
+
+/* ---------- titanic bars ---------- */
+const tc=[['adult_male','성인 남성 여부',-0.56],['pclass','객실 등급(숫자)',-0.34],['fare','요금',0.26],['alone','혼자 탑승',-0.20],['parch','부모·자녀 수',0.08],['age','나이',-0.08],['sibsp','형제·배우자 수',-0.04]];
+$('#tbars').innerHTML=tc.map(([k,l,v])=>{const w=Math.abs(v)*50,left=v<0?50-w:50;return `<div class="bar"><span><b>${l}</b><br><code style="font-size:13px">${k}</code></span><div class="track"><i style="left:${left}%;width:${w}%;background:${v<0?'var(--hot)':'var(--mintInk)'}"></i></div><span class="v">${v>0?'+':'−'}${Math.abs(v).toFixed(2)}</span></div>`}).join('');
+
+/* ---------- quiz ---------- */
+const Q=[
+ ['EDA를 하는 가장 알맞은 때는?',['모델을 다 만든 뒤 발표 직전','본격적인 분석·모델링 전에','데이터를 모으기도 전에','EDA는 한 번만 하면 끝'],1,'EDA는 데이터 수집·정제 직후, 모델링 전에 하는 첫 수사예요. 물론 이후 단계에서도 필요하면 다시 돌아와요.'],
+ ['키 데이터에 1650cm가 있다. 탐정의 올바른 행동은?',['무조건 바로 삭제','그대로 두고 평균 계산','맥락을 확인하고 오타면 고치거나 처리','데이터 전체를 버림'],2,'이상치는 무조건 지우지 않아요. 오타인지 진짜인지 맥락부터 확인해요.'],
+ ['타이타닉의 pclass(1, 2, 3등석)는 어떤 변수?',['수치형','범주형','결측치','이상치'],1,'숫자로 적혀 있어도 "등급 칸"을 나타내므로 범주형이에요.'],
+ ['한 친구 용돈이 엄청 크면, 더 크게 흔들리는 값은?',['중앙값','평균','최빈값','Q1'],1,'평균은 모든 값을 더해 나누니 큰 값 하나에 끌려가요. 중앙값은 가운데 순서만 보니까 꿋꿋해요.'],
+ ['박스플롯에서 이상치 후보를 정하는 흔한 기준은?',['평균에서 1cm 이상','Q1−1.5×IQR보다 작거나 Q3+1.5×IQR보다 큼','최댓값은 무조건 이상치','중앙값과 같은 값'],1,'상자(IQR) 바깥으로 IQR의 1.5배보다 멀리 떨어진 값이 이상치 후보예요.'],
+ ['QQ플롯에서 점들이 대각선 위에 거의 붙어 있다면?',['데이터가 정규분포를 잘 따른다','이상치가 아주 많다','두 변수의 상관이 0이다','결측치가 있다'],0,'대각선은 "이론 정규분포 = 실제 데이터"인 기준선이에요.'],
+ ['나이와 요금처럼 수치형 두 개의 관계를 볼 때 가장 알맞은 그래프는?',['파이 차트','산점도','막대그래프 하나','빈도표'],1,'수치 + 수치는 산점도, 상관 히트맵, 페어플롯이 대표 도구예요.'],
+ ['상관계수 r = −0.56의 뜻으로 가장 알맞은 것은?',['관계가 거의 없다','한쪽이 크면 다른 쪽이 작아지는 경향이 꽤 있다','반드시 원인과 결과다','한쪽이 크면 다른 쪽도 커진다'],1,'부호 −는 반대 방향, 0.4~0.6은 "상관관계 있음" 구간이에요. 하지만 원인이라고 단정하진 않아요.'],
+ ['아이스크림 판매량과 물놀이 사고가 같이 늘었다. 결론은?',['아이스크림이 사고 원인','상관은 있지만 원인은 따로(여름)일 수 있다','데이터가 틀렸다','둘은 아무 관계 없다'],1,'상관관계 ≠ 인과관계. 둘 다 여름이라는 숨은 이유가 있어요.'],
+ ['CRISP-DM에서 EDA가 핵심 업무인 단계는?',['데이터 이해','배포','평가','비즈니스 이해'],0,'데이터 탐색과 품질 검증이 바로 데이터 이해 단계의 일이에요. 다른 단계에도 EDA가 쓰이긴 해요.']
+];
+let got=0,done=0;
+$('#quiz').innerHTML=Q.map((x,i)=>`<div class="q" data-i="${i}"><h3>Q${i+1}. ${x[0]}</h3><div class="opts">${x[1].map((o,j)=>`<button class="opt" data-j="${j}">${o}</button>`).join('')}</div><p class="fb" aria-live="polite"></p></div>`).join('');
+document.querySelectorAll('.q').forEach(box=>{
+ const x=Q[+box.dataset.i];
+ box.querySelectorAll('.opt').forEach(b=>b.addEventListener('click',()=>{
+  if(box.dataset.done)return;box.dataset.done=1;done++;
+  const j=+b.dataset.j,ok=j===x[2];if(ok)got++;
+  box.querySelectorAll('.opt')[x[2]].classList.add('right');if(!ok)b.classList.add('wrong');
+  box.querySelector('.fb').innerHTML=(ok?'<b>정답! 명탐정이네요.</b> ':'<b>아깝다!</b> ')+x[3];
+  $('#score').textContent=`${got} / ${Q.length}`+(done===Q.length?(got>=8?' · 수석 탐정':got>=5?' · 수습 탐정':' · 한 번 더 수사해요'):'');
+ }));
+});
+}
+</script>
+</body>
+</html>
