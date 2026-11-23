@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>질문 틀 5가지</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 옆자리 선배가 "이렇게 물어보면 돼"라고 알려주는 톤. 짧고 실전적.
+   IDEA: 건축가의 작업 노트 — 질문을 찍어내는 도면 격자.
+   PICTURE: 첫 화면은 틀 5개 × 모델 4개 질문 격자. 칸을 누르면 질문과 답이 펼쳐짐.
+   COLOUR and TYPE: 흰 바탕, 먹색, 콘크리트 #d8d8d4, 안전 노랑 #ffe600. Hanken Grotesk + Noto Sans KR.
+   LAYOUT: 격자 → 틀 설명 → 퀴즈 판. 600px 아래에선 격자를 틀별 행으로 쌓기. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#ededea);--mute:light-dark(#5d5d58,#a5a5a0);--con:light-dark(#d8d8d4,#2b2b29);--con2:light-dark(#efefec,#232321);--y:#ffe600;--line:light-dark(#111,#ededea);--ok:light-dark(#0b6b3a,#5fd39a);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.65 "Hanken Grotesk","Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 10px;font-weight:800;text-wrap:balance}
+h2{font-size:clamp(26px,3.4vw,38px);line-height:1.1;margin:0 0 8px;font-weight:800}
+h3{font-size:19px;margin:18px 0 6px}
+p{margin:0 0 12px;max-width:70ch}.mute{color:var(--mute)}.small{font-size:14px}
+.hl{background:var(--y);color:#111;padding:0 4px}
+code{font-family:ui-monospace,Menlo,monospace;font-size:.92em;background:var(--con2);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+button{font:600 15px/1.2 inherit;font-family:inherit;min-height:44px;padding:10px 16px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;cursor:pointer}
+button:hover{background:var(--con)}button.on,button.pri{background:var(--ink);color:var(--bg)}button.yel{background:var(--y);color:#111;border-color:#111}
+button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);border-block:1.5px solid var(--line);white-space:nowrap;background:var(--bg)}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:999px;font-weight:600;font-size:15px}nav.scroll a:hover{background:var(--con)}nav.scroll a.q{background:var(--y);color:#111}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+/* grid */
+.grid{display:grid;grid-template-columns:minmax(0,11em) repeat(4,minmax(0,1fr));border:1.5px solid var(--line);background:var(--con2)}
+.grid>div{border-right:1px solid var(--con);border-bottom:1px solid var(--con);padding:10px}
+.gh{font-weight:800;background:var(--bg)}.gf{background:var(--bg)}.gf b{display:block;font-size:16px}.gf span{font-size:13px;color:var(--mute)}
+.cell{all:unset;box-sizing:border-box;display:block;cursor:pointer;padding:10px;font-size:14px;line-height:1.4;min-height:84px;border-right:1px solid var(--con);border-bottom:1px solid var(--con);transition:background .15s}
+.cell:hover{background:var(--con)}.cell:focus-visible{outline:3px solid var(--y);outline-offset:-3px}.cell.on{background:var(--y);color:#111}
+.ans{border:1.5px solid var(--line);border-top:0;padding:16px 18px;background:var(--bg)}
+.ans .tag{display:inline-block;font-size:13px;font-weight:700;background:var(--y);color:#111;padding:2px 8px;border-radius:999px;margin-right:6px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.grid .gh{display:none}.grid .gf{border-top:2px solid var(--line)}.cell::before{content:attr(data-m) " · ";font-weight:800}.cell{min-height:52px}}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}
+.card{border:1.5px solid var(--line);padding:14px;background:var(--bg)}.card b{display:block;font-size:18px;margin-bottom:4px}.card .num{font-size:34px;font-weight:800;line-height:1;color:var(--ink)}
+.card .sig{font-size:14px;color:var(--mute);margin-top:6px}
+section.band:nth-of-type(even){background:var(--con2)}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{border-bottom:1px solid var(--con);padding:8px 10px;text-align:left}th{border-bottom:1.5px solid var(--line)}
+/* quiz */
+#quiz{background:var(--ink)!important;color:var(--bg)}#quiz .mute{color:light-dark(#b5b5b0,#5d5d58)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+#quiz .chips button{background:transparent;color:var(--bg);border-color:var(--bg)}#quiz .chips button.on{background:var(--y);color:#111;border-color:var(--y)}
+.qbox{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);padding:clamp(16px,3vw,32px);max-width:880px}
+.qhead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-bottom:8px}
+.prog{height:8px;background:var(--con);margin-bottom:18px}.prog i{display:block;height:100%;background:var(--y);transition:width .3s}
+.qq{font-size:clamp(19px,2.4vw,23px);font-weight:700;line-height:1.4;margin:0 0 16px}
+.opts{display:grid;gap:10px}.opt{text-align:left;border-radius:10px;padding:14px 16px;font-weight:500;min-height:52px}
+.opt.right{background:var(--ok);color:#fff;border-color:var(--ok)}.opt.wrong{background:var(--bad);color:#fff;border-color:var(--bad)}
+.five{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.five .opt{text-align:center;min-height:60px}
+.expl{margin-top:14px;padding:12px 14px;background:var(--con2);border-left:6px solid var(--y);display:none}.expl.show{display:block}
+.qnav{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.score{font-size:clamp(48px,8vw,80px);font-weight:800;line-height:1}
+.review li{margin-bottom:10px}
+</style>
+</head>
+<body>
+<header class="band wrap">
+  <p class="mute small" style="margin-bottom:6px">Data Science Lv1 · 정량 분석가처럼 질문하기</p>
+  <h1>질문 틀 5가지로 "어떻게"를 묻는 연습</h1>
+  <p>정량 배경인 사람들의 날카로운 질문은 대부분 이 다섯 가지 틀에서 나와요. 새 모델을 배울 때마다 다섯 개를 하나씩 대입해 보세요. 처음엔 억지로라도 괜찮아요. 몇 번 하다 보면 틀 없이도 먼저 떠올라요.</p>
+</header>
+
+<div class="band wrap" style="padding-top:0">
+  <h2 style="font-size:26px">질문 찍어내기 판</h2>
+  <p class="small mute">칸을 누르면 그 틀을 그 모델에 대입한 질문과 답이 아래에 펼쳐져요.</p>
+  <div class="grid" id="grid"></div>
+  <div class="ans" id="ans" aria-live="polite"></div>
+</div>
+
+<nav class="scroll" aria-label="섹션"><a href="#frames">틀 5가지 자세히</a><a href="#mine">오늘 내 질문 분류</a><a href="#how">실전 사용법</a><a href="#quiz" class="q">퀴즈</a></nav>
+
+<main>
+<section class="band" id="frames"><div class="wrap">
+  <h2>틀 5가지, 하나씩</h2>
+  <div class="cards" id="frameCards"></div>
+</div></section>
+
+<section class="band" id="mine"><div class="wrap">
+  <h2>오늘 SJ가 한 질문, 무슨 틀이었을까?</h2>
+  <p>이미 틀을 쓰고 있었어요. 다만 "왜"(의미)를 묻는 질문이 많았고, 이건 틀 바깥의 중요한 여섯 번째 능력이에요.</p>
+  <table><thead><tr><th>오늘 한 질문</th><th>틀</th></tr></thead><tbody>
+    <tr><td>키·몸무게 데이터에 어떤 모델이 가장 좋아?</td><td><b>③ 다른 걸로 하면?</b></td></tr>
+    <tr><td>70kg은 내 선이 더 가까운데 왜 SSE가 더 커?</td><td><b>⑤ 얼마나 좋은지 어떻게 재?</b></td></tr>
+    <tr><td>지니랑 엔트로피는 언제 각각 써?</td><td><b>③ 다른 걸로 하면?</b></td></tr>
+    <tr><td>3가지 맛이면 엔트로피는?</td><td><b>② 커지면?</b> (후보가 늘면)</td></tr>
+    <tr><td>학습과 최적화의 차이는? 엔트로피 원래 뜻은?</td><td><b>틀 밖: "왜/무슨 뜻?"</b> 의미 질문. 정성 분석가의 강점</td></tr>
+  </tbody></table>
+</div></section>
+
+<section class="band" id="how"><div class="wrap">
+  <h2>실전 사용법</h2>
+  <div class="cards">
+    <div class="card"><b>1. 새 모델 = 다섯 줄 메모</b>배울 때마다 노트에 ①~⑤를 적고 한 줄씩 채워요. 답을 몰라도 질문만 적어두면 반은 성공.</div>
+    <div class="card"><b>2. 실습 결과가 이상할 때</b>①번부터 물어요. "이 모델이 망가지는 상황에 내가 해당되나?" 대부분 여기서 원인이 나와요.</div>
+    <div class="card"><b>3. 모델 고를 때</b>③과 ⑤를 같이 써요. "후보들을 같은 숫자(검증 점수)로 비교했나?"</div>
+    <div class="card"><b>4. 내 분야에 대입</b>OSINT나 정책 데이터에 쓸 때 ②를 꼭. "데이터가 실제 규모로 커지면 이 방법이 버틸까?"</div>
+  </div>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap">
+  <h2>퀴즈 존</h2>
+  <p class="mute">모드를 고르세요. 틀 맞히기는 질문을 보고 다섯 틀 중 하나를 고르는 스피드 게임이에요.</p>
+  <div class="chips" id="modes"></div>
+  <div class="qbox" id="qbox"></div>
+</div></section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const F=[
+ {n:'①',t:'언제 망가지지?',s:'이 방법이 실패하는 상황은?',d:'모든 모델엔 약점이 있어요. 약점을 먼저 알면 결과가 이상할 때 원인을 바로 찾아요.',sig:'신호어: 실패, 왜곡, 이상치, 불안정, 약점'},
+ {n:'②',t:'커지면?',s:'데이터·피처가 100배가 되면?',d:'수업 데이터는 작아요. 실무 데이터는 커요. 커졌을 때 느려지거나 이상해지는지 미리 묻는 거예요.',sig:'신호어: 100배, 대용량, 속도, 메모리, 피처 수'},
+ {n:'③',t:'다른 걸로 하면?',s:'비슷한 다른 방법과 비교하면?',d:'한 방법만 알면 그게 최선인지 몰라요. 대안과 장단점을 비교해야 고를 수 있어요.',sig:'신호어: vs, 대신, 비교, 차이, 어떤 게 나아'},
+ {n:'④',t:'자동으로 못 해?',s:'사람이 정하는 값을 자동으로 찾을 수는?',d:'K, max_depth처럼 사람이 정하는 하이퍼파라미터를 감으로 정하지 않고 체계적으로 찾는 방법을 묻는 거예요.',sig:'신호어: 자동, 튜닝, 탐색, 최적값 찾기, GridSearch'},
+ {n:'⑤',t:'얼마나 좋은지 어떻게 재?',s:'성능을 어떤 숫자로 비교하지?',d:'"좋아 보인다"는 기준이 아니에요. 무엇으로 어떻게 채점할지 정해야 비교가 공정해요.',sig:'신호어: 점수, 지표, 정확도, 평가, 검증, 과적합 확인'}
+];
+const M=['KNN','결정 트리','랜덤 포레스트','직선 회귀'];
+const G=[
+ [['단위가 다른 피처가 섞이면?','키(cm)와 연봉(원)을 같이 넣으면 숫자가 큰 연봉이 거리를 혼자 다 차지해요. 그래서 거리 기반 모델은 <code>StandardScaler</code>로 단위를 맞추는 <b>스케일링</b>이 필수예요. K가 너무 작으면 이상치 하나에 휘둘리는 것도 약점.'],
+  ['깊이 제한 없이 키우면?','훈련 데이터를 통째로 외워 <b>과적합</b>돼요. 또 데이터가 조금만 바뀌어도 트리 모양이 크게 바뀌는 <b>불안정</b>함이 있어요. 회귀 트리는 배운 범위 밖(예: 95kg)을 못 맞혀요.'],
+  ['어떤 상황에서 약해?','왜 그런 답이 나왔는지 설명하기 어려워요(트리 수백 그루라). 회귀에선 트리처럼 <b>배운 범위 밖을 예측 못 해요</b>. 트리들이 서로 너무 비슷하면 투표 효과가 줄어요.'],
+  ['데이터가 직선이 아니면?','곡선 관계를 직선으로 퉁쳐서 <b>언더피팅</b>돼요. 오차를 제곱하니까 <b>이상치</b> 하나에 선이 확 끌려가는 것도 약점.']],
+ [['데이터가 100만 개면?','KNN은 예측할 때마다 모든 훈련 데이터와 거리를 재요(게으른 학습). 그래서 <b>학습은 순식간, 예측은 느려져요</b>. 피처가 수백 개면 모든 점끼리 거리가 비슷해져서 "가깝다"가 의미를 잃어요(<b>차원의 저주</b>).'],
+  ['피처가 100개면?','분할 후보가 많아져 학습 시간이 늘지만 대체로 버텨요. 다만 트리가 깊어지면 사람이 읽고 해석하기 어려워져요.'],
+  ['트리를 1,000그루로 늘리면?','시간과 메모리는 트리 수만큼 늘어요. 성능은 어느 순간 거의 안 올라요(정체). 트리들은 서로 독립이라 <code>n_jobs=-1</code>로 CPU를 여러 개 써서 <b>병렬로</b> 빠르게 만들 수 있어요.'],
+  ['피처가 많아지면?','계산은 빠른 편이에요. 다만 서로 거의 같은 피처(예: cm 키와 inch 키)가 섞이면 <b>계수가 불안정</b>해져서 "이 피처가 얼마나 중요한가" 해석이 흔들려요(다중공선성).']],
+ [['결정 트리와 비교하면?','KNN: 학습 빠름 / 예측 느림 / 스케일링 필요. 트리: 학습에 시간 / 예측 빠름 / <b>스케일링 불필요</b>(질문이 "≤ 값?"이라 단위 무관) / 규칙을 읽을 수 있음.'],
+  ['지니 대신 엔트로피면? 숲과 비교하면?','지니·엔트로피는 결과가 거의 같아요. 트리 하나 vs 숲: 숲이 과적합에 강하고 보통 더 정확하지만, 느리고 해석이 어려워요.'],
+  ['트리 하나보다 뭐가 나아?','여러 트리의 투표로 <b>과적합이 줄고 안정적</b>이에요. 대신 학습·예측이 느리고, 트리 하나처럼 규칙을 한눈에 읽을 수는 없어요.'],
+  ['트리·KNN과 비교하면?','오늘 키·몸무게 대결처럼 관계가 <b>직선 모양이면 직선이 압승</b>(실전 벌점 52 vs 130+). 꼬불꼬불한 관계나 조건 조합이 중요하면 트리·숲이 이겨요.']],
+ [['K를 √N 말고 더 잘 정할 수는?','K 후보(1, 3, 5, 7…)를 다 해보고 <b>교차검증 점수</b>가 가장 좋은 걸 고르면 돼요. sklearn <code>GridSearchCV</code>가 이걸 자동으로 해줘요. 거리 방식(유클리드/맨해튼)도 같이 탐색 가능.'],
+  ['max_depth를 감 말고?','<code>max_depth</code>, <code>min_samples_leaf</code>, <code>criterion</code> 조합을 <code>GridSearchCV</code>로 탐색해요. 8번 대결 섹션에서 깊이를 바꿔가며 실전 벌점을 본 게 손으로 한 탐색이에요.'],
+  ['n_estimators, max_features는?','이것도 <code>GridSearchCV</code>나 무작위로 몇 개 뽑아 시도하는 <code>RandomizedSearchCV</code>로 찾아요. 조합이 많을 땐 무작위 탐색이 시간을 아껴요.'],
+  ['b0, b1은 누가 정해?','<b>사람이 안 정해요.</b> 최소제곱 공식으로 바로 계산돼요(1번 섹션 "학습시키기" 버튼). 기본 직선 회귀엔 튜닝할 하이퍼파라미터가 거의 없어요.']],
+ [['KNN이 잘했는지 어떻게 알아?','분류면 <b>정확도</b>(맞힌 비율), 회귀면 <b>MSE</b>. 꼭 <b>처음 보는 데이터</b>(테스트셋이나 교차검증)로 재요. 훈련 데이터로 재면 K=1이 늘 만점이라 속아요.'],
+  ['과적합됐는지 어떻게 알아?','<b>훈련 점수와 테스트 점수를 나란히</b> 봐요. 훈련 99% / 테스트 60%면 과적합. <code>feature_importances_</code>로 어떤 피처가 많이 쓰였는지도 볼 수 있어요.'],
+  ['테스트셋 없이도 평가돼?','돼요. 각 트리는 부트스트랩 표본에 안 뽑힌 데이터가 있어서, 그걸로 채점하는 <b>OOB 점수</b>를 써요(<code>oob_score=True</code>). 공짜 검증 같은 거예요.'],
+  ['선이 좋은지 어떻게 재?','<b>MSE</b>(평균 벌점)와 <b>R²</b>(데이터 흩어짐을 선이 얼마나 설명하나, 1에 가까울수록 좋음). 역시 처음 보는 데이터로 재야 해요.']]
+];
+// grid
+let html='<div class="gh">틀 \\ 모델</div>'+M.map(m=>`<div class="gh">${m}</div>`).join('');
+F.forEach((f,i)=>{html+=`<div class="gf"><b>${f.n} ${f.t}</b><span>${f.s}</span></div>`+M.map((m,j)=>`<button class="cell" data-i="${i}" data-j="${j}" data-m="${m}">${esc(G[i][j][0])}</button>`).join('')});
+$('grid').innerHTML=html;
+const show=(i,j)=>{document.querySelectorAll('.cell').forEach(c=>c.classList.toggle('on',+c.dataset.i===i&&+c.dataset.j===j));
+  $('ans').innerHTML=`<p style="margin-bottom:6px"><span class="tag">${F[i].n} ${F[i].t}</span><span class="tag" style="background:var(--con)">${M[j]}</span></p><p class="qq" style="font-size:20px;margin-bottom:8px">"${esc(G[i][j][0])}"</p><p style="margin:0">${G[i][j][1]}</p>`};
+document.querySelectorAll('.cell').forEach(c=>c.onclick=()=>{show(+c.dataset.i,+c.dataset.j);if(window.innerWidth<760)$('ans').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})});show(0,0);
+$('frameCards').innerHTML=F.map((f,i)=>`<div class="card"><div class="num">${f.n}</div><b>${f.t}</b><div>${f.d}</div><div class="sig">${f.sig}</div><div class="small" style="margin-top:8px"><b>KNN이라면:</b> ${esc(G[i][0][0])}</div></div>`).join('');
+
+/* ---------- quiz data ---------- */
+// speed: [question, frameIndex, why]
+const SP=[
+['데이터가 1억 건으로 늘어나도 이 모델 예측이 1초 안에 나올까?',1,'규모가 커졌을 때를 묻는 질문.'],
+['이상치가 몇 개 섞이면 회귀선이 어떻게 변해?',0,'모델이 무너지는 상황을 묻는 질문.'],
+['K값을 하나하나 손으로 바꾸지 말고 한 번에 최적값을 찾을 수 없어?',3,'하이퍼파라미터 자동 탐색.'],
+['이 모델 정확도 95%라는데, 테스트 데이터로 잰 거야?',4,'평가 방법을 묻는 질문.'],
+['로지스틱 회귀 대신 랜덤 포레스트를 쓰면 뭐가 달라져?',2,'대안과 비교.'],
+['피처를 10개에서 500개로 늘리면 KNN이 여전히 잘 작동해?',1,'피처 규모 증가.'],
+['클래스가 99:1로 불균형하면 이 분류기가 제대로 작동해?',0,'실패 상황(불균형 데이터).'],
+['정확도 말고 다른 지표로 보면 결과가 달라질까?',4,'측정 기준 자체를 묻는 질문.'],
+['max_depth를 3부터 10까지 자동으로 다 돌려볼 수 있어?',3,'탐색 자동화.'],
+['지니로 했을 때랑 엔트로피로 했을 때 성능 차이가 있어?',2,'두 방법 비교.'],
+['훈련 점수랑 테스트 점수가 얼마나 차이 나?',4,'과적합 여부를 재는 질문.'],
+['데이터 단위가 다르면 거리 계산이 이상해지지 않아?',0,'왜곡이 생기는 조건.'],
+['트리를 100그루에서 1,000그루로 늘리면 학습 시간은?',1,'규모 증가 시 비용.'],
+['KNN이랑 결정 트리 중 이 데이터엔 뭐가 나아?',2,'모델 비교.'],
+['교차검증 점수로 비교한 거야, 훈련 점수로 비교한 거야?',4,'공정한 채점 방법.'],
+['결측치가 많으면 이 방법이 버텨?',0,'실패 조건(결측치).'],
+['학습률 같은 설정값을 사람이 안 정해도 되는 방법 있어?',3,'설정값 자동화.'],
+['같은 문제를 신경망으로 풀면 더 잘 돼?',2,'다른 방법과 비교.'],
+['매일 새 데이터가 10만 건씩 쌓이면 매번 다시 학습해야 해?',1,'데이터 규모·증가 문제.'],
+['R² 0.9면 좋은 거야? 뭘 기준으로?',4,'지표 해석.'],
+['데이터가 조금만 바뀌어도 트리 모양이 확 바뀌는 거 아냐?',0,'불안정성(약점).'],
+['n_estimators와 max_features 조합을 자동으로 찾아줘',3,'조합 탐색 자동화.'],
+['맨해튼 거리로 바꾸면 결과가 달라질까?',2,'대안 비교.'],
+['이 모델이 학습 데이터 범위 밖의 값도 예측할 수 있어?',0,'외삽 실패 상황.'],
+['고객이 100만 명이 되면 유사 고객 찾기가 너무 느려지지 않아?',1,'규모 증가 시 속도.']
+];
+// mcq: [cat, q, opts, ans, expl]
+const MC=[
+['틀 개념','다섯 가지 질문 틀이 아닌 것은?',['이 모델을 만든 사람은 누구지?','언제 망가지지?','커지면?','얼마나 좋은지 어떻게 재?'],0,'틀은 ①망가짐 ②커지면 ③비교 ④자동화 ⑤측정. 개발자가 누구인지는 성능과 무관해요.'],
+['틀 개념','정량 배경인 사람들이 날카로운 질문을 잘하는 가장 큰 이유는?',['비슷한 걸 여러 번 해보다가 데여본 경험이 쌓여서','태어날 때부터 머리가 좋아서','공식을 많이 외워서','질문을 많이 안 해서'],0,'틀을 반복해서 쓰면 경험을 빠르게 쌓을 수 있어요.'],
+['틀 개념','"이 방법이 실패하는 상황은?"을 먼저 알아두면 좋은 점은?',['실습 결과가 이상할 때 원인을 빨리 찾을 수 있다','항상 정확도가 올라간다','코드가 짧아진다','데이터가 늘어난다'],0,'약점 목록 = 디버깅 체크리스트.'],
+['틀 개념','④ "자동으로 못 해?" 틀이 주로 겨냥하는 대상은?',['K, max_depth 같은 하이퍼파라미터','데이터 수집','그래프 색깔','정답 레이블'],0,'사람이 감으로 정하던 값을 체계적으로 찾는 방법을 묻는 틀이에요.'],
+['틀 개념','⑤ "얼마나 좋은지 어떻게 재?" 틀에서 가장 중요한 원칙은?',['처음 보는 데이터로 채점해야 한다','훈련 데이터로 채점하면 충분하다','점수는 높을수록 무조건 좋다','하나의 지표만 봐야 한다'],0,'훈련 데이터로 재면 K=1, 깊은 트리가 늘 만점이라 속아요.'],
+['틀 개념','"왜 그런가 / 무슨 뜻인가"를 묻는 의미 질문은?',['틀 밖의 중요한 능력. 결과 해석과 문제 정의에 쓰임','쓸모없는 질문','②번 틀','④번 틀'],0,'정성 분석가의 강점이에요. 틀 질문과 같이 쓰면 최강.'],
+['KNN 대입','KNN에 ① "언제 망가지지?"를 대입한 질문으로 가장 알맞은 것은?',['단위가 다른 피처가 섞이면 거리가 왜곡되지 않아?','K를 자동으로 찾을 수 있어?','트리와 비교하면?','정확도는 어떻게 재?'],0,'나머지는 ④, ③, ⑤번 틀이에요.'],
+['KNN 대입','KNN에 ② "커지면?"을 대입한 질문은?',['데이터가 100만 개면 예측할 때마다 거리를 다 재야 해?','이상치가 있으면?','맨해튼으로 바꾸면?','교차검증으로 K를 고를 수 있어?'],0,'게으른 학습이라 데이터가 커지면 예측이 느려져요.'],
+['KNN 대입','KNN의 ② "커지면?" 질문의 답으로 맞는 것은?',['학습은 순식간이지만 예측은 데이터가 많을수록 느려진다','학습이 느려지고 예측은 빨라진다','데이터가 많으면 거리 계산이 필요 없다','항상 같은 속도다'],0,'fit은 저장만, predict 때 모든 거리를 계산해요.'],
+['KNN 대입','KNN에서 단위가 다른 피처가 섞였을 때의 해결책은?',['스케일링 (예: StandardScaler)','K를 1로 고정','피처를 모두 삭제','트리 개수 늘리기'],0,'단위를 맞춰야 큰 숫자 피처가 거리를 독점하지 않아요.'],
+['KNN 대입','피처가 수백 개일 때 KNN의 "가깝다"가 의미를 잃는 현상은?',['차원의 저주','과소적합','엔트로피 증가','앙상블'],0,'차원이 많아지면 모든 점끼리 거리가 비슷해져요.'],
+['KNN 대입','KNN의 K를 √N 말고 체계적으로 정하는 방법은?',['여러 K를 교차검증으로 비교 (GridSearchCV)','항상 K=1','가장 큰 K 선택','데이터 수 그대로 사용'],0,'④번 틀의 대표 답이에요.'],
+['트리 대입','결정 트리에 ③ "다른 걸로 하면?"을 대입한 질문은?',['지니 대신 엔트로피를 쓰면 성능이 달라져?','깊이 제한이 없으면?','피처가 100개면?','과적합은 어떻게 확인해?'],0,'두 방법 비교 = ③번.'],
+['트리 대입','결정 트리가 KNN과 달리 스케일링이 필요 없는 이유는?',['질문이 "값 ≤ 기준?" 형태라 단위와 상관없이 순서만 보기 때문','트리는 거리를 더 정확히 재서','트리는 피처를 쓰지 않아서','sklearn이 자동으로 해줘서'],0,'cm든 m든 "기준보다 큰가 작은가"는 같아요.'],
+['트리 대입','결정 트리의 ① 약점으로 맞지 않는 것은?',['예측이 너무 느리다','깊이 제한이 없으면 과적합','데이터가 조금 바뀌면 모양이 크게 바뀜','회귀에서 배운 범위 밖을 못 맞힘'],0,'트리는 예측이 빠른 편이에요. 질문 몇 개만 따라 내려가면 되니까요.'],
+['트리 대입','트리가 과적합됐는지 확인하는 ⑤번 방법은?',['훈련 점수와 테스트 점수를 나란히 비교','트리 그림의 색깔 확인','피처 이름 확인','max_depth=None으로 다시 학습'],0,'훈련 99% / 테스트 60%면 과적합 신호.'],
+['트리 대입','max_depth와 min_samples_leaf 조합을 자동으로 찾는 도구는?',['GridSearchCV','export_text','train_test_split','accuracy_score'],0,'조합을 전부 시도해 교차검증 점수로 고르는 도구예요.'],
+['숲 대입','랜덤 포레스트에 ② "커지면?"을 대입한 질문의 답으로 맞는 것은?',['트리 수만큼 시간·메모리가 늘고, 성능은 어느 순간 정체된다','트리가 많을수록 성능이 끝없이 오른다','트리 수와 시간은 무관하다','트리가 많으면 과적합이 심해진다'],0,'n_jobs=-1로 병렬 처리하면 시간을 줄일 수 있어요.'],
+['숲 대입','랜덤 포레스트를 테스트셋 없이 평가하는 방법은?',['OOB 점수 (부트스트랩에 안 뽑힌 데이터로 채점)','훈련 정확도','트리 개수 세기','max_depth 확인'],0,'oob_score=True로 켜요. ⑤번 틀의 좋은 답.'],
+['숲 대입','랜덤 포레스트의 ① 약점으로 맞는 것은?',['결과를 사람이 한눈에 해석하기 어렵다','과적합이 트리 하나보다 심하다','분류를 못 한다','스케일링이 필수다'],0,'트리 수백 그루의 투표라 규칙을 읽기 어려워요.'],
+['숲 대입','조합이 아주 많을 때 GridSearchCV 대신 시간을 아끼는 탐색법은?',['RandomizedSearchCV (무작위로 일부 조합만 시도)','모든 조합을 손으로 시도','하나만 시도','탐색 안 하기'],0,'④번 틀의 실전 팁.'],
+['숲 대입','트리를 병렬로 빠르게 만드는 설정은?',['n_jobs=-1','max_depth=None','random_state=42','criterion="gini"'],0,'트리들이 서로 독립이라 CPU 여러 개로 동시에 만들 수 있어요.'],
+['회귀 대입','직선 회귀에 ① "언제 망가지지?"를 대입한 답으로 맞는 것은?',['관계가 곡선이면 언더피팅, 이상치 하나에 선이 끌려감','데이터가 직선이면 망가짐','피처가 하나면 망가짐','항상 과적합'],0,'오차를 제곱해서 이상치 영향이 커요.'],
+['회귀 대입','직선 회귀의 b0, b1은 ④ "자동으로 못 해?"의 대상일까?',['아니다. 최소제곱 공식으로 바로 계산되는 파라미터라 튜닝할 게 거의 없다','그렇다. 사람이 감으로 정해야 한다','GridSearchCV로만 찾을 수 있다','K값과 같은 하이퍼파라미터다'],0,'파라미터(데이터가 정함)와 하이퍼파라미터(사람이 정함)를 구분하세요.'],
+['회귀 대입','회귀 모델이 얼마나 좋은지 재는 지표로 맞는 짝은?',['MSE와 R²','정확도와 지니','엔트로피와 K','n_estimators와 OOB'],0,'R²는 1에 가까울수록 선이 데이터를 잘 설명해요.'],
+['회귀 대입','오늘 키·몸무게 대결에서 직선 회귀가 이긴 건 어떤 틀로 확인한 걸까?',['③ 비교 + ⑤ 측정 (같은 실전 벌점으로 비교)','② 커지면','① 망가짐','④ 자동화'],0,'여러 모델을 같은 기준(LOOCV)으로 채점해서 비교했어요.'],
+['회귀 대입','피처끼리 거의 같은 정보를 담고 있을 때(예: cm 키, inch 키) 직선 회귀의 문제는?',['계수가 불안정해져 피처 중요도 해석이 흔들린다 (다중공선성)','계산이 불가능해진다','정확도가 무조건 0이 된다','트리로 바뀐다'],0,'② 커지면 틀에서 자주 나오는 답이에요.'],
+['실전 적용','실습 결과가 이상하게 나왔을 때 제일 먼저 던질 틀은?',['① 언제 망가지지?','② 커지면?','④ 자동으로 못 해?','틀 없이 코드 다시 짜기'],0,'"이 모델의 약점 상황에 내가 해당되나?"부터 확인.'],
+['실전 적용','여러 모델 중 하나를 고를 때 같이 써야 하는 두 틀은?',['③ 비교와 ⑤ 측정','①과 ②','②와 ④','④와 ⑤'],0,'같은 숫자(검증 점수)로 비교해야 공정해요.'],
+['실전 적용','OSINT 데이터 분석에 모델을 쓰려 할 때 ② "커지면?"으로 물을 만한 것은?',['수집 데이터가 실제 규모로 늘어나도 이 방법이 버틸까?','이 모델 이름이 뭐지?','그래프를 어떤 색으로 그릴까?','보고서 글꼴은?'],0,'수업 데이터는 작고 실무 데이터는 커요.'],
+['실전 적용','"정확도 95%"라는 보고를 받았을 때 ⑤번 틀로 확인할 질문은?',['테스트 데이터로 잰 거야? 클래스 비율은 어땠어?','더 빨리 만들 수 있어?','트리 몇 그루야?','어떤 언어로 짰어?'],0,'불균형 데이터면 다 "정상"이라고만 해도 95%가 나올 수 있어요.'],
+['실전 적용','새 모델을 배울 때 추천한 습관은?',['노트에 ①~⑤를 적고 한 줄씩 채우기','공식만 외우기','코드만 복사하기','질문 없이 다음 진도'],0,'답을 몰라도 질문을 적어두면 반은 성공.']
+];
+const MCATS=['틀 개념','KNN 대입','트리 대입','숲 대입','회귀 대입','실전 적용'];
+const MODES=[['speed','틀 맞히기 스피드 ('+SP.length+')'],['mc10','객관식 랜덤 10'],['mcall','객관식 전부 ('+MC.length+')'],['grid','격자 칸 퀴즈 (20)']];
+let mode='speed',deck=[],idx=0,score=0,wrong=[],answered=false;
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+$('modes').innerHTML=MODES.map(([k,l])=>`<button data-k="${k}" class="${k===mode?'on':''}">${l}</button>`).join('');
+document.querySelectorAll('#modes button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#modes button').forEach(x=>x.classList.toggle('on',x===b));start(b.dataset.k)});
+const box=$('qbox');
+const gridQs=()=>{const out=[];F.forEach((f,i)=>M.forEach((m,j)=>out.push({q:`"${G[i][j][0]}" (${m}) — 이 질문은 어떤 틀?`,five:true,ans:i,ex:G[i][j][1].replace(/<[^>]+>/g,'')})));return out};
+const start=(k,list)=>{mode=k;idx=0;score=0;wrong=[];
+  if(list)deck=list;
+  else if(k==='speed')deck=shuffle(SP).map(([q,a,w])=>({q,five:true,ans:a,ex:w}));
+  else if(k==='grid')deck=shuffle(gridQs());
+  else{let p=shuffle(MC);if(k==='mc10')p=p.slice(0,10);deck=p.map(x=>{const o=shuffle([0,1,2,3]);return {cat:x[0],q:x[1],opts:o.map(i=>x[2][i]),ans:o.indexOf(x[3]),ex:x[4],right:x[2][x[3]]}})}
+  render()};
+const render=()=>{if(idx>=deck.length)return end();answered=false;const d=deck[idx];
+  const opts=d.five?`<div class="five">${F.map((f,i)=>`<button class="opt" data-i="${i}">${f.n} ${f.t}</button>`).join('')}</div>`:`<div class="opts">${d.opts.map((o,i)=>`<button class="opt" data-i="${i}">${'ABCD'[i]}. ${esc(o)}</button>`).join('')}</div>`;
+  box.innerHTML=`<div class="qhead"><span>${d.cat?esc(d.cat)+' · ':''}${idx+1} / ${deck.length}</span><span>맞힌 개수 ${score}</span></div><div class="prog"><i style="width:${idx/deck.length*100}%"></i></div>
+  <p class="qq">${esc(d.q)}</p>${d.five?'<p class="small mute" style="margin-top:-8px">이 질문은 다섯 틀 중 어디에 속할까?</p>':''}${opts}<div class="expl" id="expl"></div><div class="qnav"><button class="pri" id="nextB" style="display:none">다음 →</button></div>`;
+  box.querySelectorAll('.opt').forEach(b=>b.onclick=()=>pick(+b.dataset.i))};
+const pick=i=>{if(answered)return;answered=true;const d=deck[idx],ok=i===d.ans;if(ok)score++;else wrong.push(d);
+  box.querySelectorAll('.opt').forEach((b,j)=>{if(j===d.ans)b.classList.add('right');else if(j===i)b.classList.add('wrong');b.disabled=true});
+  const e=$('expl');e.innerHTML=`<b>${ok?['정답!','바로 그 틀!','날카롭다.','좋아요.'][idx%4]:['아깝다!','헷갈릴 만해요.','다시 보면 보여요.'][idx%3]}</b> ${d.five?`정답: ${F[d.ans].n} ${F[d.ans].t}. `:''}${esc(d.ex)}`;e.classList.add('show');
+  const n=$('nextB');n.style.display='';n.textContent=idx+1<deck.length?'다음 →':'결과 보기';n.onclick=()=>{idx++;render()};n.focus()};
+const end=()=>{const pct=Math.round(score/deck.length*100);let b={};try{b=JSON.parse(localStorage.getItem('framesBest')||'{}');if(!(b[mode]>=pct)){b[mode]=pct;localStorage.setItem('framesBest',JSON.stringify(b))}}catch(e){}
+  const msg=pct===100?'만점! 이제 틀이 몸에 붙었어요.':pct>=80?'거의 다 왔어요. 틀린 것만 한 번 더!':pct>=50?'절반 넘었어요. 위 격자를 한 번 더 눌러보고 재도전!':'괜찮아요, 신호어부터 다시 보고 오세요.';
+  box.innerHTML=`<div class="score">${score} / ${deck.length}</div><p style="margin-top:8px"><b>${pct}%</b> · ${msg}</p><p class="small mute">이 모드 최고 기록: ${b[mode]??pct}%</p>
+  ${wrong.length?`<h3>틀린 문제 복습</h3><ol class="review">${wrong.map(d=>`<li><b>${esc(d.q)}</b><br>정답: ${d.five?F[d.ans].n+' '+F[d.ans].t:esc(d.right)}<br><span class="small mute">${esc(d.ex)}</span></li>`).join('')}</ol>`:''}
+  <div class="qnav">${wrong.length?'<button class="yel" id="rw">틀린 것만 다시</button>':''}<button class="pri" id="ag">한 판 더</button></div>`;
+  const w=wrong.slice();if(w.length)$('rw').onclick=()=>start(mode,shuffle(w));$('ag').onclick=()=>start(mode)};
+start('speed');
+}
+</script>
+</body>
+</html>
