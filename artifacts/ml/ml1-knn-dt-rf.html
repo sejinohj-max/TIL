@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ML 1 놀이터</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 옆자리 친구가 화이트보드에 그려가며 설명해주는 톤. 짧고, 장난스럽고, 정확하게.
+   IDEA: 건축가의 작업 노트 — 콘크리트 판 위에 정확한 도면, 안전 노랑 하나.
+   PICTURE: 첫 화면은 직접 점을 찍어보는 KNN 놀이터. 섹션마다 만져보는 장치 하나씩.
+   COLOUR and TYPE: 흰 바탕, 먹색, 콘크리트 #d8d8d4 판, 안전 노랑 #ffe600 강조. Hanken Grotesk + Noto Sans KR.
+   LAYOUT: 좁은 글 칸 + 넓은 장치. 600px 아래에선 제목, 장치, 컨트롤 순으로 쌓기. 마지막은 큰 퀴즈 판. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ededea);--mute:light-dark(#5d5d58,#a5a5a0);--con:light-dark(#d8d8d4,#2b2b29);--con2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#111;--line:light-dark(#111,#ededea);--ok:light-dark(#0b6b3a,#5fd39a);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.65 "Hanken Grotesk","Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-family:ui-monospace,Menlo,monospace;font-size:.92em;background:var(--con2);padding:1px 5px;border-radius:4px}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 10px;font-weight:800;text-wrap:balance;letter-spacing:-.01em}
+h2{font-size:clamp(28px,3.6vw,40px);line-height:1.1;margin:0 0 8px;font-weight:800;text-wrap:balance}
+h3{font-size:19px;margin:22px 0 6px;font-weight:700}
+p{margin:0 0 12px;max-width:68ch}.mute{color:var(--mute)}.small{font-size:14px}
+.hl{background:var(--y);color:var(--yi);padding:0 4px;border-radius:2px}
+header.band{padding-bottom:20px}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-areas:"intro fig" "ctl fig";grid-template-rows:auto 1fr;column-gap:clamp(20px,3vw,44px);row-gap:6px;align-items:start}.hero .intro{grid-area:intro}.hero .ctl{grid-area:ctl}.hero .fig{grid-area:fig;align-self:stretch}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;font-weight:600;margin:4px 0 0}.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{display:inline-block;width:13px;height:13px;border:1.5px solid #111}
+.hero .fig{min-height:420px;background:var(--con2);border:1.5px solid var(--line)}
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-block:1.5px solid var(--line);background:var(--bg);white-space:nowrap}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:999px;font-weight:600;font-size:15px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--con)}
+nav.scroll a.q{background:var(--y);color:var(--yi)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+section.band:nth-of-type(even){background:var(--con2)}
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,44px);align-items:start}
+.panel{background:var(--bg);border:1.5px solid var(--line);padding:16px}
+section.band:nth-of-type(odd) .panel{background:var(--con2)}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:12px 0}
+label{font-weight:600;font-size:15px}
+input[type=range]{width:min(260px,100%);accent-color:#111;height:44px}
+input[type=number]{width:72px;font:16px inherit;padding:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px}
+button{font:600 15px/1 inherit;font-family:inherit;min-height:44px;padding:10px 16px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;cursor:pointer}
+button:hover{background:var(--con)}button.on,button.pri{background:var(--ink);color:var(--bg)}
+button.yel{background:var(--y);color:var(--yi);border-color:#111}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.big{font-size:clamp(30px,4vw,44px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+.pen{display:grid;grid-template-columns:4.2em minmax(0,1fr) 3.6em;gap:4px 8px;align-items:center;font-size:13px;font-variant-numeric:tabular-nums}.pen .bar{height:14px}.pen .bar i.dn{background:#111}.pen .n{text-align:right}.pen .me{font-weight:800}
+.boxes{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0;min-height:40px}.boxes span{width:28px;height:28px;border:1.5px solid var(--line);display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--y);color:#111;transition:opacity .25s}.boxes span.out{opacity:.15;background:var(--con)}.boxes span.star{background:#ff3b30;color:#fff}
+#nBtns button.on{background:var(--ink);color:var(--bg)}
+.aud{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,2fr) minmax(0,2fr);border:1.5px solid var(--line);font-size:14px;margin:10px 0}@media(max-width:600px){.aud{grid-template-columns:minmax(0,1fr)}}
+.readout{border-left:6px solid var(--y);padding:8px 14px;margin:10px 0;background:var(--bg)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}
+.card{border:1.5px solid var(--line);padding:14px;background:var(--bg)}
+.card b{display:block;font-size:17px;margin-bottom:4px}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0}
+th,td{border-bottom:1px solid var(--con);padding:8px 10px;text-align:left}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+th{font-weight:700;border-bottom:1.5px solid var(--line)}
+.bar{height:22px;background:var(--con);border:1.5px solid var(--line);position:relative}.bar i{position:absolute;inset:0 auto 0 0;background:var(--y);transition:width .25s}
+.dots{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0;min-height:24px}.dots span{width:18px;height:18px;border-radius:50%;border:1.5px solid #111}
+.d1{background:var(--y)}.d0{background:#111}
+.bags{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:12px 0}.bag{border:1.5px solid var(--line);border-radius:4px 4px 18px 18px;padding:12px;background:var(--bg)}.bag b{display:block}.bag .dots span{width:20px;height:20px}
+.rank{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 4.5em;gap:6px 10px;align-items:center;font-size:14px;margin-top:6px}.rank .bar{height:16px}.rank .n{text-align:right;font-variant-numeric:tabular-nums}
+#qBtns button.on{background:var(--y);color:#111;border-color:#111}
+.tip{font-size:14px;color:var(--mute);border-top:1px dashed var(--mute);padding-top:8px;margin-top:12px}
+/* quiz */
+#quiz{background:var(--ink)!important;color:var(--bg)}
+#quiz .mute{color:light-dark(#b5b5b0,#5d5d58)}
+.qbox{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);padding:clamp(16px,3vw,32px);max-width:860px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+#quiz .chips button{background:transparent;color:var(--bg);border-color:var(--bg)}
+#quiz .chips button.on{background:var(--y);color:#111;border-color:var(--y)}
+.qhead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-bottom:8px}
+.prog{height:8px;background:var(--con);margin-bottom:18px}.prog i{display:block;height:100%;background:var(--y);transition:width .3s}
+.qq{font-size:clamp(19px,2.4vw,23px);font-weight:700;line-height:1.4;margin:0 0 16px}
+.opts{display:grid;gap:10px}
+.opt{text-align:left;border-radius:10px;padding:14px 16px;line-height:1.45;font-weight:500;min-height:52px}
+.opt.right{background:var(--ok);color:#fff;border-color:var(--ok)}
+.opt.wrong{background:var(--bad);color:#fff;border-color:var(--bad)}
+.expl{margin-top:14px;padding:12px 14px;background:var(--con2);border-left:6px solid var(--y);display:none}
+.expl.show{display:block}
+.qnav{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.score{font-size:clamp(48px,8vw,80px);font-weight:800;line-height:1}
+.review li{margin-bottom:10px}
+.speed{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:14px}
+.speed button{min-height:64px;font-size:18px;border-radius:12px}
+.flash{font-size:clamp(22px,3vw,30px);font-weight:800;min-height:2.6em;display:flex;align-items:center}
+@media(max-width:760px){.hero,.two{grid-template-columns:minmax(0,1fr)}.hero{grid-template-areas:"intro" "fig" "ctl";grid-template-rows:auto}.hero .fig{min-height:360px}}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+</head>
+<body>
+
+<header class="band wrap">
+  <p class="mute small" style="margin-bottom:6px">Data Science Lv1 · ML 1 · KNN · Decision Tree · Random Forest</p>
+  <h1>머신러닝 1강, 손으로 만져보며 끝내기</h1>
+  <p>오늘 배운 걸 한 줄로 줄이면: <span class="hl">X를 보고 Y를 맞히는 함수를 데이터로 찾아내는 것.</span> 그걸 하는 방법 세 가지(KNN, 트리, 숲)를 직접 굴려보고, 마지막에 퀴즈 131문제 + 스피드 라운드로 털어봅니다.</p>
+</header>
+
+<div class="band wrap" style="padding-top:0">
+  <div class="hero">
+    <div class="intro">
+      <h2 style="font-size:28px">KNN 놀이터</h2>
+      <p>판 아무 데나 <b>클릭(탭)</b>하면 새 데이터가 떨어져요. 가장 가까운 <b>K명의 이웃</b>이 투표해서 이 점이 어느 군집인지 정합니다. K를 바꾸면 결과가 바뀌는 것도 보세요. 슬라이드의 K=1, 4, 6 예시가 바로 이거예요.</p>
+      <div class="legend" aria-hidden="true"><span><i style="background:var(--ink);border-radius:50%"></i>군집 1</span><span><i style="background:#ffe600"></i>군집 2</span><span><i style="background:transparent;border:none;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:13px solid var(--ink)"></i>군집 3</span><span><i style="background:#ff3b30;border-radius:50%"></i>새 데이터</span></div>
+    </div>
+    <div class="ctl">
+      <div class="ctrl">
+        <label for="kS">K = <span id="kV">5</span></label>
+        <input id="kS" type="range" min="1" max="15" value="5">
+      </div>
+      <div class="ctrl">
+        <button id="mE" class="on">유클리드</button><button id="mM">맨해튼</button>
+      </div>
+      <div class="readout"><div id="knnOut" class="big">군집 ?</div><div id="knnVote" class="small mute">투표 결과가 여기 나와요</div></div>
+      <p class="small mute">추론 3단계: ① 모든 점과 거리 계산 → ② 가까운 K개 고르기 → ③ 다수결. 시험 전에는 교과서를 가방에 넣어두기만 하고, 문제가 나오면 그제야 전부 뒤져보는 스타일이라 <b>게으른 학습(lazy learning)</b>이라고 불러요. <code>knn.fit()</code>은 데이터를 저장만 해요.</p>
+    </div>
+    <div class="fig" id="knnFig"><svg id="knnSvg" role="img" aria-label="KNN 산점도: 클릭해서 새 점 추가"></svg></div>
+  </div>
+</div>
+
+<nav class="scroll" aria-label="섹션">
+  <a href="#learn">1. 학습이란</a><a href="#types">2. 모델 분류</a><a href="#knn">3. KNN 거리</a><a href="#tree">4. 결정 트리</a><a href="#forest">5. 랜덤 포레스트</a><a href="#fit">6. 과적합</a><a href="#opt">7. 학습 vs 최적화</a><a href="#battle">8. 모델 대결</a><a href="#quiz" class="q">퀴즈 131문제</a>
+</nav>
+
+<main>
+<section class="band" id="learn"><div class="wrap two">
+  <div>
+    <h2>1. 학습 = 제일 잘 맞는 선 찾기</h2>
+    <p>몸무게(X)로 키(Y)를 예측하고 싶어요. 선 하나 <code>y = b0 + b1·X</code>를 긋는데, b0·b1 조합은 무한히 많죠. <b>학습</b>은 그중 오차가 가장 작은 조합(최적 파라미터)을 찾는 과정이에요.</p>
+    <div class="cards">
+      <div class="card"><b>X · 특성(Feature)</b>모델에 넣는 재료. 집 크기, 방 개수, 위치…</div>
+      <div class="card"><b>F · 모델</b>재료를 넣으면 답이 나오는 기계. 아래에서 자세히!</div>
+      <div class="card"><b>Ŷ · 예측값</b>기계가 내놓은 답. 진짜 정답 Y랑 최대한 비슷해야 해요.</div>
+    </div>
+    <h3>잠깐, 피처(X)가 정확히 뭐야?</h3>
+    <p><b>모델에게 "이걸 보고 판단해"라고 건네주는 단서들</b>이에요. 표로 보면 제일 쉬워요. <span class="hl">정답 열을 뺀 나머지 열 하나하나가 피처</span>예요.</p>
+    <div class="scroll"><table><thead><tr><th>날</th><th>하늘</th><th>기온</th><th>습도</th><th>바람</th><th style="background:var(--y);color:#111">테니스 쳤나?</th></tr></thead><tbody>
+      <tr><td>1</td><td>맑음</td><td>더움</td><td>높음</td><td>약함</td><td>안 쳤다</td></tr>
+      <tr><td>2</td><td>흐림</td><td>더움</td><td>높음</td><td>약함</td><td>쳤다</td></tr>
+      <tr><td></td><td colspan="4" style="text-align:center"><b>← 피처 (X, 단서) →</b></td><td><b>정답 (Y)</b> · 피처 아님</td></tr>
+    </tbody></table></div>
+    <div class="cards">
+      <div class="card"><b>iris 꽃 분류</b>꽃잎 길이·너비, 꽃받침 길이·너비 → 피처 4개</div>
+      <div class="card"><b>집값 예측</b>집 크기, 방 개수, 위치 → 피처 3개</div>
+      <div class="card"><b>여기 키 예측</b>몸무게 → 피처 1개</div>
+    </div>
+    <p class="small">랜덤 포레스트가 "피처를 랜덤으로 고른다" = <b>질문에 쓸 열을 일부만 골라준다</b>는 뜻. 어떤 트리는 하늘·습도만, 다른 트리는 기온·바람만 보고 질문을 만들어요.</p>
+    <p class="small mute">같은 말 여러 이름: 피처 = 특성 = 변수 = 독립변수 = X = 컬럼(열). 정답 쪽은 타깃 = 레이블 = 종속변수 = Y.</p>
+    <h3>F(모델)를 제대로 이해하기: "손잡이 달린 기계"</h3>
+    <p>F는 <b>X를 넣으면 Ŷ이 나오는 기계</b>예요. 몸무게를 넣으면 키가 나오는 식이죠. 중요한 건 이 기계에 <b>손잡이(파라미터)</b>가 달려 있다는 거예요.</p>
+    <div class="cards">
+      <div class="card"><b>모양은 사람이 정함</b>"직선으로 할까, 트리로 할까, KNN으로 할까?" 기계의 생김새(모델 종류)는 우리가 골라요. 이 수업의 KNN, 트리, 숲이 전부 기계 종류예요.</div>
+      <div class="card"><b>손잡이는 데이터가 맞춤</b>직선 기계라면 손잡이는 b0(높이)와 b1(기울기). 처음엔 아무렇게나 돌아가 있어서 엉터리 답을 내요. <b>학습 = 데이터를 보며 손잡이를 맞추는 것</b>이에요.</div>
+      <div class="card"><b>다 맞춘 기계 = 학습된 모델</b>손잡이가 고정되면 처음 보는 몸무게를 넣어도 키를 뱉어요. 이게 <code>model.predict()</code>예요.</div>
+    </div>
+    <table><thead><tr><th>기계 종류</th><th>안에 든 규칙</th><th>손잡이(학습으로 정해지는 것)</th></tr></thead><tbody>
+      <tr><td>직선 회귀</td><td>Ŷ = b0 + b1 × 몸무게</td><td>b0, b1</td></tr>
+      <tr><td>KNN</td><td>"가장 가까운 K명한테 물어봐서 다수결"</td><td>따로 없음. 데이터를 통째로 들고 다님 (그래서 게으른 학습)</td></tr>
+      <tr><td>결정 트리</td><td>"습도 높아? → 바람 세? → …" 질문 목록</td><td>어떤 질문을 어떤 순서로, 기준값은 얼마로</td></tr>
+    </tbody></table>
+    <p class="small mute">헷갈리기 쉬운 것: K나 max_depth처럼 <b>사람이 학습 전에 정해주는 설정</b>은 손잡이가 아니라 기계의 사양이에요. 이걸 <b>하이퍼파라미터</b>라고 해요.</p>
+    <p><b>SSE</b>는 오른쪽 그림의 <b>빨간 점선 길이를 제곱해서 전부 더한 값</b>이에요. 선이 점들을 얼마나 빗나갔는지 합친 "벌점"이죠. 제곱하는 이유는 두 가지예요. 위로 빗나간 것(+)과 아래로 빗나간 것(−)이 서로 지워지지 않게 하려고, 그리고 크게 빗나간 걸 더 세게 혼내려고요.</p><p>현실은 너무 복잡해서 벌점 0짜리 완벽한 선은 없어요. 그래서 벌점을 최대한 줄인 "꽤 괜찮은 선"을 찾는 거고, 이걸 <b>근사</b>라고 해요.</p>
+  </div>
+  <div class="panel">
+    <div class="fig" style="min-height:300px"><svg id="regSvg" role="img" aria-label="회귀선 맞추기"></svg></div>
+    <div class="ctrl">
+      <label for="b0">b0 (절편) <span id="b0v"></span></label><input id="b0" type="range" min="80" max="180" step="1" value="150">
+      <label for="b1">b1 (기울기) <span id="b1v"></span></label><input id="b1" type="range" min="-0.5" max="1.5" step="0.01" value="0.1">
+    </div>
+    <div class="ctrl"><span>SSE = <b id="sse" class="big" style="font-size:28px"></b></span><button class="yel" id="fitBtn">컴퓨터한테 학습시키기</button></div>
+    <div class="readout small" id="fDemo"></div>
+    <h3>"70kg은 내 선이 더 가까운데, 왜 내가 졌지?"</h3>
+    <p class="small">선이 12개 점에 <b>고무줄</b>로 하나씩 묶여 있다고 상상해 보세요. 고무줄은 멀리 늘어날수록 <b>훨씬 세게</b> 당겨요(그래서 제곱). 선은 위에서 당기는 힘과 아래에서 당기는 힘이 딱 비기는 자리에 멈추는데, 거기가 바로 SSE가 가장 작은 곳이에요.</p>
+    <p class="small">70kg 점 하나 편을 들어서 선을 내리면, 선 위에 있는 점들의 고무줄이 팽팽해지면서 벌점이 확 늘어요. 아래 막대로 직접 확인해 보세요. "학습시키기"를 누른 뒤 b0만 125로 내리면 <span class="hl">노란 막대(선 위 점들)</span>가 쑥쑥 길어져요.</p>
+    <div id="pen" class="pen"></div>
+    <p class="small" style="margin-top:10px"><b>교훈:</b> 최적화는 반 전체의 벌점 합계를 줄이는 거지, 한 명만 1등 시키는 게 아니에요. 그래서 제일 좋은 선도 대부분의 점을 살짝씩 비껴가요. 점 하나하나를 다 맞추려 들면? 6번 섹션의 과적합 선이 돼요.</p>
+    <p class="small mute">슬라이더 = 기계의 손잡이 돌리기. 직접 SSE를 줄여보고, 버튼으로 정답(최소제곱 해)과 비교해보세요. 데이터는 연습용 예시예요.</p>
+  </div>
+</div></section>
+
+<section class="band" id="types"><div class="wrap">
+  <h2>2. 모델을 나누는 두 개의 축</h2>
+  <div class="two">
+    <div>
+      <h3>축 ① 정답이 있냐 없냐 (학습 방식)</h3>
+      <div class="cards">
+        <div class="card"><b>지도 학습</b>문제 + 정답(Label)을 같이 줌. 목표: 값 예측·분류. 예) 'Today is Friday' → '오늘은 금요일 입니다' 쌍으로 번역 학습</div>
+        <div class="card"><b>비지도 학습</b>정답 없이 데이터 속 숨은 패턴·구조를 스스로 찾음. 예) 비슷한 고객끼리 묶기</div>
+      </div>
+      <h3>축 ② 뭘 맞히냐 (Task)</h3>
+      <div class="cards">
+        <div class="card"><b>분류 (Classification)</b>"이 데이터는 <u>어느 그룹</u>?" y가 범주형. 예) iris 꽃 종류, 스팸 여부, MNIST 손글씨</div>
+        <div class="card"><b>회귀 (Regression)</b>"이 데이터의 값은 <u>얼마</u>?" y가 연속형 숫자. 예) 내일 기온, 아파트 가격</div>
+      </div>
+    </div>
+    <div>
+      <h3>알아두면 점수 되는 디테일</h3>
+      <table class="stack"><thead><tr><th>키워드</th><th>한 줄 요약</th></tr></thead><tbody>
+        <tr><td>GPT</td><td>다음 토큰 후보들의 확률을 계산하는 <b>다중 클래스 분류</b>를 반복해서 문장을 만듦 (밥을 45%, 커피를 30%…)</td></tr>
+        <tr><td>일대다 (OvR)</td><td>예/아니오만 할 줄 아는 심사위원을 여러 명 두는 방법. "고양이야?", "개야?", "새야?" 심사위원 3명이 각자 판정하고, 가장 자신 있게 "예!"라고 한 쪽으로 결정. 클래스 3개면 분류기 3개</td></tr>
+        <tr><td>회귀의 어원</td><td>골턴이 부모·자식 키를 보다 발견한 <b>평균으로의 회귀</b>. regressio = 되돌아감</td></tr>
+        <tr><td>둘 다 되는 모델</td><td>Decision Tree, Random Forest, SVM, 인공신경망은 분류·회귀 모두 가능</td></tr>
+        <tr><td>그 외 Task</td><td>랭킹/추천, 시계열 예측, 이상탐지</td></tr>
+        <tr><td>순서</td><td>문제정의 → 목표 설정 → 모델 선택. Task부터 명확히!</td></tr>
+      </tbody></table>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="knn"><div class="wrap two">
+  <div>
+    <h2>3. 거리 재는 두 가지 방법</h2>
+    <p>KNN은 "가깝다"가 전부라서, 거리를 어떻게 재느냐가 중요해요.</p>
+    <div class="cards">
+      <div class="card"><b>유클리드 = 헬리콥터</b>건물 위로 <u>일직선</u>으로 날아가는 거리. 피타고라스: √(가로² + 세로²)</div>
+      <div class="card"><b>맨해튼 = 택시</b>바둑판 도로를 따라 <u>가로로 몇 블록 + 세로로 몇 블록</u>. |가로| + |세로|</div>
+    </div>
+    <div class="ctrl">
+      <label>P (<input type="number" id="px" value="1" min="0" max="8" aria-label="P x">, <input type="number" id="py" value="2" min="0" max="8" aria-label="P y">)</label>
+      <label>Q (<input type="number" id="qx" value="4" min="0" max="8" aria-label="Q x">, <input type="number" id="qy" value="6" min="0" max="8" aria-label="Q y">)</label>
+    </div>
+    <div class="readout"><div>유클리드 <b id="dE" class="big" style="font-size:30px"></b></div><div>맨해튼 <b id="dM" class="big" style="font-size:30px"></b></div></div>
+  </div>
+  <div class="panel">
+    <div class="fig" style="min-height:300px"><svg id="gridSvg" role="img" aria-label="두 점 사이 거리 그림"></svg></div>
+    <h3>어떤 거리냐에 따라 "비슷한 고객"이 바뀐다</h3>
+    <div class="scroll"><table><thead><tr><th>비교</th><th class="n">상품 A·B·C 차이</th><th class="n">맨해튼</th><th class="n">유클리드</th></tr></thead><tbody>
+      <tr><td>기준 (10,10,10) vs P (10,10,16)</td><td class="n">0, 0, 6</td><td class="n"><b>6</b></td><td class="n">6.00</td></tr>
+      <tr><td>기준 vs Q (13,13,13)</td><td class="n">3, 3, 3</td><td class="n">9</td><td class="n"><b>5.20</b></td></tr>
+    </tbody></table></div>
+    <p class="small">P는 "한 상품만 확 다른" 고객, Q는 "전부 조금씩 다른" 고객이에요. 맨해튼은 차이를 그냥 더해서 P가 더 비슷하다고 봐요(6 &lt; 9). 유클리드는 차이를 <b>제곱</b>해서 크게 튀는 걸 세게 혼내요. 6²=36이 3²×3=27보다 커서 Q가 더 비슷하다고 봐요.</p>
+    <p class="tip">K는 어떻게 정하지? 흔한 출발점은 <b>√N</b> (N = 데이터 수). 실습 TASK처럼 5, 7 등으로 바꿔가며 성능을 비교해요. KNN으로 회귀를 하면 다수결 대신 이웃 값의 <b>평균</b>을 씁니다.</p>
+  </div>
+</div></section>
+
+<section class="band" id="tree"><div class="wrap">
+  <h2>4. 결정 트리 = 스무고개</h2>
+  <p>"꽃잎 길이 ≤ 2.45?" 같은 예/아니오 질문으로 데이터를 계속 <b>두 갈래로</b> 나눠요. 핵심 고민은 딱 하나예요. <span class="hl">어떤 질문을 먼저 해야 답에 제일 빨리 가까워질까?</span> 이걸 숫자로 재는 도구가 엔트로피와 정보 이득이에요.</p>
+  <div class="two" style="margin-top:18px">
+    <div>
+      <h3>① 엔트로피 = "눈 감고 찍기 난이도"</h3>
+      <p>사탕 봉지에 손을 넣어 하나 꺼낸다고 해볼게요. 뭐가 나올지 맞혀야 해요.</p>
+      <div class="cards">
+        <div class="card"><b>딸기맛만 14개 → 0</b>눈 감고 "딸기!" 하면 무조건 맞음. 헷갈릴 게 없음.</div>
+        <div class="card"><b>딸기 7 · 포도 7 → 1</b>완전히 동전 던지기. 제일 헷갈리는 상태.</div>
+        <div class="card"><b>딸기 9 · 포도 5 → 0.94</b>"딸기!" 하면 대충 맞지만 꽤 자주 틀림.</div>
+      </div>
+      <p><b>숫자 1은 무슨 뜻?</b> "정답을 알려면 예/아니오 질문을 딱 1번은 해야 하는 만큼의 헷갈림"이에요(그래서 공식에 log₂가 들어가요). 네 가지 맛이 똑같이 섞여 있으면 질문이 2번 필요하니까 엔트로피 2.</p>
+      <p>트리 입장에서는 <b>엔트로피가 낮은 봉지 = 깔끔한 봉지 = 좋은 봉지</b>예요.</p>
+      <h3>그럼 지니(gini)는?</h3>
+      <p>봉지에서 사탕을 하나 꺼내 보고 다시 넣은 뒤, 또 하나 꺼냈을 때 <b>두 개가 서로 다른 맛일 확률</b>이에요. 한 맛뿐이면 0, 반반이면 0.5. 엔트로피와 거의 같은 걸 재는데 로그 계산이 없어서 빨라요. 그래서 sklearn 기본값이에요.</p>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">사탕 봉지 만들기</h3>
+      <div class="ctrl"><label for="c1"><span style="color:#d4b800">●</span> 딸기 <span id="c1v"></span>개</label><input id="c1" type="range" min="0" max="14" value="9"></div>
+      <div class="ctrl"><label for="c0">● 포도 <span id="c0v"></span>개</label><input id="c0" type="range" min="0" max="14" value="5"></div>
+      <div class="dots" id="dots" aria-hidden="true"></div>
+      <div class="readout"><div class="big" id="entV"></div><div id="entT"></div></div>
+      <div class="bar" aria-hidden="true"><i id="entB"></i></div>
+      <p class="small" id="giniT" style="margin-top:10px"></p>
+      <p class="small mute">기본값 9 : 5 → 슬라이드의 Entropy(S) ≈ 0.940 예시. 노랑 = 딸기(클래스 1), 검정 = 포도(클래스 0)</p>
+    </div>
+  </div>
+
+  <h3 style="margin-top:40px;font-size:24px">잠깐! log₂는 대체 뭐야?</h3>
+  <div class="two" style="margin-top:10px">
+    <div>
+      <p><b>log₂N = "후보 N개 중 정답을, 반씩 잘라내는 예/아니오 질문으로 찾으려면 몇 번 물어야 하나?"</b> 이게 다예요.</p>
+      <p>업다운 게임을 떠올려 보세요. 친구가 1~8 중 숫자 하나를 생각했어요. "4보다 커?" 응 → 5~8, 후보 4개. "6보다 커?" 응 → 7·8, 2개. "8이야?" 응이면 8, 아니면 7. <b>대답이 뭐든 3번째 대답을 듣는 순간 정답이 확정</b>돼요. 처음에 어떤 숫자를 골랐든 똑같이 3번이에요. 그래서 log₂8 = 3.</p><p class="small mute">여기서 "맞힌다"는 3번째에 찍어서 맞힌다는 게 아니라, 3번 물어보면 정답을 <b>확실히 알게 된다</b>는 뜻이에요. 질문마다 후보가 반으로 줄어서 8 → 4 → 2 → 1이 되니까요.</p>
+      <table><thead><tr><th class="n">후보 수 N</th><th class="n">질문 횟수 log₂N</th><th>느낌</th></tr></thead><tbody>
+        <tr><td class="n">1</td><td class="n">0</td><td>물어볼 필요도 없음</td></tr>
+        <tr><td class="n">2</td><td class="n">1</td><td>동전 앞뒤</td></tr>
+        <tr><td class="n">8</td><td class="n">3</td><td>업다운 1~8</td></tr>
+        <tr><td class="n">1,024</td><td class="n">10</td><td>천 개도 10번이면 끝!</td></tr>
+        <tr><td class="n">3</td><td class="n">≈1.58</td><td>딱 안 떨어지면 소수. 평균 1.58번쯤</td></tr>
+      </tbody></table>
+      <p class="small mute">수학식으로는 2를 몇 번 곱해야 N이 되나(2³ = 8 → log₂8 = 3)예요. 같은 말을 거꾸로 한 거예요.</p>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">업다운 게임: 반씩 잘라보기</h3>
+      <div class="ctrl" id="nBtns"></div>
+      <div class="boxes" id="boxes" aria-hidden="true"></div>
+      <div class="ctrl"><button class="yel" id="askBtn">반으로 자르는 질문 하기</button><button id="resetBtn">다시</button></div>
+      <div class="readout" id="logOut"></div>
+    </div>
+  </div>
+  <h3 style="margin-top:28px">그래서 엔트로피 공식이 왜 이렇게 생겼냐면</h3>
+  <p>엔트로피 공식 <code>−Σ p · log₂p</code> 를 쪼개서 읽어볼게요.</p>
+  <div class="cards">
+    <div class="card"><b>1. log₂(1/p) = 놀람 점수</b>확률이 1/8인 일은 "후보 8개 중 하나가 맞은 것"과 같아요. 알아내려면 질문 3번. 흔한 일(확률 큼)은 놀람이 작고, 드문 일(확률 작음)은 놀람이 커요.</div>
+    <div class="card"><b>2. 마이너스(−)는 그냥 부호 정리</b>p는 1보다 작아서 log₂p가 음수로 나와요. 앞에 −를 붙이면 −log₂p = log₂(1/p), 양수로 바뀌어요. 무서운 뜻은 없어요.</div>
+    <div class="card"><b>3. p를 곱해서 더하기 = 평균</b>각 경우의 놀람 점수에 그 경우가 나올 확률을 곱해 더하면 "평균 놀람 = 평균 필요한 질문 수". 이게 엔트로피예요.</div>
+  </div>
+  <div class="readout" id="surpriseOut"></div>
+  <p class="small mute">위 사탕 봉지 슬라이더를 움직이면 이 계산도 같이 바뀌어요.</p>
+  <div class="two" style="margin-top:18px">
+    <div>
+      <h3>"p는 왜 1보다 작아?"</h3>
+      <p>p는 <b>확률</b>, 즉 "봉지 전체 중 이 맛이 몇 개냐"는 비율이에요. 딸기 9개, 포도 5개면 딸기 확률은 9/14 ≈ 0.64. <b>부분이 전체보다 클 순 없으니</b> 확률은 항상 0~1 사이예요.</p>
+      <p class="small">딱 1이 되는 건 한 맛뿐일 때인데, 그땐 log₂1 = 0이라 부호 걱정이 없어요.</p>
+      <h3>"1보다 작은 수에 log를 씌우면 왜 음수야?"</h3>
+      <p>log₂N = "2를 몇 번 곱해야 N?"이었죠. 1보다 작은 수는 곱해서는 못 만들고 <b>2로 나눠야</b> 만들어요. 그 "거꾸로 간 횟수"를 마이너스로 적는 거예요.</p>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">2의 계단</h3>
+      <table><thead><tr><th class="n">N</th><th>만드는 법</th><th class="n">log₂N</th></tr></thead><tbody>
+        <tr><td class="n">4</td><td>1에서 ×2 ×2 (계단 2칸 위로)</td><td class="n">2</td></tr>
+        <tr><td class="n">2</td><td>1에서 ×2 (1칸 위로)</td><td class="n">1</td></tr>
+        <tr style="background:var(--y);color:#111"><td class="n">1</td><td>출발점 (안 움직임)</td><td class="n">0</td></tr>
+        <tr><td class="n">½</td><td>1에서 ÷2 (1칸 <b>아래로</b>)</td><td class="n">−1</td></tr>
+        <tr><td class="n">¼</td><td>1에서 ÷2 ÷2 (2칸 아래로)</td><td class="n">−2</td></tr>
+      </tbody></table>
+      <p class="small">확률 p는 늘 1 아래 칸에 있어서 log₂p는 늘 음수. 공식 앞의 −가 그걸 다시 양수로 뒤집어 줘요. 예: p = ¼ → log₂¼ = −2 → −(−2) = <b>2</b> (질문 2번만큼 놀라움).</p>
+    </div>
+  </div>
+
+  <h3 style="margin-top:36px;font-size:24px">루트(√)랑 로그(log)는 뭐가 달라?</h3>
+  <div class="two" style="margin-top:10px">
+    <div>
+      <p>둘 다 큰 수를 작게 줄이는 계산인데, <b>묻는 게 달라요.</b></p>
+      <div class="cards">
+        <div class="card"><b>루트 = "뭘 곱해?"</b>같은 수를 두 번 곱해서 9가 되는 <u>재료</u>는? → √9 = 3</div>
+        <div class="card"><b>로그 = "몇 번 곱해?"</b>2를 <u>몇 번</u> 곱해야 8이 될까? → log₂8 = 3</div>
+      </div>
+      <p><b>사실 셋은 한 가족이에요.</b> 2³ = 8 이라는 식 하나에서 어느 칸을 비우느냐만 달라요.</p>
+      <table><thead><tr><th>빈칸 퀴즈</th><th>계산</th><th>이름</th></tr></thead><tbody>
+        <tr><td>2를 3번 곱하면 <b>?</b></td><td>2³ = <b>8</b></td><td>거듭제곱</td></tr>
+        <tr><td><b>?</b>를 3번 곱하면 8</td><td>∛8 = <b>2</b></td><td>루트</td></tr>
+        <tr><td>2를 <b>?</b>번 곱하면 8</td><td>log₂8 = <b>3</b></td><td>로그</td></tr>
+      </tbody></table>
+      <p class="small"><b>오늘 수업 어디서 나왔나:</b> 루트는 유클리드 거리 √(가로²+세로²)(제곱해서 커진 걸 길이로 되돌리기)와 K값 출발점 √N. 로그는 엔트로피의 log₂(질문 몇 번만큼 헷갈리나).</p>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">누가 더 세게 줄일까?</h3>
+      <div class="ctrl" id="rlBtns"></div>
+      <div class="readout" id="rlOut"></div>
+      <div id="rlBars"></div>
+      <p class="small mute">백만도 로그로는 약 20. 후보가 백만 개여도 업다운 질문 20번이면 찾는다는 뜻이에요. 루트로는 아직 1,000이나 남아요.</p>
+    </div>
+  </div>
+
+  <h3 style="margin-top:28px">로그엔 꼭 2가 붙어야 해?</h3>
+  <div class="two" style="margin-top:8px">
+    <div>
+      <p>아니요! 아래 작은 숫자(<b>밑</b>)는 맘대로 정할 수 있어요. "그 숫자를 몇 번 곱하나"로 읽으면 다 똑같아요. 1000 = 10×10×10이니까 log₁₀1000 = 3.</p>
+      <p>엔트로피가 log₂를 쓰는 건 결과를 <b>"예/아니오 질문 몇 번"</b>으로 읽고 싶어서예요. 이 단위가 <b>비트(bit)</b>. 컴퓨터의 0/1 한 칸도 예/아니오 하나라서 같은 단위예요.</p>
+      <p><b>결정 트리엔 영향 없음!</b> 밑을 바꾸면 모든 엔트로피 값에 같은 숫자가 곱해질 뿐이에요(ln으로 바꾸면 전부 약 0.69배). 키를 cm로 재든 m로 재든 키 순서는 안 바뀌는 것처럼, 질문 순위도 그대로라 트리도 똑같아요.</p>
+    </div>
+    <div class="panel">
+      <table><thead><tr><th>표기</th><th>뜻</th><th>어디서 봐요</th></tr></thead><tbody>
+        <tr><td><b>log₂</b></td><td>2를 몇 번 곱하나</td><td>엔트로피, 정보이론 (단위: 비트)</td></tr>
+        <tr><td><b>log₁₀</b></td><td>10을 몇 번 곱하나</td><td>자릿수, 지진 규모, pH</td></tr>
+        <tr><td><b>ln</b></td><td>e(≈2.718)를 몇 번 곱하나</td><td>수학·통계·머신러닝 곳곳 ("자연로그")</td></tr>
+      </tbody></table>
+      <p class="tip"><b>실습 함정 주의:</b> 라이브러리마다 기본 밑이 달라요. <code>scipy.stats.entropy([9,5])</code>는 기본이 ln이라 <b>0.652</b>가 나와요. <code>base=2</code>를 넣어야 수업의 0.940과 같아져요.</p>
+    </div>
+  </div>
+
+  <h3 style="margin-top:28px">그럼 log₁₀는 십진법이야?</h3>
+  <div class="two" style="margin-top:8px">
+    <div>
+      <p>딱 같진 않지만 <b>절친</b>이에요. 십진법은 0~9로 숫자를 <b>적는 방법</b>, log₁₀는 "10을 몇 번 곱하나" <b>계산</b>이에요.</p>
+      <p>둘을 잇는 건 <b>자릿수</b>. 십진법에선 10을 한 번 곱할 때마다 자리가 하나 늘어나요. 10(2자리) → 100(3자리) → 1,000(4자리). 그래서 log₁₀N은 "대략 몇 자리 수냐"를 알려줘요. 500은 log₁₀ ≈ 2.7 → 100과 1,000 사이, 3자리.</p>
+      <p><b>똑같은 짝꿍이 log₂와 이진법</b>이에요. 이진법은 0과 1로만 적는 컴퓨터 방식. 8은 이진법으로 <code>1000</code>(4자리), log₂8 = 3. 그래서 log₂는 "0/1 칸이 몇 개 필요하냐"와 연결되고, 엔트로피 단위가 <b>비트(0/1 한 칸)</b>인 이유가 이거예요.</p>
+      <p class="small mute">규칙: 자릿수 = log값을 내림한 수 + 1. 십진법이면 log₁₀, 이진법이면 log₂.</p>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">숫자 넣고 자릿수 맞혀보기</h3>
+      <div class="ctrl"><label for="digN">숫자</label><input id="digN" type="number" min="1" max="999999999999" value="500" style="width:170px"><button id="digR">아무 숫자</button></div>
+      <div id="digOut"></div>
+    </div>
+  </div>
+
+  <h3 style="margin-top:36px;font-size:24px">근데 엔트로피, 원래 물리 용어 아냐?</h3>
+  <div class="two" style="margin-top:10px">
+    <div>
+      <p>맞아요, 원래는 <b>열역학</b> 용어예요(1865년, 클라우지우스). 커피에 우유를 타면 섞이기만 하고 저절로 다시 분리되진 않죠. 이렇게 <b>섞이는 쪽으로만 가고 되돌아가지 않는</b> 방향을 재는 숫자가 물리의 엔트로피예요.</p>
+      <p class="small">자주 하는 오해 두 가지: 엔트로피는 <b>에너지의 양 자체가 아니에요</b>(단위가 J가 아니라 J/K). 일로 쓸 수 없게 된 에너지와 연결돼 있을 뿐이에요. 그리고 "임계점을 넘어야" 생기는 게 아니라, 모든 과정에서 조금씩 늘어나요.</p>
+      <p>그럼 왜 머신러닝도 같은 이름을 쓸까요? 볼츠만이 물리 엔트로피를 "<b>가능한 경우의 수가 얼마나 많나</b> = 지금 상태를 얼마나 모르나"로 다시 해석했어요. 1948년 섀넌이 정보의 불확실성을 재는 공식을 만들었더니 볼츠만 공식과 수학적으로 같은 모양이었고, 그래서 같은 이름이 붙었어요.</p>
+      <p class="small mute">폰 노이만이 섀넌에게 "엔트로피라고 불러. 그게 정확히 뭔지 아무도 모르니 논쟁하면 네가 유리할 거야"라고 했다는 유명한 일화도 있어요.</p>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">한 장 요약</h3>
+      <table><thead><tr><th></th><th>물리 엔트로피</th><th>정보 엔트로피</th></tr></thead><tbody>
+        <tr><td><b>사탕 봉지로</b></td><td>따로 담은 딸기·포도를 흔들면 섞임. 저절로 다시 안 나뉨</td><td>섞인 봉지에서 하나 꺼낼 때 뭐가 나올지 헷갈림</td></tr>
+        <tr><td><b>재는 것</b></td><td>얼마나 흩어지고 섞였나</td><td>얼마나 예측하기 어렵나</td></tr>
+        <tr><td><b>공통점</b></td><td colspan="2">둘 다 "얼마나 섞여 있나 → 그래서 얼마나 모르나"</td></tr>
+      </tbody></table>
+      <p class="small">결정 트리는 질문으로 섞인 봉지를 나눠 엔트로피를 낮춰요. 자연은 저절로 안 하는 "다시 분류하기"를 하는 셈이에요.</p>
+    </div>
+  </div>
+  <h3 style="margin-top:28px">"섞였다"의 정확한 뜻: 개수가 아니라 확률이 얼마나 고르게 퍼졌나</h3>
+  <p>엔트로피가 클수록 여러 결과가 골고루 섞여 있어서 <b>예측하기 어렵다</b>는 뜻, 맞아요. 다만 사탕이 많다고 섞인 게 아니에요.</p>
+  <div class="cards">
+    <div class="card"><b>딸기 13 · 포도 1 → 약 0.37</b>섞여 있긴 한데 "딸기!" 하면 거의 맞음. 예측 쉬움.</div>
+    <div class="card"><b>딸기 7 · 포도 7 → 1</b>반반. 찍기가 제일 어려움.</div>
+    <div class="card"><b>전부 딸기 1,000개 → 0</b>양이 아무리 많아도 한 종류면 헷갈릴 게 없음.</div>
+    <div class="card"><b>4가지 맛이 똑같이 → 2</b>종류가 많아지면 최댓값도 커짐. 후보가 늘면 질문도 더 필요하니까요(log₂4 = 2).</div>
+  </div>
+
+  <h3 style="margin-top:28px">그럼 3가지 맛이면? 질문을 1.58번 할 수가 있어?</h3>
+  <div class="two" style="margin-top:8px">
+    <div>
+      <p>딸기·포도·레몬이 똑같이 섞이면 엔트로피는 <b>log₂3 ≈ 1.58</b>. 2가지(1)와 4가지(2) 사이니까 1과 2 사이가 나와요.</p>
+      <p>질문을 0.58번 할 순 없죠. 그래서 이건 <b>평균</b>이에요. 운 좋으면 1번, 아니면 2번 만에 끝나거든요.</p>
+      <p><b>그런데 직접 해보면 1.58이 아니라 1.67이 나와요</b>(오른쪽). 엔트로피는 "아무리 머리를 써도 평균적으로 이것보다 적게는 못 물어본다"는 <span class="hl">최소 한계선</span>이라서 그래요. 사탕을 하나씩 따로 맞히면 1.67이 최선이고, 여러 개를 한꺼번에 묻는 영리한 방법을 쓰면 1.58까지 점점 다가가요.</p>
+      <p class="small mute">예: 사탕 5개의 맛 조합은 3⁵ = 243가지. 이걸 한 번에 업다운하면 질문 8번이면 충분해요(2⁸ = 256 ≥ 243). 사탕 하나당 1.6번. 한 번에 묶는 개수가 많을수록 1.58에 가까워져요.</p>
+      <details class="small" style="margin-top:6px"><summary><b>더 궁금하면: "여러 개를 한꺼번에 묻기"가 뭐야?</b> (몰라도 실습엔 지장 없어요)</summary>
+        <p style="margin-top:8px">핵심은 <b>질문 하나로 후보를 정확히 반반 나눌 수 있냐</b>예요. 후보가 3개면 "딸기야?"는 1:2로 나눠서 질문의 힘을 다 못 써요. 그 낭비 때문에 1.67이 나와요.</p>
+        <p>사탕 2개를 묶으면 맛 조합이 3×3 = 9가지(딸딸, 딸포, 딸레, 포딸…). 9개 목록은 4:5로 거의 반반 나눌 수 있어요. 이렇게 업다운하면 9가지 중 7가지는 3번, 2가지는 4번 → 평균 약 3.22번, <b>사탕 하나당 약 1.61번</b>. 따로 맞힐 때(1.67)보다 줄었죠.</p>
+        <table><thead><tr><th class="n">묶는 사탕 수</th><th class="n">조합 수</th><th class="n">사탕 하나당</th></tr></thead><tbody>
+          <tr><td class="n">1</td><td class="n">3</td><td class="n">1.67</td></tr><tr><td class="n">2</td><td class="n">9</td><td class="n">1.61</td></tr><tr><td class="n">5</td><td class="n">243</td><td class="n">1.60</td></tr><tr><td class="n">아주 많이</td><td class="n">엄청 많음</td><td class="n">→ 1.58</td></tr>
+        </tbody></table>
+        <p>이 원리를 쓰는 게 <b>파일 압축(zip)</b>이에요. 섀넌은 엔트로피보다 더 작게는 절대 못 줄인다는 걸 증명했고, 그래서 엔트로피를 "최소 한계선"이라고 불러요.</p>
+      </details>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">3가지 맛, 하나씩 맞히기</h3>
+      <table><thead><tr><th>상황 (각각 1/3 확률)</th><th>질문</th><th class="n">횟수</th></tr></thead><tbody>
+        <tr><td>딸기였다</td><td>"딸기야?" 응</td><td class="n">1번</td></tr>
+        <tr><td>포도였다</td><td>"딸기야?" 아니 → "포도야?" 응</td><td class="n">2번</td></tr>
+        <tr><td>레몬이었다</td><td>"딸기야?" 아니 → "포도야?" 아니</td><td class="n">2번</td></tr>
+      </tbody></table>
+      <div class="readout">평균 = ⅓×1 + ⅓×2 + ⅓×2 = <b class="big" style="font-size:26px">1.67번</b><br><span class="small">엔트로피(최소 한계선) = log₂3 ≈ <b>1.58번</b></span></div>
+      <p class="small"><b>정리:</b> 후보 수가 2, 4, 8, 16…이면 엔트로피 = 딱 질문 횟수. 그 사이 숫자면 엔트로피 = "평균적으로 필요한 질문 수의 최솟값".</p>
+    </div>
+  </div>
+
+  <h3 style="margin-top:36px;font-size:24px">지니 vs 엔트로피, 언제 뭘 써?</h3>
+  <div class="two" style="margin-top:10px">
+    <div>
+      <p><b>한 줄 결론: 실전에선 거의 똑같아요.</b> 기본값 지니로 시작하고, 여유가 있으면 엔트로피도 돌려서 검증 점수 좋은 쪽을 고르면 끝.</p>
+      <p>둘 다 "봉지가 얼마나 섞였나"를 재고, 깔끔하면 0, 반반일 때 최대예요. 오른쪽 그래프에서 <b>모양만 비교</b>를 눌러보세요. 거의 겹쳐요. 그래서 어떤 질문이 1등인지 순위도 대부분 같게 나와요(한 연구에선 둘이 다른 분할을 고른 경우가 2% 정도).</p>
+      <div class="cards">
+        <div class="card"><b>지니가 좋은 때</b>로그 계산이 없어 조금 빠름. 데이터가 크거나 트리를 수백 그루 만드는 랜덤 포레스트에 유리. sklearn 기본값(CART 방식).</div>
+        <div class="card"><b>엔트로피가 좋은 때</b>"질문 몇 번만큼 헷갈림이 줄었다"로 해석하기 좋아서 원리 설명에 딱. ID3·C4.5 같은 고전 알고리즘의 기준.</div>
+      </div>
+      <p class="small"><code>criterion</code>도 K나 max_depth처럼 바꿔가며 비교하는 하이퍼파라미터예요. 오늘 실습 TASK "정보이득 사용, 성능 비교"가 바로 이거고, 차이가 거의 없게 나오면 그게 정상이에요.</p>
+      <pre style="background:var(--con2);padding:12px;font-size:14px"><code style="background:none">DecisionTreeClassifier(criterion='gini')     # 기본값
+DecisionTreeClassifier(criterion='entropy')  # 정보 이득</code></pre>
+    </div>
+    <div class="panel">
+      <div class="ctrl"><button id="geRaw" class="on">실제 값</button><button id="geShape">모양만 비교 (지니 × 2)</button></div>
+      <div class="fig" style="min-height:260px"><svg id="geSvg" role="img" aria-label="딸기 비율에 따른 지니와 엔트로피 곡선"></svg></div>
+      <table><thead><tr><th class="n">딸기 : 포도</th><th class="n">지니</th><th class="n">엔트로피</th></tr></thead><tbody>
+        <tr><td class="n">14 : 0</td><td class="n">0</td><td class="n">0</td></tr>
+        <tr><td class="n">13 : 1</td><td class="n">0.13</td><td class="n">0.37</td></tr>
+        <tr><td class="n">9 : 5</td><td class="n">0.46</td><td class="n">0.94</td></tr>
+        <tr><td class="n">7 : 7</td><td class="n"><b>0.5</b> 최대</td><td class="n"><b>1</b> 최대</td></tr>
+      </tbody></table>
+    </div>
+  </div>
+
+  <h3 style="margin-top:40px;font-size:24px">② 정보 이득 = "질문 하나로 얼마나 정리됐나"</h3>
+  <p>질문 하나는 <b>섞인 봉지 하나를 두 봉지로 나누는 일</b>이에요. 좋은 질문을 하면 나눈 두 봉지가 각각 한 맛 위주로 깔끔해져요.</p>
+  <p><b>정보 이득 = 나누기 전 헷갈림 − 나눈 후 헷갈림.</b> 헷갈림이 많이 줄수록 좋은 질문이에요. 나눈 후 헷갈림은 그냥 평균이 아니라 <b>가중평균</b>으로 계산해요. 사탕 1개짜리 봉지가 아무리 깔끔해도 나머지 13개짜리 봉지가 엉망이면 소용없잖아요. 그래서 큰 봉지 점수를 더 크게 쳐줘요.</p>
+  <div class="panel" style="margin-top:14px">
+    <h3 style="margin-top:0">게임: 트리의 첫 질문을 골라보세요</h3>
+    <p class="small">14일 동안 "테니스 쳤나?" 기록이에요. <b>노랑 = 쳤다(9일)</b>, <b>검정 = 안 쳤다(5일)</b>. 지금 엔트로피는 0.940이에요. 아래 질문 중 하나로 봉지를 나눠보고, 어떤 질문이 헷갈림을 가장 많이 줄이는지 찾아보세요.</p>
+    <div class="ctrl" id="qBtns"></div>
+    <div class="bags" id="bags"></div>
+    <div class="readout" id="igOut"><span class="mute">질문을 하나 눌러보세요</span></div>
+    <div id="igRank"></div>
+    <details class="small" style="margin-top:10px"><summary>14일 원본 기록 보기</summary><div class="scroll"><table id="tennisT"></table></div></details>
+    <p class="tip">결정 트리는 이 계산을 모든 질문 후보에 대해 돌려서 정보 이득 1등인 질문을 고르고, 나뉜 봉지마다 같은 일을 또 반복해요. 그게 트리가 자라는 방식이에요. (머신러닝 교재에 자주 나오는 테니스 예제 데이터예요.)</p>
+  </div>
+  <p class="tip">슬라이드 ex1은 분할 후 0.864, 이득 0.076으로 적혀 있지만, 주어진 숫자(6/14×0.811 + 8/14×0.918)로 계산하면 0.872, 이득 0.068이에요. ex2도 (3/5×0.92)+(2/5×0)은 0.552라 그림 속 0.38과 맞지 않아요. 수업 때 확인해 보세요.</p>
+
+  <div class="two" style="margin-top:28px">
+    <div>
+      <h3>③ sklearn 기본값 체크</h3>
+      <table><thead><tr><th>파라미터</th><th>기본값</th><th>쉽게 말하면</th></tr></thead><tbody>
+        <tr><td><code>criterion</code></td><td>'gini'</td><td>봉지 깔끔함을 뭘로 잴까. 'entropy'로 바꿀 수 있음</td></tr>
+        <tr><td><code>max_depth</code></td><td>None</td><td>스무고개를 몇 번까지? None = 봉지가 완전히 깔끔해질 때까지 → 과적합 위험</td></tr>
+        <tr><td><code>min_samples_split</code></td><td>2</td><td>사탕이 최소 몇 개는 있어야 봉지를 또 나눌지</td></tr>
+        <tr><td><code>min_samples_leaf</code></td><td>1</td><td>나눈 봉지에 최소 몇 개는 남아야 하는지</td></tr>
+        <tr><td><code>max_features</code></td><td>None</td><td>질문 후보로 피처를 몇 개까지 볼지 (None = 전부)</td></tr>
+      </tbody></table>
+      <p class="small">엔트로피로 바꾸기: <code>DecisionTreeClassifier(criterion='entropy')</code> · 규칙 보기: <code>export_text(clf, feature_names=...)</code></p>
+    </div>
+    <div>
+      <h3>④ 회귀 트리는? "값이 비슷한 애들끼리 한 방에"</h3>
+      <p>맞힐 게 맛(범주)이 아니라 집값 같은 숫자면, "깔끔함"의 뜻이 바뀌어요. 한 방에 모인 집값들이 <b>서로 비슷할수록</b> 깔끔한 거예요. 이걸 재는 게 <b>MSE</b>(방 안 값들이 평균에서 얼마나 흩어졌나)예요.</p>
+      <p>예측도 다수결 대신, 마지막 방에 모인 값들의 <b>평균</b>을 그대로 답으로 내요. 1억·1.1억·0.9억이 모인 방에 새 집이 오면 "1억이요!"</p>
+      <p class="small">트리 그림의 <code>value</code> = 그 방의 평균(=예측값), <code>squared_error</code> = 그 방의 MSE, <code>samples</code> = 방에 든 데이터 수.</p>
+    </div>
+  </div>
+
+  <h3 style="margin-top:40px;font-size:24px">트리의 깊이 = 스무고개를 몇 고개까지?</h3>
+  <div class="two" style="margin-top:8px">
+    <div>
+      <p>맨 위 첫 질문부터 맨 아래 답(리프)까지 내려가며 <b>연달아 하는 질문 수</b>가 깊이예요. 오른쪽 트리는 최대 2번 물으니까 깊이 2.</p>
+      <p><b>깊이와 답 칸 수는 log₂ 관계!</b> 질문 하나가 갈래를 두 개로 나누니까 깊이 1 → 최대 2칸, 깊이 2 → 4칸, 깊이 3 → 8칸(2³). 8번 대결에서 <code>max_depth=3</code> 트리 그래프가 계단 8개였던 이유예요.</p>
+      <div class="cards">
+        <div class="card"><b>너무 얕으면</b>질문을 몇 번 못 해서 대충 나눔 → 언더피팅</div>
+        <div class="card"><b>너무 깊으면</b>데이터 하나하나에 맞춤 질문 → 문제집 통째로 외우기 → 과적합</div>
+      </div>
+      <p class="small"><code>max_depth=None</code>(기본값) = 깊이 제한 없음. 봉지가 전부 깔끔해질 때까지 계속 물어요. 그래서 과적합 위험!</p>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">깊이 2짜리 테니스 트리</h3>
+      <div style="font-size:15px;line-height:1.5">
+        <div class="readout" style="margin:0 0 8px"><b>깊이 1</b> · 하늘이 흐린가?</div>
+        <div style="margin-left:18px;border-left:2px solid var(--line);padding-left:12px">
+          <p style="margin:6px 0">예 → <span class="hl">쳤다</span> (4일 전부 쳤음, 깔끔!)</p>
+          <p style="margin:6px 0">아니오 →</p>
+          <div class="readout" style="margin:0 0 8px"><b>깊이 2</b> · 습도가 높은가?</div>
+          <div style="margin-left:18px;border-left:2px solid var(--line);padding-left:12px">
+            <p style="margin:6px 0">예 → 안 쳤다 쪽이 많음</p>
+            <p style="margin:6px 0">아니오 → 쳤다 쪽이 많음</p>
+          </div>
+        </div>
+      </div>
+      <table style="margin-top:12px"><thead><tr><th class="n">max_depth</th><th class="n">최대 답 칸 수</th><th>느낌</th></tr></thead><tbody>
+        <tr><td class="n">1</td><td class="n">2</td><td>질문 하나로 끝. 대충</td></tr>
+        <tr><td class="n">3</td><td class="n">8</td><td>적당히 자세함</td></tr>
+        <tr><td class="n">10</td><td class="n">1,024</td><td>거의 데이터마다 칸 하나. 외우기 직전</td></tr>
+      </tbody></table>
+    </div>
+  </div>
+
+  <h3 style="margin-top:40px;font-size:24px">⑤ 피처 줄이기: 중요한 피처는 어떻게 골라?</h3>
+  <p>축구팀 선수를 뽑는다고 생각해 보세요. 피처 = 선수, 모델 = 팀이에요. 뽑는 방법이 여러 가지예요.</p>
+  <div class="cards">
+    <div class="card"><b>1. 개인 기록만 보고 뽑기</b><u>필터 방식</u>. 피처마다 점수(정보 이득, 상관계수)를 매겨 상위 K명만. 빠르고 간단. sklearn <code>SelectKBest</code>. 오늘 실습 <code>2.01.FeatureSelection.Entropy</code>가 이거예요.</div>
+    <div class="card"><b>2. 실제 경기 활약도 보기</b><u>모델 중요도</u>. 트리·숲을 학습시킨 뒤 <code>feature_importances_</code>로 "누가 질문에 많이, 효과적으로 쓰였나" 확인. 조합까지 반영돼요.</div>
+    <div class="card"><b>3. 한 명씩 빼고 경기해보기</b><u>래퍼 방식</u>. 피처를 빼거나 넣으며 검증 점수가 떨어지는지 직접 확인. 가장 정직하지만 오래 걸림. sklearn <code>RFE</code>.</div>
+    <div class="card"><b>4. 감독이 알아서 벤치로</b><u>규제(Lasso)</u>. 학습하면서 덜 중요한 피처 영향을 자동으로 0으로. 회귀 시간에 곧 배워요.</div>
+    <div class="card"><b>5. 코치의 눈</b><u>도메인 지식</u>. "정답을 미리 알려주는 반칙 피처 아냐?", "실제로 쓸 땐 못 구하는 정보 아냐?"는 점수로 안 나와요. 그 분야를 아는 사람 몫.</div>
+  </div>
+  <div class="two" style="margin-top:8px">
+    <div>
+      <h3>개인 기록만 보면 놓치는 두 가지</h3>
+      <div class="card" style="margin-bottom:10px"><b>혼자는 별로인데 같이 있으면 최강</b>"습도"와 "바람"이 각각은 애매한데, "습도 높고 바람 셀 때만 안 친다"처럼 <u>조합</u>이 중요할 수 있어요. 개인 기록으론 둘 다 탈락할 수도.</div>
+      <div class="card"><b>둘 다 기록 좋은데 사실 같은 선수</b>cm 키와 inch 키는 둘 다 점수가 높지만 같은 정보예요. 하나만 있으면 충분.</div>
+      <p class="small" style="margin-top:10px"><b>실전 공식:</b> 필터나 모델 중요도로 후보를 추리고 → <span class="hl">뺀 뒤에도 검증 점수가 유지되는지 꼭 확인</span>. 점수 낮다고 무조건 빼면 조합으로 중요한 피처를 잃어요.</p>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">테니스 데이터로 "개인 기록" 매겨보기</h3>
+      <p class="small">각 피처로 14일을 나눴을 때의 정보 이득이에요(값 종류마다 봉지를 따로 만듦). 필터 방식이라면 점수 낮은 피처부터 빠져요.</p>
+      <div class="rank" id="fsRank"></div>
+      <p class="small mute" style="margin-top:10px">하늘(맑음·흐림·비)이 1등이라 트리의 첫 질문 후보예요. 기온은 꼴찌라 필터 방식이면 먼저 탈락. 하지만 정말 빼도 되는지는 검증 점수로 확인해야 해요.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="forest"><div class="wrap two">
+  <div>
+    <h2>5. 랜덤 포레스트 = 나무들의 집단지성</h2>
+    <p>트리 하나는 훈련 데이터를 너무 외워서 <b>과적합</b>되기 쉬워요. 똑똑한 사람 한 명보다 여러 명이 회의하면 실수가 줄죠. 그런데 다 같은 책만 읽은 10명이면 다 같이 틀려요. 그래서 트리마다 <b>피처를 랜덤으로 일부만</b>(예: 30개 중 5개) 보게 해서 서로 다른 관점을 갖게 만들어요. 그리고 투표!</p>
+    <div class="cards">
+      <div class="card"><b>분류</b>트리들 예측 중 가장 많이 나온 값 (다수결)</div>
+      <div class="card"><b>회귀</b>트리들 예측의 평균</div>
+    </div>
+    <p class="small"><code>n_estimators</code> = 트리 개수 · <code>max_features</code> = 무작위로 고를 피처 수. 이렇게 여러 결과를 합치는 방식을 <b>앙상블</b>이라고 해요.</p>
+    <h3>장님 코끼리 만지기, 맞아요! (단, 세 가지만 다듬기)</h3>
+    <p class="small">장님 한 명은 "코끼리는 기둥 같아!"라고 틀리지만, 여럿의 말을 합치면 코끼리가 나오죠. 트리 하나는 틀리기 쉽지만 모으면 정확해지는 것과 같아요.</p>
+    <div class="cards">
+      <div class="card"><b>1. 다리 하나만 보진 않아요</b>각 트리는 데이터를 중복 허용해 무작위로 뽑은 표본(부트스트랩)으로 배워요. 원래 데이터의 약 63%가 들어가요. "다리만 아는 장님"보다는 <u>코끼리 대부분을 조금씩 다른 각도로 본 사람</u>.</div>
+      <div class="card"><b>2. 피처도 질문마다 랜덤</b>슬라이드는 "트리마다 피처 5개"라고 했지만, sklearn은 <u>질문(분할)할 때마다</u> 피처 후보를 새로 뽑아요(<code>max_features</code>). 같은 트리 안에서도 보는 피처가 바뀌어요.</div>
+      <div class="card"><b>3. 물어볼 땐 랜덤 아님</b>랜덤은 <u>배울 때만</u>. 예측할 땐 모든 트리에게 빠짐없이 묻고, 분류는 다수결, 회귀는 평균.</div>
+    </div>
+    <p class="small"><b>통하는 조건:</b> 장님들이 <span class="hl">서로 다르게 틀려야</span> 해요. 다 같은 다리를 만졌으면 다 같이 "기둥!"이라고 틀리겠죠. 그래서 일부러 랜덤하게 줘서 트리끼리 달라지게 만드는 거예요.</p>
+    <p class="small"><b>한 줄 정리:</b> 코끼리를 각자 조금씩 다른 각도·부위 조합으로 만져본 사람 수백 명에게 전부 물어보고 다수결로 정하기.</p>
+  </div>
+  <div class="panel">
+    <h3 style="margin-top:0">투표의 힘 시뮬레이터</h3>
+    <p class="small">트리 하나가 맞힐 확률이 <b id="pv"></b>라고 할 때, 트리 <b id="nv"></b>그루가 다수결하면?</p>
+    <div class="ctrl"><label for="pS">트리 하나 정확도</label><input id="pS" type="range" min="0.55" max="0.9" step="0.01" value="0.7"></div>
+    <div class="ctrl"><label for="nS">트리 수 (n_estimators)</label><input id="nS" type="range" min="1" max="101" step="2" value="25"></div>
+    <div class="fig" style="min-height:120px"><svg id="treeSvg" role="img" aria-label="트리들의 투표"></svg></div>
+    <div class="readout"><div class="small">숲 전체 정확도</div><div class="big" id="forestAcc"></div></div>
+    <div class="ctrl"><button class="yel" id="voteBtn">숲에게 한 번 물어보기</button><span id="voteRes" class="small"></span></div>
+    <p class="tip">트리들이 서로 독립적으로 틀린다고 가정한 계산이에요. 현실의 트리들은 서로 닮아서 이 정도로 오르진 않아요. 그래서 랜덤하게 피처를 뽑아 트리를 최대한 다르게 만드는 거예요.</p>
+  </div>
+</div></section>
+
+<section class="band" id="fit"><div class="wrap two">
+  <div>
+    <h2>6. 과적합 vs 일반화</h2>
+    <h3>먼저, 훈련 오차랑 테스트 오차가 뭐야?</h3>
+    <div class="cards">
+      <div class="card"><b>훈련 오차 = 문제집 점수</b>모델이 <u>공부한 데이터</u>에서 틀린 정도. 이 페이지의 "훈련 벌점".</div>
+      <div class="card"><b>테스트 오차 = 실제 시험 점수</b>모델이 <u>처음 보는 데이터</u>에서 틀린 정도. "실전 벌점". 우리가 진짜 알고 싶은 건 이거!</div>
+    </div>
+    <p class="small"><b>어떻게 나눠?</b> 데이터를 처음부터 두 덩어리로 갈라요. 오늘 랜덤 포레스트 실습 코드의 이 줄이에요.</p>
+    <pre style="background:var(--con2);padding:10px;font-size:13px;overflow-x:auto"><code style="background:none">X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)</code></pre>
+    <div style="display:flex;height:38px;border:1.5px solid var(--line);font-size:14px;font-weight:700;margin:8px 0" aria-label="데이터 80% 훈련, 20% 테스트">
+      <div style="flex:8;background:var(--y);color:#111;display:grid;place-items:center">80% 훈련용: 이걸로 배움</div>
+      <div style="flex:2;background:var(--ink);color:var(--bg);display:grid;place-items:center;text-align:center;line-height:1.1">20% 시험용<br><span style="font-weight:500;font-size:12px">숨겨둠</span></div>
+    </div>
+    <p class="small">데이터가 12개처럼 너무 적으면 떼어둘 여유가 없어서, 8번 섹션처럼 "한 명씩 가리고 시험 보기"(LOOCV)를 써요. 목적은 같아요.</p>
+    <table><thead><tr><th>훈련 오차</th><th>테스트 오차</th><th>상태</th></tr></thead><tbody>
+      <tr><td>낮음</td><td>낮음</td><td><b>딱 좋음</b> (일반화 굿)</td></tr>
+      <tr><td>낮음</td><td><b>높음</b></td><td><b>과적합</b>: 문제집만 외움</td></tr>
+      <tr><td>높음</td><td>높음</td><td><b>언더피팅</b>: 공부를 덜 함</td></tr>
+    </tbody></table>
+    <p class="small mute">과적합, 일반화, 학습 vs 최적화가 전부 이 두 숫자의 차이로 설명돼요. 최적화는 훈련 오차를 줄이고, 학습은 테스트 오차를 노려요.</p>
+    <p><b>과적합</b>: 훈련 데이터의 노이즈까지 외워서, 새 데이터에선 망하는 상태. 시험 기출만 통째로 외운 학생.</p>
+    <p><b>언더피팅</b>: 패턴을 제대로 못 잡은 상태. 공부를 덜 한 학생.</p>
+    <p><b>일반화</b>: 처음 보는 데이터에서도 잘 맞히는 능력. 우리가 진짜 원하는 것. 둘 사이 <span class="hl">trade-off</span>에서 균형점을 찾아야 해요.</p>
+    <h3>과적합은 트리만의 문제? 아니에요!</h3>
+    <p class="small">모든 모델에서 생겨요. 원인은 하나: <b>데이터 양에 비해 모델이 너무 자유로우면</b> 노이즈까지 외워요. 트리가 유독 자주 언급되는 건, 기본값(<code>max_depth=None</code>)이 "끝까지 다 외워!"라서예요.</p>
+    <table><thead><tr><th>모델</th><th>이럴 때 과적합</th><th>브레이크</th></tr></thead><tbody>
+      <tr><td>KNN</td><td>K가 너무 작을 때 (K=1이면 점 하나만 따라감)</td><td>K 키우기</td></tr>
+      <tr><td>결정 트리</td><td>깊이 제한 없이 끝까지</td><td>max_depth 제한, min_samples_leaf 늘리기</td></tr>
+      <tr><td>랜덤 포레스트</td><td>트리보단 강하지만, 데이터가 적고 트리가 너무 깊으면</td><td>max_depth 제한</td></tr>
+      <tr><td>직선 회귀</td><td>피처가 데이터 수만큼 많거나, 곡선(다항식)으로 늘리면</td><td>피처 줄이기, 규제(Ridge·Lasso, 곧 배움)</td></tr>
+      <tr><td>신경망</td><td>층·뉴런이 많을수록 잘 외움</td><td>조기 종료, 드롭아웃 등</td></tr>
+    </tbody></table>
+    <p class="small">증거: 8번 대결에서 <b>KNN K=1</b>도 깊은 트리처럼 훈련 벌점 0, 실전 벌점 200+. 반대로 <b>언더피팅</b>도 어디서나 생겨요(K를 너무 크게, 곡선 데이터에 직선). 확인법은 모델 상관없이 똑같아요: <span class="hl">훈련 점수 vs 처음 보는 데이터 점수 나란히 보기.</span></p>
+    <p class="small mute">새 모델을 배울 때마다 "이 모델의 과적합 브레이크는 뭐지?"를 물어보세요. 질문 틀 ①번(언제 망가지지?)이에요.</p>
+  </div>
+  <div class="panel">
+    <div class="ctrl"><button data-f="0">언더피팅</button><button data-f="1" class="on">딱 좋음</button><button data-f="2">과적합</button></div>
+    <div class="fig" style="min-height:280px"><svg id="fitSvg" role="img" aria-label="모델 복잡도별 적합 곡선"></svg></div>
+    <div class="readout" id="fitTxt"></div>
+  </div>
+</div>
+<div class="wrap" style="margin-top:36px">
+  <h2 style="font-size:clamp(24px,3vw,32px)">사회과학은 일반화를 경계하는데, ML은 일반화가 목표?</h2>
+  <div class="two" style="margin-top:10px">
+    <div>
+      <p>사회과학이 경계하는 건 <b>과잉 일반화</b>예요. 몇 사례만 보고 "○○ 사람들은 다 그래"라고 단정하는 고정관념. 반대로 연구 결과가 표본 밖에서도 성립하는지를 뜻하는 <b>외적 타당도</b>는 좋은 연구의 조건이죠.</p>
+      <p><b>ML의 일반화 = 외적 타당도</b>에 가까워요. "배운 규칙이 처음 보는 데이터에서도 통하나?" 그리고 ML에도 나쁜 일반화가 두 가지 있어요.</p>
+      <div class="cards">
+        <div class="card"><b>과적합</b>표본의 우연한 특징까지 법칙인 줄 앎. 사례 몇 개로 단정하는 것과 같은 실수.</div>
+        <div class="card"><b>범위 밖 일반화</b>배운 데이터와 다른 집단·범위에 그대로 적용. 8번 대결에서 트리가 86kg 너머를 못 맞힌 것도 이것.</div>
+      </div>
+      <p><span class="hl">ML은 "데이터가 대표하는 범위 안에서" 일반화를 추구하고, 사회과학의 경계심은 "범위를 넘거나 표본이 치우쳤을 때"를 잡아내요.</span> 두 감각이 같이 있어야 해요.</p>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">실제로 있었던 일: 유해 콘텐츠 판별 모델</h3>
+      <div class="card" style="margin-bottom:10px"><b>방언을 "공격적"으로 오해</b>2019년 워싱턴대 연구: 널리 쓰이는 혐오 표현 데이터로 학습한 모델이 아프리카계 미국인 영어(AAE)로 쓴 트윗을 최대 2배 더 "공격적"으로 분류. 원인은 레이블을 단 사람들. 방언이라고 알려주자 공격적 표시가 크게 줄었어요. <span class="mute">→ 사람의 편향이 정답 데이터에 들어가고, 모델이 배워서 증폭</span></div>
+      <div class="card"><b>맥락을 모르는 단어 판정</b>브라질 InternetLab 연구: 구글 Jigsaw의 유해성 측정 도구가 상당수 드래그퀸 계정을 백인 민족주의자보다 더 유해하다고 판정. 커뮤니티 안에서 다르게 쓰이는 단어(되찾은 비하어)의 맥락을 못 읽었고, 점잖게 포장한 혐오는 놓쳤어요.</div>
+      <p class="small mute" style="margin-top:8px">출처: <a href="https://aclanthology.org/P19-1163/">Sap et al., ACL 2019</a> · <a href="https://just-tech.ssrc.org/citation/fighting-hate-speech-silencing-drag-queens-artificial-intelligence-in-content-moderation-and-risks-to-lgbtq-voices-online/">Dias Oliva et al., InternetLab</a></p>
+    </div>
+  </div>
+  <h3 style="margin-top:24px">범위 밖 일반화, 어떻게 막아? (여러 겹으로)</h3>
+  <div class="cards">
+    <div class="card"><b>1. 데이터 넓히기</b>모델이 쓰일 집단·언어·범위를 훈련 데이터가 대표하게. 95kg 데이터 더 모으기, 다양한 방언 넣기. 가장 근본적.</div>
+    <div class="card"><b>2. 레이블러도 다양하게</b>편향은 정답 다는 단계에서 들어와요. 그 커뮤니티를 아는 사람 참여 + 맥락 가이드라인.</div>
+    <div class="card"><b>3. 집단별로 따로 채점</b>전체 정확도만 보면 소수 집단에서 엉망인 걸 놓쳐요. "AAE 트윗에서 오탐률"처럼 나눠서 보기. 질문 틀 ⑤번.</div>
+    <div class="card"><b>4. 범위 밖이면 사람에게</b>입력이 훈련 때 본 범위를 벗어나면 모델 판단을 그대로 안 쓰고 사람 검토로 넘기기.</div>
+    <div class="card"><b>5. 배포 후에도 감시</b>새 은어, 새 사용자층. 들어오는 데이터 분포가 바뀌는지(drift) 보고 주기적으로 다시 학습.</div>
+    <div class="card"><b>6. 용도에 맞는 모델</b>범위 밖 숫자를 예측해야 하면 트리·KNN보다 직선 같은 모델이 나을 수 있어요.</div>
+  </div>
+  <p class="small">1~3번은 결국 <b>"누구의 데이터인가, 누가 정답을 정했나, 누구에게서 틀리나"</b>를 묻는 일. 사회과학적 감각이 가장 직접 쓰이는 곳이에요.</p>
+</div>
+</section>
+
+
+<section class="band" id="opt"><div class="wrap two">
+  <div>
+    <h2>7. 학습 vs 최적화</h2>
+    <p>한 줄로: <span class="hl">최적화는 학습을 위한 도구, 학습은 그보다 큰 목표.</span></p>
+    <table class="stack"><thead><tr><th></th><th>최적화</th><th>학습</th></tr></thead><tbody>
+      <tr><td><b>질문</b></td><td>손실함수(SSE, 불순도 등)를 가장 작게 만드는 파라미터는?</td><td>처음 보는 데이터도 잘 맞히는 F는?</td></tr>
+      <tr><td><b>보는 데이터</b></td><td>지금 가진 훈련 데이터</td><td>훈련 데이터 + 아직 못 본 데이터</td></tr>
+      <tr><td><b>성공 기준</b></td><td>훈련 손실이 최소</td><td>일반화 성능(테스트 성능)</td></tr>
+      <tr><td><b>예시</b></td><td>최소제곱법, 경사하강법으로 b0·b1 찾기</td><td>max_depth 제한, 랜덤 포레스트로 일부러 덜 외우게 하기</td></tr>
+    </tbody></table>
+    <p><b>둘이 갈라지는 지점:</b> 훈련 데이터에서 최적화를 끝까지 밀어붙이면 과적합이 생겨요. <code>max_depth=None</code> 트리는 훈련 불순도를 거의 0으로 만들어서 최적화로는 대성공이지만, 노이즈까지 외워서 학습으로는 실패예요.</p>
+    <div class="readout" style="margin:12px 0"><b>그럼 공부할 때 나는?</b> 공식을 외워서 슬라이드 문제만 맞히는 건 훈련 오차 줄이기. "이게 왜 이렇지?"를 이해해서 처음 보는 문제(다음 주 회귀, SVM)에도 쓰는 건 <b>일반화</b>! 다만 공부에도 <code>max_depth</code>는 필요해요. 너무 세세한 데까지 파고들면 시간 대비 효과가 떨어지니까, <span class="hl">5분 안에 감이 안 잡히면 메모하고 넘어가기</span>가 공부용 깊이 제한이에요.</div>
+    <p class="small mute">시험공부로 치면 최적화는 "기출 점수 최대로", 학습은 "실제 시험도 잘 보기". 강의 자료의 "학습 = optimal values of the parameters를 찾는 것"은 학습 안의 최적화 부분을 설명한 거예요.</p>
+  </div>
+  <div class="panel">
+    <h3 style="margin-top:0">트리 깊이를 키워보세요</h3>
+    <div class="ctrl"><label for="dS">max_depth = <span id="dV">3</span></label><input id="dS" type="range" min="1" max="15" value="3"></div>
+    <div class="fig" style="min-height:280px"><svg id="optSvg" role="img" aria-label="트리 깊이별 훈련 오차와 테스트 오차"></svg></div>
+    <div class="readout" id="optTxt"></div>
+    <p class="small mute">흐름을 보여주려고 그린 예시 곡선이에요. 실제 값은 데이터마다 달라요.</p>
+  </div>
+</div></section>
+
+<section class="band" id="battle"><div class="wrap">
+  <h2>8. 같은 데이터, 기계 4대 대결</h2>
+  <p>1번 섹션의 몸무게 → 키 데이터 12개에 오늘 배운 기계를 전부 넣어봤어요. 직선 회귀, KNN, 결정 트리, 랜덤 포레스트 중 누가 제일 잘 맞힐까요?</p>
+  <div class="two" style="margin-top:14px">
+    <div>
+      <h3>심사 기준 두 개</h3>
+      <div class="cards">
+        <div class="card"><b>훈련 벌점 (훈련 SSE)</b>배운 데이터를 얼마나 잘 맞히나. 기출문제 점수예요. 최적화가 보는 숫자.</div>
+        <div class="card"><b>실전 벌점 (LOOCV)</b>처음 보는 데이터를 얼마나 잘 맞히나. 진짜 시험 점수예요. 학습이 보는 숫자.</div>
+      </div>
+      <p><b>실전 벌점은 어떻게 재요?</b> 데이터가 12개뿐이라 시험용으로 따로 떼어둘 여유가 없어요. 그래서 <b>한 명씩 가리고 시험 보기</b>를 해요. 점 1개를 가리고 나머지 11개로 학습한 다음, 가린 점을 맞혀 보는 거예요. 이걸 12번 돌려서 틀린 만큼(오차²)을 다 더해요. 정식 이름은 <b>Leave-One-Out 교차검증(LOOCV)</b>이에요.</p>
+      <h3>"근데 왜 여기서도 오차를 제곱해?"</h3>
+      <div class="cards">
+        <div class="card"><b>1. ±가 지워지니까</b>+3cm, −3cm 틀린 걸 그냥 더하면 0 → "완벽!"(거짓말). 제곱하면 9 + 9 = 18로 제대로 쌓여요.</div>
+        <div class="card"><b>2. 크게 틀린 걸 더 혼내려고</b>1cm씩 3번 = 3점, 한 번에 3cm = 9점. "가끔 크게 빗나가는 모델"보다 "늘 살짝 빗나가는 모델"을 더 쳐줘요.</div>
+        <div class="card"><b>3. 같은 자로 재야 비교되니까</b>훈련 벌점(SSE)을 제곱으로 쟀으니 실전 벌점도 제곱으로. 그래야 나란히 놓고 과적합을 봐요.</div>
+      </div>
+      <p class="small"><b>꼭 제곱이어야 해?</b> 아니요! 부호만 지우려면 <b>절댓값</b>도 돼요(MAE, 평균 절대 오차). 절댓값은 크게 빗나간 점(이상치)에 덜 민감하고, 제곱은 큰 실수를 특히 피하고 싶을 때 써요. <span class="hl">절댓값 더하기 = 맨해튼 거리, 제곱 더하기 = 유클리드 거리</span>와 같은 관계예요. 고객 유사도 표에서 한 상품만 크게 튄 고객 P를 유클리드가 더 멀게 본 것과 같은 원리!</p>
+      <p class="small mute">오른쪽에서 기계를 바꾸고 K나 깊이를 돌려보세요. 훈련 벌점은 0까지 떨어지는데 실전 벌점은 오히려 커지는 순간이 보일 거예요.</p>
+    </div>
+    <div class="panel">
+      <div class="ctrl" id="mBtns"><button data-m="lin" class="on">직선 회귀</button><button data-m="knn">KNN</button><button data-m="tree">결정 트리</button><button data-m="rf">랜덤 포레스트</button></div>
+      <div class="ctrl" id="hpRow"><label for="hpS" id="hpL"></label><input id="hpS" type="range" min="1" max="8" value="3"></div>
+      <div class="fig" style="min-height:300px"><svg id="batSvg" role="img" aria-label="선택한 모델의 예측 곡선"></svg></div>
+      <div class="readout" id="batOut"></div>
+    </div>
+  </div>
+  <h3 style="margin-top:28px">점수판</h3>
+  <p class="small mute">각 기계는 지금 고른 설정으로 계산돼요. 오른쪽 열은 각 기계가 설정을 이것저것 바꿔봤을 때 받은 가장 좋은 실전 벌점이에요.</p>
+  <div class="scroll"><table id="board"></table></div>
+  <div class="readout" style="margin-top:18px;padding:14px 18px">
+    <div class="big" style="font-size:clamp(24px,3vw,32px)">결론: 이 데이터에선 직선 회귀 압승</div>
+    <p style="margin-top:8px">실전 벌점이 직선 회귀는 약 52, 나머지 기계들은 아무리 설정을 바꿔도 130 이상이에요. 이유는 두 가지예요.</p>
+    <p><b>1. 데이터가 원래 직선 모양이에요.</b> 몸무게가 늘면 키도 꾸준히 늘죠. 직선 기계는 "직선이다"라는 가정을 처음부터 갖고 있어서, 점 12개만 보고도 흐름을 잘 잡아요. 트리와 KNN은 아무 가정 없이 계단처럼 데이터를 따라가다 보니, 적은 데이터에선 노이즈까지 따라 그려요.</p>
+    <p><b>2. 트리와 KNN은 본 적 없는 범위를 못 맞혀요.</b> 그래프 오른쪽 끝(86kg 너머)을 보세요. 직선은 계속 올라가지만, 트리·숲·KNN은 납작해져요. 리프 평균이나 이웃 평균은 배운 값의 범위를 벗어날 수 없거든요. 95kg인 사람을 넣어도 마지막 데이터(86kg, 185cm) 근처에서 멈춰요.</p>
+    <p style="margin-bottom:0"><b>그렇다고 직선이 항상 최고는 아니에요.</b> 관계가 꼬불꼬불하거나, 피처가 수십 개이거나, "습도 높고 바람 세면 안 친다" 같은 조건 조합이 중요하면 트리와 랜덤 포레스트가 이겨요. <span class="hl">모든 데이터에 최고인 모델은 없다</span>. 그래서 데이터 모양을 먼저 보고, 실전 벌점(검증 점수)으로 비교해서 고르는 거예요.</p>
+  </div>
+  <h3 style="margin-top:32px;font-size:24px">실무에서도 이렇게 벌점 매겨서 골라?</h3>
+  <p>네, 뼈대는 똑같아요(<b>모델 선택</b>). 다만 실무는 <b>오디션</b>처럼 해요.</p>
+  <div class="aud">
+    <div style="background:var(--y);color:#111;padding:10px"><b>연습실 = 훈련용</b><br>모델이 여기서 배워요</div>
+    <div style="background:var(--con);padding:10px"><b>예선 심사 = 검증용</b><br>모델끼리 비교해서 고름</div>
+    <div style="background:var(--ink);color:var(--bg);padding:10px"><b>결승 무대 = 테스트용</b><br>딱 한 번만!</div>
+  </div>
+  <p class="small"><b>왜 셋으로 나눠?</b> 결승 무대(테스트)에서 수십 명을 비교해 1등을 뽑으면, 그날 무대에 우연히 잘 맞은 참가자일 수 있어요. <b>테스트 데이터에 과적합</b>. 그래서 고르는 건 예선(검증)에서, 결승은 마지막 확인용으로 아껴둬요. 예선은 보통 <b>k-fold 교차검증</b>: LOOCV처럼 돌아가며 가리되, 한 명씩 말고 5~10덩어리로.</p>
+  <div class="cards">
+    <div class="card"><b>심사 기준부터 정하기</b>늘 SSE는 아니에요. 사기 탐지는 "사기를 몇 % 잡았나"가 중요하고, 집값은 MAE를 쓰기도. 틀리면 뭐가 얼마나 비싼지에 맞춰요.</div>
+    <div class="card"><b>점수 비슷하면 단순한 쪽</b>직선 회귀가 숲보다 빠르고, 설명 쉽고, 고장도 덜 나요. 대출·공공 정책처럼 "왜?"에 답해야 하면 더더욱.</div>
+    <div class="card"><b>속도·비용도 심사</b>예측 한 번에 10초 걸리면 실시간 서비스엔 탈락.</div>
+    <div class="card"><b>"그냥 찍기"와 비교</b>평균값 찍기, 다수 클래스 찍기(baseline)보다 얼마나 나은지. 겨우 이기면 쓸 이유가 없어요.</div>
+    <div class="card"><b>데뷔 후에도 채점</b>데이터가 변하면(drift) 1등도 떨어져요. 배포 후에도 계속 감시.</div>
+  </div>
+  <p class="small mute">자세한 건 곧 배울 "모델평가" 시간에 나와요.</p>
+  <p class="small mute" style="margin-top:10px">덤으로 보이는 것: KNN K=1이나 깊이 깊은 트리는 훈련 벌점이 0인데 실전 벌점은 200을 넘어요. 7번 섹션에서 말한 "최적화는 이겼는데 학습은 진" 상태예요. 랜덤 포레스트는 트리 50그루를 각자 다른 데이터 표본(부트스트랩)으로 학습시킨 버전이에요. 피처가 몸무게 하나뿐이라 피처를 랜덤으로 고르는 효과는 없어요.</p>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap">
+  <h2>퀴즈 존</h2>
+  <p class="mute">범위를 고르고 시작. 틀린 문제만 다시 풀기도 돼요.</p>
+  <div class="chips" id="cats"></div>
+  <div class="chips">
+    <button id="start10" class="on">랜덤 10문제</button><button id="startAll">고른 범위 전부</button><button id="startSpeed">스피드: 분류냐 회귀냐</button>
+  </div>
+  <div class="qbox" id="qbox"></div>
+</div></section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const NS='http://www.w3.org/2000/svg';
+const cssv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const css=()=>({ink:cssv('--ink')||'#111',con:cssv('--con')||'#d8d8d4',mute:cssv('--mute')||'#666',bg:cssv('--bg')||'#fff'});
+
+/* ---------- KNN playground ---------- */
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646};
+const gauss=()=>{let u=rnd()||.01,v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+const centers=[[27,38],[74,30],[55,76]];
+const pts=[];centers.forEach((c,k)=>{for(let i=0;i<16;i++)pts.push({x:Math.max(4,Math.min(96,c[0]+gauss()*11)),y:Math.max(4,Math.min(96,c[1]+gauss()*10)),c:k})});
+let np={x:50,y:47},K=5,metric='e';
+const names=['군집 1','군집 2','군집 3'];
+const fills=()=>{const c=css();return [c.ink,'#ffe600',c.bg]};
+const shape=(c,x,y,r,f,stroke)=>c===0?`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" stroke="${stroke}" stroke-width="1.5"/>`:c===1?`<rect x="${x-r}" y="${y-r}" width="${2*r}" height="${2*r}" fill="${f}" stroke="#111" stroke-width="1.5"/>`:`<path d="M${x} ${y-r*1.2}L${x+r*1.1} ${y+r*.8}L${x-r*1.1} ${y+r*.8}Z" fill="${f}" stroke="${stroke}" stroke-width="1.8"/>`;
+const dist=(a,b)=>metric==='e'?Math.hypot(a.x-b.x,a.y-b.y):Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+const ks=$('knnSvg');
+const drawKnn=()=>{
+  const W=ks.clientWidth,H=ks.clientHeight;if(!W)return;const c=css(),F=fills();
+  const sx=v=>v/100*W,sy=v=>v/100*H;
+  const sorted=pts.map(p=>({p,d:dist(p,np)})).sort((a,b)=>a.d-b.d);
+  const nb=sorted.slice(0,K);const votes=[0,0,0];nb.forEach(n=>votes[n.p.c]++);
+  const mx=Math.max(...votes);const tied=[0,1,2].filter(i=>votes[i]===mx);
+  const win=tied.length===1?tied[0]:nb.find(n=>tied.includes(n.p.c)).p.c;
+  let s='';
+  const rad=nb[nb.length-1].d;
+  if(metric==='e')s+=`<ellipse cx="${sx(np.x)}" cy="${sy(np.y)}" rx="${rad/100*W}" ry="${rad/100*H}" fill="#ffe600" fill-opacity=".18" stroke="${c.ink}" stroke-dasharray="4 4"/>`;
+  else s+=`<path d="M${sx(np.x)} ${sy(np.y-rad)}L${sx(np.x+rad)} ${sy(np.y)}L${sx(np.x)} ${sy(np.y+rad)}L${sx(np.x-rad)} ${sy(np.y)}Z" fill="#ffe600" fill-opacity=".18" stroke="${c.ink}" stroke-dasharray="4 4"/>`;
+  nb.forEach(n=>{s+=metric==='e'?`<line x1="${sx(np.x)}" y1="${sy(np.y)}" x2="${sx(n.p.x)}" y2="${sy(n.p.y)}" stroke="${c.ink}" stroke-width="1.5"/>`:`<path d="M${sx(np.x)} ${sy(np.y)}H${sx(n.p.x)}V${sy(n.p.y)}" fill="none" stroke="${c.ink}" stroke-width="1.5"/>`});
+  const near=new Set(nb.map(n=>n.p));
+  pts.forEach(p=>{s+=`<g opacity="${near.has(p)?1:.45}">${shape(p.c,sx(p.x),sy(p.y),near.has(p)?7.5:6,F[p.c],c.ink)}</g>`});
+  s+=`<circle cx="${sx(np.x)}" cy="${sy(np.y)}" r="13" fill="none" stroke="${c.ink}" stroke-width="2.5"/><circle cx="${sx(np.x)}" cy="${sy(np.y)}" r="6" fill="#ff3b30" stroke="${c.ink}" stroke-width="1.5"/>`;
+  ks.innerHTML=s;
+  $('knnOut').textContent='→ '+names[win];
+  $('knnVote').textContent=`K=${K} 투표: `+[0,1,2].map(i=>`${names[i]} ${votes[i]}표`).join(' · ')+(tied.length>1?' (동점이라 가장 가까운 이웃 쪽으로)':'');
+};
+const knnRO=new ResizeObserver(drawKnn);knnRO.observe(ks);
+ks.addEventListener('click',e=>{const r=ks.getBoundingClientRect();np={x:(e.clientX-r.left)/r.width*100,y:(e.clientY-r.top)/r.height*100};drawKnn()});
+$('kS').addEventListener('input',e=>{K=+e.target.value;$('kV').textContent=K;drawKnn()});
+$('mE').onclick=()=>{metric='e';$('mE').classList.add('on');$('mM').classList.remove('on');drawKnn()};
+$('mM').onclick=()=>{metric='m';$('mM').classList.add('on');$('mE').classList.remove('on');drawKnn()};
+
+/* ---------- Regression ---------- */
+const reg=[[48,158],[52,161],[55,165],[58,163],[61,170],[64,168],[67,174],[70,172],[74,178],[78,180],[82,179],[86,185]];
+const rs=$('regSvg');
+const fitLS=()=>{const n=reg.length,mx=reg.reduce((a,p)=>a+p[0],0)/n,my=reg.reduce((a,p)=>a+p[1],0)/n;let sxy=0,sxx=0;reg.forEach(([x,y])=>{sxy+=(x-mx)*(y-my);sxx+=(x-mx)**2});const b1=sxy/sxx;return [my-b1*mx,b1]};
+const drawReg=()=>{
+  const W=rs.clientWidth,H=rs.clientHeight;if(!W)return;const c=css();
+  const b0=+$('b0').value,b1=+$('b1').value;$('b0v').textContent=b0.toFixed(0);$('b1v').textContent=b1.toFixed(2);
+  const pad=36,X=x=>pad+(x-40)/55*(W-pad-10),Y=y=>H-pad-(y-145)/50*(H-pad-10);
+  let sse=0,s=`<line x1="${pad}" y1="${H-pad}" x2="${W-6}" y2="${H-pad}" stroke="${c.ink}"/><line x1="${pad}" y1="8" x2="${pad}" y2="${H-pad}" stroke="${c.ink}"/>`;
+  s+=`<text x="${W-8}" y="${H-pad+22}" text-anchor="end" font-size="13" fill="${c.mute}">몸무게 X</text><text x="${pad+6}" y="20" font-size="13" fill="${c.mute}">키 Y</text>`;
+  reg.forEach(([x,y])=>{const yh=b0+b1*x;sse+=(y-yh)**2;s+=`<line x1="${X(x)}" y1="${Y(y)}" x2="${X(x)}" y2="${Y(yh)}" stroke="#ff3b30" stroke-width="1.5" stroke-dasharray="3 3"/>`});
+  s+=`<line x1="${X(40)}" y1="${Y(b0+b1*40)}" x2="${X(95)}" y2="${Y(b0+b1*95)}" stroke="${c.ink}" stroke-width="3"/>`;
+  reg.forEach(([x,y])=>{s+=`<circle cx="${X(x)}" cy="${Y(y)}" r="6" fill="#ffe600" stroke="#111" stroke-width="1.5"/>`});
+  rs.innerHTML=`<defs><clipPath id="rc"><rect x="${pad}" y="0" width="${W-pad}" height="${H-pad}"/></clipPath></defs><g clip-path="url(#rc)">${s}</g>`+`<line x1="${pad}" y1="${H-pad}" x2="${W-6}" y2="${H-pad}" stroke="${c.ink}"/><text x="${W-8}" y="${H-pad+22}" text-anchor="end" font-size="13" fill="${c.mute}">몸무게 X</text>`;
+  $('sse').textContent=Math.round(sse).toLocaleString();
+  const sc=20;$('pen').innerHTML='<span class="small mute">점</span><span class="small mute">벌점 = 오차² (노랑: 선 위, 검정: 선 아래)</span><span class="small mute n">벌점</span>'+reg.map(([x,y])=>{const r=y-(b0+b1*x),q=r*r;return `<span class="${x===70?'me':''}">${x}kg${x===70?' ★':''}</span><div class="bar"><i class="${r<0?'dn':''}" style="width:${Math.min(100,q/sc*100)}%"></i></div><span class="n">${q>=1000?Math.round(q):q.toFixed(1)}</span>`}).join('')+`<span></span><span class="small"><b>합계 = SSE</b></span><span class="n"><b>${Math.round(sse)}</b></span>`;
+  $('fDemo').innerHTML=`기계에 몸무게 <b>70kg</b>을 넣으면 → F(70) = ${b0.toFixed(0)} + ${b1.toFixed(2)} × 70 = <b>${(b0+b1*70).toFixed(1)}cm</b> (이 데이터의 실제 70kg은 172cm)`;
+};
+const regRO=new ResizeObserver(drawReg);regRO.observe(rs);
+['b0','b1'].forEach(i=>$(i).addEventListener('input',drawReg));
+$('fitBtn').onclick=()=>{const [a,b]=fitLS();$('b0').value=a.toFixed(0);$('b1').value=b.toFixed(2);drawReg()};
+
+/* ---------- Distance grid ---------- */
+const gs=$('gridSvg');
+const clamp8=v=>Math.max(0,Math.min(8,Math.round(+v||0)));
+const drawGrid=()=>{
+  const W=gs.clientWidth,H=gs.clientHeight;if(!W)return;const c=css();
+  const P={x:clamp8($('px').value),y:clamp8($('py').value)},Q={x:clamp8($('qx').value),y:clamp8($('qy').value)};
+  const u=Math.min((W-50)/8,(H-40)/8),ox=(W-u*8)/2,oy=H-20;const X=v=>ox+v*u,Y=v=>oy-v*u;
+  let s='';for(let i=0;i<=8;i++){s+=`<line x1="${X(i)}" y1="${Y(0)}" x2="${X(i)}" y2="${Y(8)}" stroke="${c.con}"/><line x1="${X(0)}" y1="${Y(i)}" x2="${X(8)}" y2="${Y(i)}" stroke="${c.con}"/>`}
+  s+=`<path d="M${X(P.x)} ${Y(P.y)}H${X(Q.x)}V${Y(Q.y)}" fill="none" stroke="#ffe600" stroke-width="7" stroke-linejoin="round"/><path d="M${X(P.x)} ${Y(P.y)}H${X(Q.x)}V${Y(Q.y)}" fill="none" stroke="#111" stroke-width="1" stroke-dasharray="2 4"/>`;
+  s+=`<line x1="${X(P.x)}" y1="${Y(P.y)}" x2="${X(Q.x)}" y2="${Y(Q.y)}" stroke="${c.ink}" stroke-width="3"/>`;
+  [[P,'P'],[Q,'Q']].forEach(([p,n])=>{s+=`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="8" fill="${c.ink}"/><text x="${X(p.x)+12}" y="${Y(p.y)-10}" font-weight="800" font-size="15" fill="${c.ink}">${n}(${p.x},${p.y})</text>`});
+  gs.innerHTML=s;
+  const e=Math.hypot(P.x-Q.x,P.y-Q.y);$('dE').textContent=Number.isInteger(e)?e:e.toFixed(2);$('dM').textContent=Math.abs(P.x-Q.x)+Math.abs(P.y-Q.y);
+};
+const gridRO=new ResizeObserver(drawGrid);gridRO.observe(gs);
+['px','py','qx','qy'].forEach(i=>$(i).addEventListener('input',drawGrid));
+
+/* ---------- Entropy ---------- */
+const H2=(a,b)=>{const n=a+b;if(!n)return 0;return [a,b].reduce((s,k)=>k?s-(k/n)*Math.log2(k/n):s,0)};
+const G2=(a,b)=>{const n=a+b;if(!n)return 0;return 1-(a/n)**2-(b/n)**2};
+const dotsHTML=(a,b)=>'<span class="d1"></span>'.repeat(a)+'<span class="d0"></span>'.repeat(b);
+const drawEnt=()=>{const a=+$('c1').value,b=+$('c0').value,n=a+b;$('c1v').textContent=a;$('c0v').textContent=b;
+  $('dots').innerHTML=dotsHTML(a,b);
+  const h=H2(a,b);$('entV').textContent='엔트로피 '+h.toFixed(3);$('entB').style.width=(h*100)+'%';
+  const m=Math.max(a,b),fav=a>=b?'딸기':'포도';
+  $('entT').innerHTML=n===0?'봉지가 비었어요':h===0?`한 맛뿐! 눈 감고 "${fav}!" 하면 <b>100%</b> 맞음`:`눈 감고 "${fav}!" 하면 <b>${Math.round(m/n*100)}%</b> 맞음 · `+(h>0.97?'거의 동전 던지기':h>0.7?'꽤 헷갈림':'꽤 쉬운 편');
+  const sp=k=>k?Math.log2(n/k):0;
+  $('surpriseOut').innerHTML=n&&a&&b?`딸기가 나올 확률 ${a}/${n} → 놀람 log₂(${n}/${a}) = <b>${sp(a).toFixed(2)}</b>번 질문 · 포도가 나올 확률 ${b}/${n} → 놀람 log₂(${n}/${b}) = <b>${sp(b).toFixed(2)}</b>번 질문<br>평균 놀람 = ${a}/${n} × ${sp(a).toFixed(2)} + ${b}/${n} × ${sp(b).toFixed(2)} = <b>${h.toFixed(3)}</b> = 엔트로피! 흔한 딸기는 덜 놀랍고, 드문 포도는 더 놀라워요.`:n?`한 맛뿐이라 확률 1 → 놀람 log₂(1) = 0. 평균도 0 = 엔트로피 0.`:'봉지가 비었어요';
+  $('giniT').innerHTML=n?`지니 = <b>${G2(a,b).toFixed(3)}</b> → 두 개 꺼냈을 때 서로 다른 맛일 확률 ${Math.round(G2(a,b)*100)}%`:'';};
+['c1','c0'].forEach(i=>$(i).addEventListener('input',drawEnt));drawEnt();
+
+
+/* ---------- log2 up-down game ---------- */
+let LN=8,lo=0,hi=8,secret=0,asked=0;
+$('nBtns').innerHTML=[2,4,8,16,32,64].map(n=>`<button data-n="${n}" class="${n===8?'on':''}">후보 ${n}개</button>`).join('');
+const resetUD=()=>{lo=0;hi=LN;secret=Math.floor(Math.random()*LN);asked=0;drawUD()};
+const drawUD=()=>{$('boxes').innerHTML=Array.from({length:LN},(_,i)=>`<span class="${i<lo||i>=hi?'out':''}${hi-lo===1&&i===secret?' star':''}">${LN<=32?i+1:''}</span>`).join('');
+  const k=Math.log2(LN);const left=hi-lo;
+  $('logOut').innerHTML=left===1?`<b>찾았다! 정답은 ${secret+1}번.</b> 질문 <b>${asked}</b>번 = log₂${LN} = ${k}. 후보가 2배가 되면 질문은 딱 1번만 늘어요.`:`남은 후보 <b>${left}</b>개 · 지금까지 질문 ${asked}번<br><span class="small">log₂${LN} = <b>${k}</b> → 반씩 자르면 ${k}번이면 반드시 찾아요.</span>`;
+  $('askBtn').disabled=left===1;};
+$('askBtn').onclick=()=>{if(hi-lo<=1)return;const mid=lo+(hi-lo)/2;if(secret<mid)hi=mid;else lo=mid;asked++;drawUD()};
+$('resetBtn').onclick=resetUD;
+document.querySelectorAll('#nBtns button').forEach(b=>b.onclick=()=>{LN=+b.dataset.n;document.querySelectorAll('#nBtns button').forEach(x=>x.classList.toggle('on',x===b));resetUD()});
+resetUD();
+
+
+/* ---------- root vs log ---------- */
+const RLN=[16,100,10000,1000000];let rlN=1000000;
+$('rlBtns').innerHTML=RLN.map(n=>`<button data-rn="${n}" class="${n===rlN?'on':''}">N = ${n.toLocaleString()}</button>`).join('');
+const drawRL=()=>{const r=Math.sqrt(rlN),l=Math.log2(rlN),fmt=v=>Number.isInteger(v)?v.toLocaleString():v.toFixed(1);
+  $('rlOut').innerHTML=`<div>√${rlN.toLocaleString()} = <b class="big" style="font-size:28px">${fmt(r)}</b></div><div>log₂${rlN.toLocaleString()} ≈ <b class="big" style="font-size:28px">${fmt(l)}</b></div>`;
+  const mx=Math.max(r,l);$('rlBars').innerHTML=`<div class="rank"><span>루트 √N</span><div class="bar"><i style="width:${r/mx*100}%"></i></div><span class="n">${fmt(r)}</span><span>로그 log₂N</span><div class="bar"><i style="width:${Math.max(1,l/mx*100)}%"></i></div><span class="n">${fmt(l)}</span></div>`;};
+document.querySelectorAll('#rlBtns button').forEach(b=>b.onclick=()=>{rlN=+b.dataset.rn;document.querySelectorAll('#rlBtns button').forEach(x=>x.classList.toggle('on',x===b));drawRL()});drawRL();
+
+/* ---------- gini vs entropy curves ---------- */
+const gsv=$('geSvg');let geShape=false;
+const drawGE=()=>{const W=gsv.clientWidth,H=gsv.clientHeight;if(!W)return;const c=css();const pl=34,pb=30,X=p=>pl+p*(W-pl-12),Y=v=>H-pb-v*(H-pb-16);
+  const cur=f=>{let d='';for(let i=0;i<=100;i++){const p=i/100;d+=(i?'L':'M')+X(p).toFixed(1)+' '+Y(f(p)).toFixed(1)}return d};
+  const ent=p=>(p<=0||p>=1)?0:-(p*Math.log2(p)+(1-p)*Math.log2(1-p)),gin=p=>(1-p*p-(1-p)**2)*(geShape?2:1);
+  let g=`<line x1="${pl}" y1="${H-pb}" x2="${W-8}" y2="${H-pb}" stroke="${c.ink}"/><line x1="${pl}" y1="10" x2="${pl}" y2="${H-pb}" stroke="${c.ink}"/>`;
+  g+=`<text x="${pl}" y="${H-8}" font-size="12" fill="${c.mute}">전부 포도</text><text x="${X(.5)}" y="${H-8}" text-anchor="middle" font-size="12" fill="${c.mute}">반반</text><text x="${W-10}" y="${H-8}" text-anchor="end" font-size="12" fill="${c.mute}">전부 딸기</text>`;
+  g+=`<text x="${pl-6}" y="${Y(1)+4}" text-anchor="end" font-size="11" fill="${c.mute}">1</text><text x="${pl-6}" y="${Y(.5)+4}" text-anchor="end" font-size="11" fill="${c.mute}">0.5</text>`;
+  g+=`<path d="${cur(ent)}" fill="none" stroke="${c.ink}" stroke-width="3"/><path d="${cur(gin)}" fill="none" stroke="#e0b800" stroke-width="3" stroke-dasharray="${geShape?'7 5':'0'}"/>`;
+  g+=`<text x="${X(.5)}" y="${Y(1)-6}" text-anchor="middle" font-size="13" font-weight="700" fill="${c.ink}">엔트로피</text><text x="${X(.5)}" y="${Y(gin(.5))+(geShape?20:-6)}" text-anchor="middle" font-size="13" font-weight="700" fill="#b39200">지니${geShape?' × 2':''}</text>`;
+  gsv.innerHTML=g;};
+const geRO=new ResizeObserver(drawGE);geRO.observe(gsv);
+$('geRaw').onclick=()=>{geShape=false;$('geRaw').classList.add('on');$('geShape').classList.remove('on');drawGE()};
+$('geShape').onclick=()=>{geShape=true;$('geShape').classList.add('on');$('geRaw').classList.remove('on');drawGE()};
+
+
+/* ---------- digits vs log ---------- */
+const drawDig=()=>{let n=Math.floor(+$('digN').value);if(!(n>=1))n=1;if(n>999999999999)n=999999999999;
+  const d10=String(n).length,bin=n.toString(2),l10=Math.log10(n),l2=Math.log2(n),f=v=>Number.isInteger(+v.toFixed(9))?(+v.toFixed(9)):(Math.floor(v*100+1e-9)/100).toFixed(2)+'…';
+  $('digOut').innerHTML=`<div class="readout"><div class="small">십진법</div><div class="big" style="font-size:26px;overflow-wrap:anywhere">${n.toLocaleString()}</div><div class="small">${d10}자리 · log₁₀ = <b>${f(l10)}</b> → 내림 ${Math.floor(l10+1e-9)} + 1 = <b>${d10}</b> ✓</div></div>
+  <div class="readout"><div class="small">이진법 (컴퓨터 방식)</div><div class="big" style="font-size:20px;overflow-wrap:anywhere;font-family:ui-monospace,Menlo,monospace">${bin}</div><div class="small">${bin.length}자리(비트) · log₂ = <b>${f(l2)}</b> → 내림 ${Math.floor(l2+1e-9)} + 1 = <b>${bin.length}</b> ✓</div></div>`;};
+$('digN').addEventListener('input',drawDig);$('digR').onclick=()=>{$('digN').value=Math.floor(10**(Math.random()*7));drawDig()};drawDig();
+
+/* ---------- Info gain game ---------- */
+const TEN=[['맑음','더움','높음','약함',0],['맑음','더움','높음','강함',0],['흐림','더움','높음','약함',1],['비','따뜻','높음','약함',1],['비','선선','보통','약함',1],['비','선선','보통','강함',0],['흐림','선선','보통','강함',1],['맑음','따뜻','높음','약함',0],['맑음','선선','보통','약함',1],['비','따뜻','보통','약함',1],['맑음','따뜻','보통','강함',1],['흐림','따뜻','높음','강함',1],['흐림','더움','보통','약함',1],['비','따뜻','높음','강함',0]];
+const IGQ=[['하늘이 흐린가?',r=>r[0]==='흐림'],['습도가 높은가?',r=>r[2]==='높음'],['날씨가 맑은가?',r=>r[0]==='맑음'],['바람이 센가?',r=>r[3]==='강함'],['날씨가 더운가?',r=>r[1]==='더움']];
+const tried={};
+$('tennisT').innerHTML='<thead><tr><th>날</th><th>하늘</th><th>기온</th><th>습도</th><th>바람</th><th>테니스</th></tr></thead><tbody>'+TEN.map((r,i)=>`<tr><td>${i+1}</td><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]?'쳤다':'안 쳤다'}</td></tr>`).join('')+'</tbody>';
+$('qBtns').innerHTML=IGQ.map((q,i)=>`<button data-q="${i}">${q[0]}</button>`).join('');
+const cnt=rs=>[rs.filter(r=>r[4]).length,rs.filter(r=>!r[4]).length];
+const P0=H2(...cnt(TEN));
+const askQ=i=>{const [t,f]=IGQ[i];const Y=TEN.filter(f),N=TEN.filter(r=>!f(r));const cy=cnt(Y),cn=cnt(N),hy=H2(...cy),hn=H2(...cn);
+  const after=Y.length/14*hy+N.length/14*hn,g=P0-after;tried[i]=g;
+  document.querySelectorAll('#qBtns button').forEach(b=>b.classList.toggle('on',+b.dataset.q===i));
+  const bag=(lab,rs,c,h)=>`<div class="bag"><b>${lab} · ${rs.length}일</b><div class="dots">${dotsHTML(...c)}</div><span class="small">쳤다 ${c[0]} · 안 쳤다 ${c[1]} → 엔트로피 <b>${h.toFixed(3)}</b>${h===0?' (완전 깔끔!)':h>0.97?' (여전히 반반…)':''}</span></div>`;
+  $('bags').innerHTML=bag('"예" 봉지',Y,cy,hy)+bag('"아니오" 봉지',N,cn,hn);
+  $('igOut').innerHTML=`<div class="small">나눈 후 헷갈림 = ${Y.length}/14 × ${hy.toFixed(3)} + ${N.length}/14 × ${hn.toFixed(3)} = <b>${after.toFixed(3)}</b></div><div class="big" style="font-size:30px;margin-top:4px">정보 이득 ${g.toFixed(3)}</div><div class="small">0.940 − ${after.toFixed(3)}. 헷갈림이 ${Math.round(g/P0*100)}% 줄었어요.</div>`;
+  const ks=Object.keys(tried).map(Number).sort((a,b)=>tried[b]-tried[a]);const mx=Math.max(...IGQ.map((q,k)=>{const Y2=TEN.filter(q[1]),N2=TEN.filter(r=>!q[1](r));return P0-Y2.length/14*H2(...cnt(Y2))-N2.length/14*H2(...cnt(N2))}));
+  $('igRank').innerHTML=`<p class="small" style="margin:10px 0 0"><b>지금까지 해본 질문 순위</b>${ks.length<IGQ.length?` (${IGQ.length-ks.length}개 남음)`:' · 다 해봤어요! 1등이 트리의 첫 질문이 돼요.'}</p><div class="rank">`+ks.map((k,r)=>`<span>${r+1}. ${IGQ[k][0]}</span><div class="bar"><i style="width:${tried[k]/mx*100}%"></i></div><span class="n">${tried[k].toFixed(3)}</span>`).join('')+'</div>';};
+document.querySelectorAll('#qBtns button').forEach(b=>b.onclick=()=>askQ(+b.dataset.q));
+/* ---------- feature filter scores ---------- */
+{const names=['하늘','기온','습도','바람'];const sc=names.map((nm,k)=>{const vals=[...new Set(TEN.map(r=>r[k]))];let after=0;vals.forEach(v=>{const S=TEN.filter(r=>r[k]===v);after+=S.length/14*H2(...cnt(S))});return {nm,g:P0-after,vals}}).sort((a,b)=>b.g-a.g);
+ const mx=sc[0].g;$('fsRank').innerHTML=sc.map((x,r)=>`<span>${r+1}. ${x.nm} <span class="mute">(${x.vals.join('·')})</span></span><div class="bar"><i style="width:${x.g/mx*100}%"></i></div><span class="n">${x.g.toFixed(3)}</span>`).join('');}
+
+
+/* ---------- Forest ---------- */
+const ts=$('treeSvg');let lastVotes=null;
+const binomMaj=(n,p)=>{let lp=[0];for(let i=1;i<=n;i++)lp[i]=lp[i-1]+Math.log(i);let s=0;for(let k=Math.floor(n/2)+1;k<=n;k++)s+=Math.exp(lp[n]-lp[k]-lp[n-k]+k*Math.log(p)+(n-k)*Math.log(1-p));return s};
+const drawTrees=()=>{const W=ts.clientWidth,H=ts.clientHeight;if(!W)return;const c=css();const n=+$('nS').value;
+  const cols=Math.min(n,Math.max(5,Math.floor(W/26))),rows=Math.ceil(n/cols),cw=W/cols,rh=Math.min(H/rows,60),sz=Math.min(cw,rh)*.42;let s='';
+  for(let i=0;i<n;i++){const x=(i%cols+.5)*cw,y=(Math.floor(i/cols)+.5)*rh;const v=lastVotes?lastVotes[i]:null;const f=v===null?c.con:v?'#ffe600':'#ff3b30';
+    s+=`<path d="M${x} ${y-sz}L${x+sz*.8} ${y+sz*.5}L${x-sz*.8} ${y+sz*.5}Z" fill="${f}" stroke="${c.ink}" stroke-width="1.2"/><rect x="${x-sz*.12}" y="${y+sz*.5}" width="${sz*.24}" height="${sz*.4}" fill="${c.ink}"/>`}
+  ts.setAttribute('viewBox',`0 0 ${W} ${Math.max(H,rows*rh)}`);ts.innerHTML=s;};
+const drawForest=()=>{const p=+$('pS').value,n=+$('nS').value;$('pv').textContent=Math.round(p*100)+'%';$('nv').textContent=n;
+  $('forestAcc').textContent=(binomMaj(n,p)*100).toFixed(1)+'%';lastVotes=null;$('voteRes').textContent='';drawTrees();};
+const treeRO=new ResizeObserver(drawTrees);treeRO.observe(ts);
+['pS','nS'].forEach(i=>$(i).addEventListener('input',drawForest));
+$('voteBtn').onclick=()=>{const p=+$('pS').value,n=+$('nS').value;lastVotes=Array.from({length:n},()=>Math.random()<p);const r=lastVotes.filter(Boolean).length;
+  $('voteRes').innerHTML=`노랑(정답) ${r} vs 빨강(오답) ${n-r} → <b>${r>n-r?'숲은 정답!':'이번엔 숲도 틀림'}</b>`;drawTrees();};
+drawForest();
+
+/* ---------- Fit ---------- */
+const fs=$('fitSvg');let fitMode=1;
+const fx=[];{let s2=3;const r2=()=>{s2=(s2*16807)%2147483647;return (s2-1)/2147483646};for(let i=0;i<16;i++){const x=.03+i/15*.94;fx.push([x,.5+.32*Math.sin(x*2*Math.PI*.9)+(r2()-.5)*.22])}}
+const fitTexts=['<b>언더피팅</b> — 직선 하나로 퉁쳤더니 훈련 데이터도 못 맞힘. 훈련·테스트 성능 둘 다 낮음.','<b>딱 좋음</b> — 큰 흐름만 따라감. 처음 보는 데이터에도 잘 맞을 확률이 높음 = 일반화 굿.','<b>과적합</b> — 점 하나하나를 다 지나가려고 꼬불꼬불. 훈련 성능은 만점인데 새 데이터에선 엉망.'];
+const drawFit=()=>{const W=fs.clientWidth,H=fs.clientHeight;if(!W)return;const c=css();const X=x=>14+x*(W-28),Y=y=>H-14-y*(H-28);let d='';
+  if(fitMode===0){const m=fx.reduce((a,p)=>a+p[1],0)/fx.length;const sl=-0.25;d=`M${X(0)} ${Y(m-sl/2)}L${X(1)} ${Y(m+sl/2)}`}
+  else if(fitMode===1){for(let i=0;i<=80;i++){const x=i/80;d+=(i?'L':'M')+X(x)+' '+Y(.5+.32*Math.sin(x*2*Math.PI*.9))}}
+  else{d=`M${X(0)} ${Y(fx[0][1])}`;for(let i=1;i<fx.length;i++){const [x0,y0]=fx[i-1],[x1,y1]=fx[i];const mx=(x0+x1)/2;d+=`Q${X(mx)} ${Y(y0>y1?Math.min(y0,y1)-.08:Math.max(y0,y1)+.08)} ${X(x1)} ${Y(y1)}`}}
+  fs.innerHTML=`<path d="${d}" fill="none" stroke="${c.ink}" stroke-width="3"/>`+fx.map(([x,y])=>`<circle cx="${X(x)}" cy="${Y(y)}" r="6" fill="#ffe600" stroke="#111" stroke-width="1.5"/>`).join('');
+  $('fitTxt').innerHTML=fitTexts[fitMode];};
+const fitRO=new ResizeObserver(drawFit);fitRO.observe(fs);
+document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{fitMode=+b.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.classList.toggle('on',x===b));drawFit()});
+
+
+/* ---------- Learning vs optimization ---------- */
+const os=$('optSvg');
+const trE=d=>0.42*Math.exp(-(d-1)/3.2)+0.005*(15-d)/14, teE=d=>0.12+0.3*Math.exp(-(d-1)/2.2)+0.012*(d-1)**1.35;
+const bestD=(()=>{let b=1;for(let d=1;d<=15;d++)if(teE(d)<teE(b))b=d;return b})();
+const drawOpt=()=>{const W=os.clientWidth,H=os.clientHeight;if(!W)return;const c=css();const d=+$('dS').value;$('dV').textContent=d;
+  const pl=34,pb=30,X=v=>pl+(v-1)/14*(W-pl-12),Y=v=>H-pb-v/0.6*(H-pb-14);
+  const path=f=>{let p='';for(let i=0;i<=56;i++){const v=1+i/4;p+=(i?'L':'M')+X(v)+' '+Y(f(v))}return p};
+  let s=`<line x1="${pl}" y1="${H-pb}" x2="${W-8}" y2="${H-pb}" stroke="${c.ink}"/><line x1="${pl}" y1="10" x2="${pl}" y2="${H-pb}" stroke="${c.ink}"/>`;
+  s+=`<text x="${W-10}" y="${H-8}" text-anchor="end" font-size="13" fill="${c.mute}">트리 깊이 (복잡도) →</text><text x="${pl+6}" y="22" font-size="13" fill="${c.mute}">오차</text>`;
+  s+=`<line x1="${X(bestD)}" y1="14" x2="${X(bestD)}" y2="${H-pb}" stroke="${c.mute}" stroke-dasharray="4 4"/>`;
+  s+=`<path d="${path(trE)}" fill="none" stroke="${c.ink}" stroke-width="3"/><path d="${path(teE)}" fill="none" stroke="#ff3b30" stroke-width="3"/>`;
+  s+=`<circle cx="${X(d)}" cy="${Y(trE(d))}" r="7" fill="${c.ink}"/><circle cx="${X(d)}" cy="${Y(teE(d))}" r="7" fill="#ff3b30" stroke="${c.ink}"/>`;
+  const lx=W<420?X(9):X(10.5);
+  s+=`<text x="${W-12}" text-anchor="end" y="${Y(trE(13))-10}" font-size="${W<420?12:13}" font-weight="700" fill="${c.ink}">훈련 오차 (최적화가 보는 것)</text><text x="${X(bestD)+8}" y="${Y(0.52)}" font-size="13" font-weight="700" fill="#ff3b30">테스트 오차 (학습이 보는 것)</text>`;
+  os.innerHTML=s;
+  $('optTxt').innerHTML=d<bestD-1?`<b>아직 덜 배움</b> — 훈련·테스트 오차 둘 다 큼 (언더피팅). 깊이를 더 키워도 돼요.`:d<=bestD+1?`<b>학습의 최적점 근처</b> — 테스트 오차가 가장 낮은 구간. 훈련 오차가 0은 아니지만 이게 진짜 목표예요.`:`<b>최적화는 계속 이기는데 학습은 지는 중</b> — 훈련 오차는 계속 줄지만 테스트 오차는 다시 올라감 (과적합).`;};
+const optRO=new ResizeObserver(drawOpt);optRO.observe(os);$('dS').addEventListener('input',drawOpt);
+
+
+/* ---------- Model battle ---------- */
+const linF=D=>{const n=D.length,mx=D.reduce((a,p)=>a+p[0],0)/n,my=D.reduce((a,p)=>a+p[1],0)/n;let a1=0,a2=0;D.forEach(([x,y])=>{a1+=(x-mx)*(y-my);a2+=(x-mx)**2});const b=a1/a2,a=my-b*mx;return x=>a+b*x};
+const knnF=(D,K)=>x=>{const s=D.slice().sort((p,q)=>Math.abs(p[0]-x)-Math.abs(q[0]-x)||p[0]-q[0]).slice(0,K);return s.reduce((a,p)=>a+p[1],0)/s.length};
+const mean=D=>D.reduce((a,p)=>a+p[1],0)/D.length;
+const sseOf=D=>{const m=mean(D);return D.reduce((a,p)=>a+(p[1]-m)**2,0)};
+const treeF=(D,d)=>{const m=mean(D);if(d===0||D.length<2)return ()=>m;const S=D.slice().sort((p,q)=>p[0]-q[0]);let best=null;
+  for(let i=1;i<S.length;i++){if(S[i][0]===S[i-1][0])continue;const L=S.slice(0,i),R=S.slice(i),e=sseOf(L)+sseOf(R);if(!best||e<best[0])best=[e,(S[i-1][0]+S[i][0])/2,L,R]}
+  if(!best)return ()=>m;const t=best[1],fl=treeF(best[2],d-1),fr=treeF(best[3],d-1);return x=>x<=t?fl(x):fr(x)};
+const rfF=(D,d)=>{let sd=11;const rr=()=>{sd=(sd*16807)%2147483647;return (sd-1)/2147483646};const ts=[];for(let k=0;k<50;k++){const S=D.map(()=>D[Math.floor(rr()*D.length)]);ts.push(treeF(S,d))}return x=>ts.reduce((a,t)=>a+t(x),0)/ts.length};
+const MODELS={lin:{name:'직선 회귀',make:(D)=>linF(D),hp:null},knn:{name:'KNN',make:(D,h)=>knnF(D,h),hp:['K',1,8,3]},tree:{name:'결정 트리',make:(D,h)=>treeF(D,h),hp:['max_depth',1,5,3]},rf:{name:'랜덤 포레스트',make:(D,h)=>rfF(D,h),hp:['max_depth',1,5,3]}};
+const HP={knn:3,tree:3,rf:3};let curM='lin';
+const evalM=(m,h)=>{const M=MODELS[m],f=M.make(reg,h);const tr=reg.reduce((a,[x,y])=>a+(y-f(x))**2,0);let lo=0;reg.forEach((p,i)=>{const D=reg.filter((_,j)=>j!==i);lo+=(p[1]-M.make(D,h)(p[0]))**2});return {f,tr,lo}};
+const bestOf={};Object.keys(MODELS).forEach(m=>{const M=MODELS[m];if(!M.hp){bestOf[m]={lo:evalM(m).lo,h:null};return}let b=null;for(let h=M.hp[1];h<=M.hp[2];h++){const e=evalM(m,h);if(!b||e.lo<b.lo)b={lo:e.lo,h}}bestOf[m]=b});
+const bs=$('batSvg');
+const drawBattle=()=>{const W=bs.clientWidth,H=bs.clientHeight;if(!W)return;const c=css();const M=MODELS[curM],h=HP[curM];const {f,tr,lo}=evalM(curM,h);
+  const pad=36,X=x=>pad+(x-44)/56*(W-pad-10),Y=y=>H-pad-(y-150)/45*(H-pad-12);
+  let d='';for(let i=0;i<=224;i++){const x=44+i/4;d+=(i?'L':'M')+X(x).toFixed(1)+' '+Y(f(x)).toFixed(1)}
+  let g=`<rect x="${X(86)}" y="8" width="${X(100)-X(86)}" height="${H-pad-8}" fill="${c.con}" opacity=".6"/><text x="${(X(86)+X(100))/2}" y="24" text-anchor="middle" font-size="12" fill="${c.mute}">본 적 없는 범위</text>`;
+  g+=`<line x1="${pad}" y1="${H-pad}" x2="${W-6}" y2="${H-pad}" stroke="${c.ink}"/><line x1="${pad}" y1="8" x2="${pad}" y2="${H-pad}" stroke="${c.ink}"/><text x="${W-8}" y="${H-pad+22}" text-anchor="end" font-size="13" fill="${c.mute}">몸무게 X</text><text x="${pad+6}" y="22" font-size="13" fill="${c.mute}">키 Y</text>`;
+  g+=`<path d="${d}" fill="none" stroke="${c.ink}" stroke-width="3" stroke-linejoin="round"/>`;
+  g+=reg.map(([x,y])=>`<circle cx="${X(x)}" cy="${Y(y)}" r="6" fill="#ffe600" stroke="#111" stroke-width="1.5"/>`).join('');
+  g+=`<circle cx="${X(95)}" cy="${Y(f(95))}" r="7" fill="#ff3b30" stroke="${c.ink}" stroke-width="1.5"/>`;
+  bs.innerHTML=g;
+  if(M.hp){$('hpRow').style.display='';const S=$('hpS');S.min=M.hp[1];S.max=M.hp[2];S.value=h;$('hpL').textContent=`${M.hp[0]} = ${h}`}else $('hpRow').style.display='none';
+  $('batOut').innerHTML=`<div><b>${M.name}</b>${M.hp?` (${M.hp[0]}=${h})`:''}</div><div>훈련 벌점 <b>${tr.toFixed(1)}</b> · 실전 벌점 <b class="big" style="font-size:26px">${lo.toFixed(1)}</b></div><div class="small">빨간 점: 95kg을 넣으면 → <b>${f(95).toFixed(1)}cm</b></div>`;
+  const rows=Object.keys(MODELS).map(m=>{const e=evalM(m,HP[m]);return {m,...e}});const mx=Math.max(...rows.map(r=>r.lo));const win=Object.keys(bestOf).reduce((a,b)=>bestOf[a].lo<=bestOf[b].lo?a:b);
+  $('board').innerHTML='<thead><tr><th>기계</th><th>지금 설정</th><th class="n">훈련 벌점</th><th>실전 벌점 (작을수록 좋음)</th><th class="n">최고 기록</th></tr></thead><tbody>'+rows.map(r=>{const Mm=MODELS[r.m];return `<tr${r.m===curM?' style="font-weight:700"':''}><td>${Mm.name}${r.m===win?' ★':''}</td><td>${Mm.hp?`${Mm.hp[0]}=${HP[r.m]}`:'–'}</td><td class="n">${r.tr.toFixed(1)}</td><td><div style="display:flex;gap:8px;align-items:center"><div class="bar" style="flex:1;min-width:60px;height:16px"><i style="width:${r.lo/mx*100}%"></i></div><span style="min-width:3.5em;text-align:right;font-variant-numeric:tabular-nums">${r.lo.toFixed(1)}</span></div></td><td class="n">${bestOf[r.m].lo.toFixed(1)}${Mm.hp?` <span class="mute small">(${Mm.hp[0]}=${bestOf[r.m].h})</span>`:''}</td></tr>`}).join('')+'</tbody>';};
+const batRO=new ResizeObserver(drawBattle);batRO.observe(bs);
+document.querySelectorAll('#mBtns button').forEach(b=>b.onclick=()=>{curM=b.dataset.m;document.querySelectorAll('#mBtns button').forEach(x=>x.classList.toggle('on',x===b));drawBattle()});
+$('hpS').addEventListener('input',e=>{if(MODELS[curM].hp){HP[curM]=+e.target.value;drawBattle()}});
+
+const themeMO=new MutationObserver(()=>{drawKnn();drawReg();drawGrid();drawTrees();drawFit();drawOpt();drawBattle();drawGE()});themeMO.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+/* ---------- Quiz ---------- */
+const CATS=['기초','분류·회귀','KNN','결정 트리','랜덤 포레스트','과적합','학습·최적화'];
+const Q=[
+['기초','머신러닝에서 f: X → Y 가 뜻하는 것은?',['입력 X로 출력 Y를 예측하는 함수 F를 데이터로 근사하는 것','Y를 이용해 X를 역으로 계산하는 공식','X와 Y를 무작위로 짝짓는 규칙','X를 그대로 Y로 복사하는 것'],0,'입력 X에 대해 예측값 Ŷ=F(X)가 실제 Y와 최대한 비슷해지도록 F를 학습(근사)하는 게 핵심이에요.'],
+['기초','집의 크기, 방 개수, 위치는 X·F·Ŷ 중 무엇?',['X (특성, Feature)','F (모델)','Ŷ (예측값)','Y (정답)'],0,'모델에 넣는 재료 데이터는 특성(Feature), 즉 X예요.'],
+['기초','Ŷ (와이햇)은 무엇일까?',['모델이 내놓은 예측값','실제 정답','입력 특성','오차의 제곱'],0,'Ŷ = F(X). 입력이 모델을 통과해 나온 결과예요. 실제 정답은 Y.'],
+['기초','y = b0 + b1·X 에서 "학습"이 찾는 것은?',['오차가 가장 작아지는 b0, b1 (최적 파라미터)','가장 큰 X 값','데이터의 개수','y의 평균만'],0,'학습 = optimal values of the parameters 를 찾는 것. 데이터를 설명하는 b0, b1 후보는 무한하니까요.'],
+['기초','SSE를 가장 잘 설명한 것은?',['(실제값 − 예측값)²을 모두 더한 값','예측값을 모두 더한 값','실제값의 평균','특성의 개수'],0,'잔차(관측값−예측값)를 제곱해 합친 값. 모델(회귀식)로 설명하지 못한 영역이에요.'],
+['기초','ML 학습을 "근사" 과정이라고 부르는 이유는?',['현실 문제가 너무 복잡해 X와 Y의 완벽한 수식을 찾기 어렵기 때문','컴퓨터가 계산을 대충 하기 때문','데이터가 항상 적기 때문','정답이 없기 때문'],0,'완벽한 F 대신, 수많은 (X,Y) 쌍을 보고 Y와 가장 비슷한 Ŷ을 만드는 최적의 F를 찾아요.'],
+['기초','모델 F의 "파라미터"와 "하이퍼파라미터"의 차이로 맞는 것은?',['파라미터는 데이터로 학습되고(b0, b1), 하이퍼파라미터는 사람이 학습 전에 정함(K, max_depth)','둘은 같은 말','파라미터는 사람이 정하고, 하이퍼파라미터는 학습됨','하이퍼파라미터는 예측값을 뜻함'],0,'손잡이(파라미터)는 데이터가 맞추고, 기계 사양(하이퍼파라미터)은 우리가 골라요.'],
+['기초','y = b0 + b1·X 모델에서 학습이 끝난 뒤 model.predict()가 하는 일은?',['고정된 b0, b1에 새 X를 넣어 Ŷ을 계산','b0, b1을 다시 학습','정답 Y를 저장','데이터를 정렬'],0,'손잡이가 고정된 기계에 새 재료를 넣는 단계예요.'],
+['기초','log₁₀와 십진법의 관계로 맞는 것은?',['log₁₀N은 대략 십진법으로 적었을 때의 자릿수와 연결된다 (자릿수 = 내림(log₁₀N) + 1)','log₁₀는 십진법 그 자체다','log₁₀N은 항상 N의 자릿수와 같다','아무 관계 없다'],0,'10을 한 번 곱할 때마다 자리가 하나 늘어요. 1,000 → log₁₀ = 3 → 4자리.'],
+['기초','엔트로피 단위를 "비트(bit)"라고 부르는 이유는?',['log₂를 쓰는데, log₂는 이진법(0/1)으로 몇 칸이 필요한지와 연결되기 때문','10진법을 쓰기 때문','비트코인에서 유래해서','바이트의 절반이라서'],0,'비트 = 0/1 한 칸 = 예/아니오 질문 하나.'],
+['기초','테니스 데이터(하늘, 기온, 습도, 바람, 테니스 쳤나?)에서 피처가 아닌 것은?',['테니스 쳤나? (맞히려는 정답 Y)','하늘','습도','바람'],0,'정답 열을 뺀 나머지 열이 피처예요.'],
+['기초','피처와 같은 뜻으로 쓰이지 않는 말은?',['레이블(Label)','특성','독립변수','컬럼(열)'],0,'레이블은 정답(Y) 쪽 이름이에요. 타깃, 종속변수도 Y 쪽.'],
+['기초','머신러닝 학습의 목적으로 가장 알맞은 것은?',['데이터에서 패턴을 인식하고 이를 기반으로 예측(결정)하는 것','데이터를 예쁘게 시각화하는 것','데이터를 압축 저장하는 것','데이터 수를 늘리는 것'],0,'패턴 인식 → 예측/결정. 독립변수와 종속변수 사이 최적의 관계를 찾는 거예요.'],
+['분류·회귀','지도 학습의 정의는?',['문제와 정답(Label)을 함께 주고 학습시키는 방식','정답 없이 패턴을 스스로 찾는 방식','보상과 벌점으로 학습하는 방식','사람이 규칙을 직접 코딩하는 방식'],0,'Label이 있으면 지도 학습. 목표는 출력값 예측 및 분류.'],
+['분류·회귀','비지도 학습의 목표는?',['숨겨진 패턴과 구조 발견','정답 레이블 맞히기','다음 날 기온 예측','스팸 메일 분류'],0,'정답 없이 데이터 내부의 구조를 스스로 찾아내요. 예: 군집화.'],
+['분류·회귀','"Today is Friday" ↔ "오늘은 금요일 입니다" 쌍으로 번역 모델을 학습시키면?',['지도 학습','비지도 학습','학습이 아님','강화 학습'],0,'입력(영어)과 정답(한국어) 쌍이 있으니 지도 학습. 슬라이드의 X→Y 매핑 예시예요.'],
+['분류·회귀','내일의 기온을 예측하는 모델은?',['회귀','분류','비지도 군집','연관 규칙'],0,'기온은 연속적인 숫자 → 회귀.'],
+['분류·회귀','iris 꽃 품종을 맞히는 모델은?',['분류','회귀','시계열','이상탐지'],0,'정해진 범주(setosa, versicolor, virginica) 중 하나 → 분류.'],
+['분류·회귀','캘리포니아 주택 가격 데이터로 집값을 예측하는 건?',['회귀','분류','비지도 학습','랭킹'],0,'가격은 수치형 목표값 → 회귀.'],
+['분류·회귀','MNIST 손글씨 숫자 인식은?',['분류 (0~9 중 하나)','회귀 (숫자니까)','비지도 학습','시계열 예측'],0,'함정! 결과가 숫자 모양이어도 0~9라는 범주 중 하나를 고르는 거라 분류예요.'],
+['분류·회귀','네이버 영화 리뷰 감정분석(긍정/부정)은?',['분류','회귀','군집화','차원축소'],0,'긍정/부정이라는 범주 → (이진) 분류.'],
+['분류·회귀','GPT가 다음 토큰을 고르는 방식은 슬라이드 기준으로?',['vocabulary 후보들의 확률을 계산하는 다중 클래스 분류를 반복','다음 단어의 길이를 예측하는 회귀','단어들을 비지도 군집화','가장 긴 단어를 고르는 규칙'],0,'"나는 아침에" → 밥을 45%, 커피를 30%… 확률 계산 후 선택, 문맥에 붙이고 반복.'],
+['분류·회귀','"이 데이터의 값은 얼마인가?"에 답하는 모델은?',['회귀','분류','군집','연관 규칙'],0,'분류는 "어느 그룹?", 회귀는 "값이 얼마?"'],
+['분류·회귀','분류에서 목표변수 y의 형태는?',['범주형(클래스)','연속형(수치)','항상 0','텍스트 길이'],0,'분류=범주형, 회귀=연속형.'],
+['분류·회귀','일대다(One-vs-Rest) 분류의 아이디어는?',['다중 클래스 문제를 여러 개의 이진 분류 문제로 변환','이진 분류를 다중 클래스로 합치기','회귀를 분류로 바꾸기','클래스 하나만 남기고 데이터 삭제'],0,'한 번에 한 클래스를 양성, 나머지를 음성으로 두고 분류기를 훈련해요.'],
+['분류·회귀','클래스가 3개인 문제를 일대다(OvR)로 풀면 이진 분류기가 몇 개 필요할까?',['3개','1개','2개','6개'],0,'클래스마다 "나 vs 나머지" 분류기 1개씩 → 3개.'],
+['분류·회귀','"회귀(Regression)"라는 이름의 유래는?',['골턴이 발견한 "평균으로의 회귀" 현상','회귀선이 뒤로 휘어서','데이터를 되감기 때문','라틴어로 "예측"이라서'],0,'키 큰 부모의 자녀는 조금 작고, 작은 부모의 자녀는 조금 큰 경향 → 평균으로 돌아감.'],
+['분류·회귀','슬라이드에서 강조한 ML 문제 해결 순서는?',['문제정의 → 목표 설정 → 모델 선택','모델 선택 → 문제정의 → 목표 설정','데이터 수집 → 모델 선택 → 끝','목표 설정 → 모델 선택 → 문제정의'],0,'명확한 Task 설정이 먼저!'],
+['분류·회귀','"Random Forest는 분류만 할 수 있다." O/X?',['X — 분류와 회귀 모두 가능','O — 분류 전용','O — 회귀 전용','X — 비지도 전용'],0,'Decision Tree, Random Forest, SVM, 인공신경망은 분류·회귀 둘 다 가능.'],
+['KNN','KNN에서 K는 무엇?',['분류를 판단할 때 쓰는 가장 가까운 이웃 데이터의 개수','클래스의 개수','특성(피처)의 개수','반복 학습 횟수'],0,'K = 투표에 참여하는 가까운 이웃 수.'],
+['KNN','KNN의 추론 순서로 맞는 것은?',['거리 계산 → 이웃 선택 → 다수결','다수결 → 거리 계산 → 이웃 선택','이웃 선택 → 다수결 → 거리 계산','가중치 학습 → 예측'],0,'모든 훈련 데이터와 거리 계산 → 가장 가까운 K개 → 다수결(분류) 또는 평균(회귀).'],
+['KNN','KNN을 "게으른 학습(lazy learning)"이라 부르는 이유는?',['미리 학습하지 않고, 테스트 데이터가 들어오면 그때 계산해서','학습 속도가 매우 느려서','K를 사람이 정해야 해서','정확도가 낮아서'],0,'knn.fit()은 사실상 데이터를 저장만 해요. 계산은 예측할 때!'],
+['KNN','P(1,2), Q(4,6)의 유클리드 거리는?',['5','7','25','√7'],0,'√((4−1)² + (6−2)²) = √(9+16) = √25 = 5.'],
+['KNN','P(1,2), Q(4,6)의 맨해튼 거리는?',['7','5','12','25'],0,'|4−1| + |6−2| = 3 + 4 = 7.'],
+['KNN','맨해튼 거리를 가장 잘 비유한 것은?',['바둑판 같은 도시에서 길을 따라 가로·세로로 걷는 거리','두 점을 잇는 직선 거리','지구 표면을 따라 잰 거리','두 점의 각도'],0,'그리드 도시에서 블록을 따라 이동하는 거리예요.'],
+['KNN','기준 고객(10,10,10)과 맨해튼 거리로 더 가까운 고객은? P(10,10,16), Q(13,13,13)',['P (거리 6)','Q (거리 9)','둘 다 같음','알 수 없음'],0,'P: 0+0+6=6, Q: 3+3+3=9. 총 구매량 차이는 P가 작아요.'],
+['KNN','같은 예시에서 유클리드 거리로 더 가까운 고객은?',['Q (≈5.20)','P (6)','둘 다 같음','알 수 없음'],0,'Q: √27 ≈ 5.20, P: √36 = 6. 제곱 때문에 한 곳에서 크게 튀는 P가 손해.'],
+['KNN','K값을 정할 때 흔히 쓰는 출발점은?',['√N (N: 전체 데이터 수)','N²','항상 1','클래스 수 × 10'],0,'경험적 규칙 √N. 이후 5, 7 등으로 바꿔가며 성능 비교!'],
+['KNN','KNN으로 회귀를 하면 예측값은?',['선택된 K개 이웃 값의 평균','이웃 중 가장 큰 값','다수결 클래스','전체 데이터의 평균'],0,'분류는 다수결, 회귀는 평균.'],
+['KNN','K=1일 때 생길 수 있는 문제는?',['가장 가까운 점 하나에 휘둘려 노이즈에 민감해짐(과적합 경향)','계산이 불가능해짐','항상 같은 클래스로 예측','거리를 잴 수 없음'],0,'이웃 하나가 이상치면 그대로 따라가요. K가 너무 크면 반대로 뭉개지고요.'],
+['KNN','슬라이드 예시에서 K를 1 → 4 → 6으로 바꾸자 새 데이터의 군집이 3 → 1 → 2로 바뀌었다. 이게 알려주는 것은?',['K 선택에 따라 결과가 달라지므로 K는 중요한 하이퍼파라미터','KNN은 항상 틀린다','거리 공식이 잘못됐다','데이터가 부족하다'],0,'위의 놀이터에서 직접 확인해 보세요!'],
+['결정 트리','log₂8 의 값과 그 직관적 의미는?',['3 — 후보 8개를 반씩 자르는 예/아니오 질문 3번이면 정답을 찾음','4 — 8의 절반','8 — 후보 수 그대로','2.8 — 8의 제곱근'],0,'업다운 1~8: 4개 → 2개 → 1개. 2³ = 8.'],
+['결정 트리','엔트로피 공식 −Σp·log₂p 에서 앞에 마이너스(−)를 붙이는 이유는?',['p가 1보다 작아 log₂p가 음수라서, 양수로 바꾸려고','엔트로피를 일부러 작게 만들려고','확률을 뒤집으려고','회귀에서 쓰려고'],0,'−log₂p = log₂(1/p). 부호 정리일 뿐이에요.'],
+['결정 트리','확률이 1/4인 일이 일어났을 때의 "놀람 점수" log₂(1/p)는?',['2 (질문 2번 필요한 만큼 놀라움)','0.25','4','1'],0,'1/4 확률 = 후보 4개 중 하나 → log₂4 = 2. 드문 일일수록 놀람이 커요.'],
+['결정 트리','후보가 1,024개일 때 반씩 자르는 질문으로 정답을 찾으려면 최대 몇 번?',['10번','512번','100번','1,024번'],0,'2¹⁰ = 1,024 → log₂1024 = 10.'],
+['결정 트리','딸기 1,000개만 든 봉지의 엔트로피는?',['0 — 양이 많아도 한 종류뿐이면 헷갈릴 게 없음','1,000','1','log₂1000 ≈ 10'],0,'엔트로피는 개수가 아니라 확률이 얼마나 고르게 퍼졌는지를 봐요.'],
+['결정 트리','딸기 13·포도 1 봉지와 딸기 7·포도 7 봉지 중 예측하기 더 어려운 쪽과 그 이유는?',['7:7 — 확률이 고르게 퍼져 엔트로피가 더 큼(1 vs 약 0.37)','13:1 — 섞여 있으니까','둘이 같음 — 사탕 수가 같으니까','13:1 — 포도가 드물어서'],0,'둘 다 섞여 있지만, 한쪽으로 쏠리면 예측이 쉬워요.'],
+['결정 트리','머신러닝의 엔트로피와 물리(열역학) 엔트로피의 공통점은?',['둘 다 "얼마나 섞여 있나 → 그래서 얼마나 모르나"를 재고, 공식도 같은 모양','둘 다 에너지의 양(J)이다','둘 다 임계점을 넘어야 생긴다','아무 관련 없이 이름만 같다'],0,'볼츠만 S = k·log W와 섀넌 H = −Σp·log p는 수학적으로 같은 구조예요.'],
+['결정 트리','지니와 엔트로피 중 무엇을 써야 할까? 가장 현실적인 답은?',['보통 결과가 거의 같아서 기본값 지니로 시작하고, 필요하면 둘 다 검증 점수로 비교','엔트로피가 항상 훨씬 정확하다','지니는 회귀 전용이다','둘을 동시에 써야 한다'],0,'모양이 거의 같아서 고르는 분할도 대부분 같아요. criterion도 하이퍼파라미터처럼 비교하면 돼요.'],
+['결정 트리','이진 분류에서 지니와 엔트로피의 최댓값은 각각?',['지니 0.5, 엔트로피 1 (둘 다 반반일 때)','둘 다 1','지니 1, 엔트로피 0.5','둘 다 0'],0,'숫자 크기만 다르고 반반일 때 최대라는 점은 같아요.'],
+['결정 트리','트리를 수백 그루 만드는 랜덤 포레스트에서 지니가 살짝 유리한 이유는?',['로그 계산이 없어 조금 더 빠름','정확도가 2배 높음','과적합이 절대 안 생김','엔트로피는 포레스트에서 못 씀'],0,'성능은 비슷하고 속도에서 약간 이점이 있어요.'],
+['기초','√9 = 3 과 log₂8 = 3 의 차이로 맞는 것은?',['루트는 곱하는 "재료"를, 로그는 곱하는 "횟수"를 찾는다','둘은 같은 계산이다','루트는 횟수, 로그는 재료를 찾는다','로그는 나눗셈이다'],0,'√9: 뭘 두 번 곱해야 9? → 3. log₂8: 2를 몇 번 곱해야 8? → 3.'],
+['기초','N = 1,000,000 일 때 √N 과 log₂N 은 대략?',['√N = 1,000, log₂N ≈ 20','√N ≈ 20, log₂N = 1,000','둘 다 1,000','둘 다 약 20'],0,'로그가 훨씬 세게 줄여요.'],
+['KNN','오늘 수업에서 루트(√)가 쓰인 곳은?',['유클리드 거리 공식과 K값 출발점 √N','엔트로피 공식','지니 계수','맨해튼 거리 공식'],0,'유클리드 √(가로²+세로²), K ≈ √N. 로그는 엔트로피에서 쓰였어요.'],
+['결정 트리','딸기·포도·레몬이 똑같이 섞인 봉지의 엔트로피는?',['log₂3 ≈ 1.58','3','1.5','2'],0,'2가지(1)와 4가지(2) 사이. 질문을 평균 1.58번쯤 해야 하는 헷갈림이에요.'],
+['결정 트리','3가지 맛을 "딸기야?" → "포도야?" 순서로 하나씩 맞히면 평균 1.67번이 나온다. 엔트로피 1.58과 다른 이유는?',['엔트로피는 평균 질문 수의 최소 한계선이라, 하나씩 맞히는 방식은 그보다 조금 많을 수 있음','계산이 틀려서','엔트로피는 최대 질문 수라서','레몬이 더 자주 나와서'],0,'여러 개를 한꺼번에 묻는 방식을 쓰면 1.58에 점점 가까워져요.'],
+['결정 트리','엔트로피 공식의 확률 p가 항상 0~1 사이인 이유는?',['확률은 "전체 중 이 경우가 차지하는 비율"이라 부분이 전체를 넘을 수 없어서','log를 쓰기 위해 일부러 줄여서','p는 항상 0.5라서','데이터를 정규화해서'],0,'딸기 9/14처럼 비율이에요. 1이 되는 건 한 종류뿐일 때만.'],
+['결정 트리','log₂(1/2) 의 값은?',['−1','1','0.5','0'],0,'1/2은 1에서 2로 한 번 "나눠야" 만들어요. 거꾸로 1칸 → −1.'],
+['결정 트리','엔트로피 계산에서 log₂ 대신 자연로그(ln)를 쓰면 결정 트리는 어떻게 될까?',['값이 전부 같은 비율로 바뀔 뿐, 질문 순위와 트리는 그대로','트리가 완전히 달라진다','계산이 불가능하다','지니로 자동 변경된다'],0,'cm로 재든 m로 재든 순서는 같은 것처럼요. 단위(비트 vs 내트)만 달라져요.'],
+['결정 트리','엔트로피 1을 직관적으로 해석하면?',['정답을 알려면 예/아니오 질문을 딱 1번 해야 하는 만큼의 헷갈림','데이터가 1개뿐이라는 뜻','정확도 100%','클래스가 1개뿐이라는 뜻'],0,'log₂를 쓰기 때문에 단위가 "예/아니오 질문 횟수"예요. 반반 섞인 봉지 = 동전 던지기 = 1.'],
+['결정 트리','지니 불순도를 직관적으로 설명하면?',['하나 꺼내 보고 다시 넣은 뒤 또 하나 꺼냈을 때, 두 개가 서로 다른 클래스일 확률','클래스 개수','엔트로피의 제곱','데이터가 한 클래스일 확률'],0,'1 − Σp². 한 종류뿐이면 0, 반반이면 0.5.'],
+['결정 트리','정보 이득을 계산할 때 자식 노드 엔트로피를 "가중"평균하는 이유는?',['데이터가 많이 들어간 자식 노드가 전체에 더 큰 영향을 주기 때문','계산을 빠르게 하려고','엔트로피가 음수가 되지 않게 하려고','작은 노드를 더 중요하게 보려고'],0,'1개짜리 노드가 완벽히 깔끔해도 13개짜리가 엉망이면 소용없어요.'],
+['결정 트리','테니스 예제(9일 쳤다, 5일 안 쳤다)에서 "하늘이 흐린가?"로 나누면 흐린 날 4일은 모두 쳤다. 이 "예" 봉지의 엔트로피는?',['0','1','0.940','0.5'],0,'한 종류뿐이니 완전 깔끔 = 0. 그래서 이 질문의 정보 이득이 커요.'],
+['결정 트리','피처마다 정보 이득 같은 점수를 매겨 상위 K개만 남기는 피처 선택 방식은?',['필터 방식 (예: SelectKBest)','래퍼 방식','앙상블','부트스트랩'],0,'개인 기록만 보고 선수 뽑기. 빠르지만 조합을 못 봐요.'],
+['결정 트리','필터 방식(피처를 하나씩 따로 채점)의 약점은?',['조합으로만 중요한 피처를 놓치고, 같은 정보를 담은 중복 피처를 못 걸러냄','계산이 너무 느림','트리에서만 쓸 수 있음','항상 모든 피처를 지움'],0,'습도×바람 같은 조합, cm 키와 inch 키 같은 중복.'],
+['결정 트리','피처를 하나씩 빼거나 넣으며 검증 점수 변화를 직접 보는 방식(RFE 등)은?',['래퍼 방식','필터 방식','규제','스케일링'],0,'가장 정직하지만 시간이 오래 걸려요.'],
+['결정 트리','점수가 낮은 피처를 뺄 때 반드시 해야 할 일은?',['뺀 뒤에도 검증 점수가 유지되는지 확인','훈련 점수만 확인','피처 이름 바꾸기','트리 깊이 무제한으로'],0,'조합으로 중요한 피처를 잃지 않도록.'],
+['결정 트리','결정 트리의 "깊이"란?',['맨 위 질문부터 맨 아래 답까지 연달아 하는 질문 수의 최대값','트리에 있는 피처 수','데이터 개수','트리 개수'],0,'스무고개를 몇 고개까지 할지예요.'],
+['결정 트리','max_depth=3인 이진 결정 트리의 답 칸(리프) 수는 최대 몇 개?',['8개 (2³)','3개','6개','9개'],0,'질문 하나가 두 갈래로 나누니까 2×2×2. log₂와 같은 관계예요.'],
+['결정 트리','트리가 너무 얕을 때와 너무 깊을 때의 문제를 순서대로 고르면?',['언더피팅 / 과적합','과적합 / 언더피팅','둘 다 과적합','둘 다 문제없음'],0,'얕으면 대충 나누고, 깊으면 데이터를 외워요.'],
+['결정 트리','결정 트리가 데이터를 나누는 방식은?',['특정 기준(질문)으로 한 번에 두 갈래씩 분할','한 번에 모든 클래스로 분할','무작위로 분할','거리 기반으로 분할'],0,'한 번 분기할 때마다 변수 영역을 두 개로 나눠요.'],
+['결정 트리','엔트로피가 높다는 것은?',['데이터가 많이 섞여 있다(불확실성 큼)','데이터가 순수하다','데이터 수가 많다','정확도가 높다'],0,'엔트로피↑ = 혼합, 엔트로피↓ = 순수.'],
+['결정 트리','이진 분류에서 두 클래스가 정확히 반반이면 엔트로피는?',['1','0','0.5','2'],0,'−(0.5·log₂0.5)×2 = 1. 가장 헷갈리는 상태.'],
+['결정 트리','한 노드의 데이터가 전부 같은 클래스라면 엔트로피는?',['0','1','0.5','무한대'],0,'불확실성이 없으니 0. 완전 순수!'],
+['결정 트리','14개 샘플 중 9개 클래스1, 5개 클래스0일 때 엔트로피는 약?',['0.940','0.500','1.000','0.357'],0,'−(9/14)log₂(9/14) − (5/14)log₂(5/14) ≈ 0.940. 위 계산기 기본값!'],
+['결정 트리','결정 트리는 어떤 방향으로 노드를 분할할까?',['정보 이득이 가장 큰 방향','정보 이득이 가장 작은 방향','엔트로피가 가장 커지는 방향','데이터가 가장 많은 쪽'],0,'정보 이득이 클수록 분할 후 데이터가 더 순수해져요.'],
+['결정 트리','정보 이득(Information Gain)의 계산은?',['분할 전 엔트로피 − 분할 후 자식들의 가중평균 엔트로피','분할 후 엔트로피 − 분할 전 엔트로피','자식 노드 수 × 엔트로피','부모 엔트로피 × 2'],0,'예: 0.67 → 분할 후 0.38이면 0.29만큼 불확실성 감소.'],
+['결정 트리','sklearn DecisionTreeClassifier의 기본 criterion은?',["'gini'","'entropy'","'mse'","'log_loss'"],0,'기본은 지니 불순도.'],
+['결정 트리',"'gini'가 기본값으로 많이 쓰이는 이유로 슬라이드가 든 것은?",['로그 계산이 없어 빠르면서 엔트로피와 비슷한 성능','항상 엔트로피보다 정확해서','회귀에만 쓸 수 있어서','트리를 더 깊게 만들어서'],0,'속도 이점 + 비슷한 분류 성능.'],
+['결정 트리','max_depth=None(기본값)의 의미와 위험은?',['끝까지 분할 → 과적합 위험','트리를 만들지 않음','깊이 1로 제한','자동으로 최적 깊이 선택'],0,'멈추지 않고 끝까지 자라서 훈련 데이터를 외워버릴 수 있어요.'],
+['결정 트리','정보 이득(엔트로피) 기준으로 트리를 만들려면?',["DecisionTreeClassifier(criterion='entropy')","DecisionTreeClassifier(max_depth='entropy')","DecisionTreeClassifier(splitter='entropy')","DecisionTreeClassifier(gain=True)"],0,'실습 TASK: 지니 vs 엔트로피 성능 비교.'],
+['결정 트리','학습된 결정 트리의 규칙을 텍스트로 보고 싶을 때 쓰는 함수는?',['export_text','get_params','fit_transform','accuracy_score'],0,'export_text(clf, feature_names=iris.feature_names).'],
+['결정 트리','모델의 현재 하이퍼파라미터 설정값을 확인하는 메서드는?',['clf.get_params()','clf.predict()','clf.score()','clf.fit()'],0,'help(DecisionTreeClassifier)로는 옵션 설명을 볼 수 있어요.'],
+['결정 트리','회귀 트리(DecisionTreeRegressor)의 분할 기준은?',['자식 노드 내 MSE(평균제곱오차)를 줄이는 것','지니 불순도를 줄이는 것','클래스 수를 늘리는 것','거리를 최소화하는 것'],0,'비슷한 정답 값을 가진 데이터끼리 한 방에 모이도록!'],
+['결정 트리','회귀 트리의 리프 노드 예측값은?',['그 리프에 모인 데이터의 평균값','가장 많은 클래스','가장 큰 값','0'],0,'분류는 다수결, 회귀는 평균(또는 중앙값).'],
+['결정 트리','회귀 트리 노드의 "value = 0.763"은 무슨 뜻?',['그 노드 샘플들의 평균 = 현재 노드의 예측값','샘플 수','MSE 값','분할 기준값'],0,'samples=샘플 수, squared_error=MSE, value=평균(예측값).'],
+['결정 트리','iris 엔트로피 기반 피처 중요도에서 가장 높았던 특성은?',['petal length (≈0.89)','petal width','sepal width','sepal length'],0,'꽃잎 길이 하나가 거의 다 설명했어요.'],
+['결정 트리','분류 트리와 회귀 트리의 공통점이 아닌 것은?',['리프 예측을 항상 다수결로 한다','트리 구조를 쓴다','재귀적 이진 분할을 한다','max_depth 등 멈춤 조건으로 과적합을 막는다'],0,'리프 예측은 분류=다수결, 회귀=평균으로 서로 달라요.'],
+['랜덤 포레스트','랜덤 포레스트를 "장님 코끼리 만지기"에 비유할 때 정확한 설명은?',['각 트리는 데이터의 꽤 큰 부분(약 63%)을 조금씩 다른 조합으로 보고, 예측 땐 모든 트리가 투표','각 트리는 코끼리의 아주 작은 한 부위만 본다','예측할 때 트리 몇 개만 랜덤으로 골라 물어본다','모든 트리가 똑같은 데이터를 본다'],0,'랜덤은 학습 때만. 예측 땐 전원 투표.'],
+['랜덤 포레스트','랜덤 포레스트의 투표가 효과를 내려면 트리들이 어때야 할까?',['서로 다르게 틀려야 한다 (오류가 겹치지 않게)','모두 똑같아야 한다','모두 깊이 1이어야 한다','모두 같은 피처만 써야 한다'],0,'다 같은 다리를 만지면 다 같이 "기둥!"이라고 틀려요.'],
+['랜덤 포레스트','sklearn 랜덤 포레스트에서 max_features로 피처를 랜덤하게 고르는 시점은?',['질문(분할)을 할 때마다 새로','트리를 만들 때 한 번만','예측할 때','전혀 고르지 않음'],0,'같은 트리 안에서도 분할마다 피처 후보가 바뀌어요.'],
+['랜덤 포레스트','결정 트리의 대표적인 단점은?',['훈련 데이터에 과적합되는 경향','계산이 불가능함','회귀를 못 함','결과를 해석할 수 없음'],0,'그래서 여러 트리를 모은 랜덤 포레스트가 등장!'],
+['랜덤 포레스트','랜덤 포레스트의 핵심 아이디어는?',['피처를 무작위로 골라 만든 여러 작은 트리의 예측을 합침','하나의 아주 깊은 트리를 만듦','KNN과 트리를 번갈아 씀','데이터를 모두 삭제하고 다시 학습'],0,'하나의 거대한 트리 대신 여러 작은 트리 + 다수결/평균.'],
+['랜덤 포레스트','n_estimators의 의미는?',['포레스트 안의 결정 트리 개수','트리의 최대 깊이','무작위로 고를 피처 수','데이터 개수'],0,'n_estimators=100 → 트리 100그루.'],
+['랜덤 포레스트','max_features의 의미는?',['각 트리(분할)가 무작위로 고려할 피처 개수','트리 개수','최대 깊이','최소 샘플 수'],0,'30개 중 5개만 보게 하면 트리들이 서로 달라져요.'],
+['랜덤 포레스트','랜덤 포레스트 "분류"의 최종 예측은?',['트리들의 예측 중 가장 많이 나온 값(다수결)','트리 예측의 평균','첫 번째 트리의 예측','가장 깊은 트리의 예측'],0,'분류 → 다수결.'],
+['랜덤 포레스트','랜덤 포레스트 "회귀"의 최종 예측은?',['각 트리 예측값의 평균','다수결','최댓값','중앙 트리의 값'],0,'각 트리의 오차가 서로 상쇄되어 더 정확한 수치 예측.'],
+['랜덤 포레스트','여러 모델의 결과를 합쳐 최종 결정을 내리는 방식을 뭐라고 할까?',['앙상블(Ensemble)','정규화','교차검증','차원축소'],0,'의견을 통합하거나 여러 결과를 합치는 방식.'],
+['랜덤 포레스트','트리마다 피처를 무작위로 일부만 쓰는 이유는?',['트리들을 서로 다르게 만들어 과적합을 줄이려고','계산 오류를 내려고','정확도를 일부러 낮추려고','피처 이름을 숨기려고'],0,'다 똑같은 트리면 투표해도 의미가 없어요. 다양성이 힘!'],
+['랜덤 포레스트','RandomForestClassifier가 들어 있는 sklearn 모듈은?',['sklearn.ensemble','sklearn.tree','sklearn.neighbors','sklearn.metrics'],0,'from sklearn.ensemble import RandomForestClassifier. 트리는 sklearn.tree, KNN은 sklearn.neighbors.'],
+['과적합','과적합은 어떤 모델에서 생길까?',['모든 모델 — 데이터 양에 비해 모델이 너무 자유로우면 생김','결정 트리에서만','신경망에서만','직선 회귀에서는 절대 안 생김'],0,'KNN K=1, 깊은 트리, 피처가 너무 많은 회귀 모두 과적합돼요.'],
+['과적합','KNN의 과적합 브레이크는?',['K를 키운다','K를 1로 줄인다','거리 공식을 지운다','데이터를 줄인다'],0,'K가 작을수록 점 하나에 휘둘려요. 너무 크면 반대로 언더피팅.'],
+['과적합','결정 트리가 유독 과적합 예시로 자주 나오는 이유는?',['기본값 max_depth=None이라 제한 없이 끝까지 쪼개서','트리만 과적합되기 때문','트리는 테스트 데이터를 못 써서','트리는 분류만 해서'],0,'브레이크를 직접 걸어줘야 해요.'],
+['과적합','ML의 "일반화"와 가장 가까운 사회과학 개념은?',['외적 타당도 (결과가 표본 밖에서도 성립하나)','고정관념','과잉 일반화','내적 일관성'],0,'ML이 경계하는 과적합이 오히려 사회과학의 "사례 몇 개로 단정하기"와 닮았어요.'],
+['과적합','유해 콘텐츠 판별 모델이 특정 방언 글을 과하게 "공격적"으로 분류한 연구(2019)에서 밝혀진 주요 원인은?',['레이블을 단 사람들의 편향이 정답 데이터에 들어가고 모델이 이를 학습','모델의 계산 오류','데이터가 너무 많아서','트리 깊이가 얕아서'],0,'방언이라는 걸 알려주자 공격적 표시가 크게 줄었어요.'],
+['과적합','모델이 소수 집단에서만 성능이 나쁜 걸 놓치지 않으려면?',['집단별로 성능을 나눠서 확인한다','전체 정확도만 본다','훈련 정확도만 본다','소수 집단 데이터를 지운다'],0,'전체 평균은 소수 집단의 실패를 가려요.'],
+['과적합','배포 후 새 은어나 새 사용자층이 생겨 입력 데이터 분포가 바뀌는 현상과 대응은?',['드리프트(drift) — 감시하고 주기적으로 다시 학습','과적합 — K를 키운다','언더피팅 — 피처를 줄인다','앙상블 — 트리를 줄인다'],0,'세상이 바뀌면 모델도 다시 배워야 해요.'],
+['과적합','훈련 오차와 테스트 오차를 시험공부에 비유하면?',['훈련 오차 = 문제집 점수, 테스트 오차 = 실제 시험 점수','훈련 오차 = 실제 시험, 테스트 오차 = 문제집','둘 다 문제집 점수','둘 다 실제 시험 점수'],0,'우리가 진짜 알고 싶은 건 처음 보는 데이터에서의 성능(테스트 오차)이에요.'],
+['과적합','train_test_split(X, y, test_size=0.2)가 하는 일은?',['데이터의 20%를 시험용으로 떼어 숨겨두고 80%로 학습하게 나눔','데이터를 20개만 사용','모델 정확도를 20% 올림','피처를 20%만 사용'],0,'시험용 데이터는 다 배운 뒤 채점할 때만 써요.'],
+['과적합','테스트 데이터를 학습에 써버리면 생기는 문제는?',['처음 보는 데이터가 아니게 되어 테스트 오차가 실제 성능보다 좋게 나옴','학습이 불가능해짐','훈련 오차가 사라짐','모델이 언더피팅됨'],0,'시험 문제를 미리 보고 공부한 것과 같아요.'],
+['과적합','과적합(Overfitting)이란?',['훈련 데이터에 지나치게 맞춰져 새 데이터 성능이 크게 떨어지는 상태','훈련 데이터도 못 맞히는 상태','데이터가 너무 적은 상태','모델이 너무 단순한 상태'],0,'노이즈와 세부 패턴까지 외워서 일반화 능력이 떨어진 상황.'],
+['과적합','언더피팅(Underfitting)이란?',['학습 데이터의 특성을 제대로 잡지 못한 상태','훈련 데이터를 완벽히 외운 상태','테스트 성능만 높은 상태','데이터가 너무 많은 상태'],0,'너무 단순해서 패턴 자체를 못 잡음.'],
+['과적합','일반화(Generalization)란?',['처음 보는 새 데이터에서도 잘 예측하는 능력','훈련 데이터에서만 높은 성능','모델을 단순하게 만드는 것','데이터를 정규화하는 것'],0,'우리가 진짜 원하는 것!'],
+['과적합','훈련 정확도 99%, 테스트 정확도 60%. 어떤 상태일까?',['과적합','언더피팅','딱 좋음','데이터 누수 없음 확정'],0,'훈련만 잘하고 새 데이터에 약함 → 전형적 과적합.'],
+['과적합','훈련 정확도 55%, 테스트 정확도 53%. 어떤 상태일까?',['언더피팅','과적합','완벽한 일반화','앙상블'],0,'둘 다 낮음 → 패턴을 못 잡은 언더피팅.'],
+['과적합','결정 트리의 과적합을 줄이는 방법으로 알맞은 것은?',['max_depth를 제한하거나 min_samples_leaf를 늘린다','max_depth=None으로 둔다','min_samples_leaf=1로 고정한다','트리를 하나만 쓴다'],0,'멈춤 조건(Stopping Criteria)으로 트리 성장을 제어해요. 아니면 랜덤 포레스트!'],
+['과적합','언더피팅과 오버피팅 사이에서 적절히 학습시켜야 한다는 관계를 뭐라고 할까?',['트레이드오프(Trade-off)','시너지','정규분포','상관관계'],0,'너무 단순 ↔ 너무 복잡 사이의 균형점 찾기.']
+,
+['학습·최적화','학습과 최적화의 관계로 가장 알맞은 것은?',['최적화는 학습을 위한 도구이고, 학습의 목표는 일반화','둘은 완전히 같은 말','학습은 최적화의 한 단계','최적화는 테스트 데이터로만 한다'],0,'학습 안에서 최적화를 돌리지만, 진짜 목표는 처음 보는 데이터에서의 성능이에요.'],
+['학습·최적화','회귀선에서 SSE를 최소로 만드는 b0, b1을 경사하강법으로 찾는 것은?',['최적화','일반화','비지도 학습','앙상블'],0,'손실함수(SSE)를 가장 작게 만드는 파라미터를 찾는 수학 문제 = 최적화.'],
+['학습·최적화','훈련 손실은 계속 줄어드는데 테스트 오차가 다시 올라간다. 무슨 뜻일까?',['최적화는 잘 되고 있지만 학습(일반화)은 나빠지는 중 = 과적합','학습이 가장 잘 되고 있다','언더피팅','데이터가 부족해서 최적화가 안 된다'],0,'최적화 기준(훈련 손실)과 학습 기준(테스트 성능)이 갈라지는 순간이에요.'],
+['학습·최적화','max_depth를 제한해서 일부러 훈련 데이터에 덜 맞추는 이유는?',['순수 최적화보다 일반화(학습 목표)를 우선하려고','계산 오류를 피하려고','훈련 정확도를 높이려고','정답 레이블이 없어서'],0,'순수한 최적화라면 이럴 이유가 없어요. 새 데이터 성능을 위해 훈련 데이터를 덜 외우게 하는 거예요.'],
+['학습·최적화','"학습이 잘 됐는지"를 판단할 때 주로 보는 것은?',['테스트(처음 보는) 데이터에서의 성능','훈련 데이터 손실값만','파라미터 개수','학습에 걸린 시간'],0,'훈련 손실이 아무리 낮아도 새 데이터에서 못 맞히면 학습은 실패예요.'],
+['학습·최적화','LOOCV(Leave-One-Out 교차검증)는 어떻게 하는 걸까?',['데이터 1개를 가리고 나머지로 학습한 뒤 가린 것을 맞히기를 데이터 수만큼 반복','데이터를 한 번만 학습하고 같은 데이터로 채점','가장 오차가 큰 데이터를 지우고 학습','데이터를 절반씩 나눠 한 번만 평가'],0,'"한 명씩 가리고 시험 보기". 데이터가 적을 때 처음 보는 데이터 성능을 재는 방법이에요.'],
+['학습·최적화','키·몸무게 대결에서 KNN(K=1)은 훈련 벌점 0, 실전 벌점 200 이상이었다. 이게 뜻하는 것은?',['훈련 데이터를 외웠을 뿐 일반화는 못 함 (과적합)','가장 좋은 모델','언더피팅','데이터가 틀렸음'],0,'훈련 벌점 0은 최적화의 승리일 뿐, 학습의 승리가 아니에요.'],
+['학습·최적화','결정 트리·랜덤 포레스트·KNN으로 학습 데이터 범위(48~86kg) 밖의 95kg을 예측하면?',['배운 값 범위 근처에서 납작해짐 (범위 밖으로 못 나감)','직선처럼 계속 올라감','에러가 남','항상 0을 예측'],0,'리프 평균이나 이웃 평균은 배운 y값의 범위를 벗어날 수 없어요. 직선 회귀는 계속 뻗어나가요.'],
+['학습·최적화','"모든 데이터에서 항상 최고인 모델은 없다"에 따라 모델을 고르는 올바른 방법은?',['데이터 모양을 보고 후보를 정한 뒤, 검증(실전) 점수로 비교','훈련 점수가 가장 높은 모델 선택','항상 랜덤 포레스트 선택','가장 최신 모델 선택'],0,'키·몸무게처럼 직선 모양이면 직선 회귀가, 조건 조합이 중요하면 트리·숲이 이길 수 있어요.'],
+['학습·최적화','오차를 그냥 더하지 않고 제곱해서 더하는 이유로 틀린 것은?',['계산 결과를 항상 작게 만들려고','+와 − 오차가 서로 지워지지 않게','크게 틀린 것을 더 세게 벌주려고','훈련 SSE와 같은 기준으로 비교하려고'],0,'제곱하면 오히려 큰 오차가 더 커져요.'],
+['학습·최적화','오차의 절댓값을 더하는 방식(MAE)과 제곱해서 더하는 방식의 관계를 거리에 비유하면?',['절댓값 = 맨해튼 거리, 제곱 = 유클리드 거리','절댓값 = 유클리드, 제곱 = 맨해튼','둘 다 맨해튼','관계 없음'],0,'절댓값은 이상치에 덜 민감하고, 제곱은 큰 실수를 더 혼내요.'],
+['학습·최적화','실무에서 데이터를 훈련/검증/테스트 셋으로 나누는 이유는?',['모델 고르기는 검증으로 하고, 테스트는 마지막에 한 번만 써서 테스트에 과적합되지 않으려고','데이터를 줄이려고','훈련을 세 번 하려고','테스트 점수를 높이려고'],0,'결승 무대에서 수십 명을 비교하면 그날 우연히 잘한 사람을 뽑을 수 있어요.'],
+['학습·최적화','두 모델의 검증 점수가 거의 같다면 실무에서 흔히 고르는 쪽은?',['더 단순하고 설명하기 쉬운 모델','무조건 더 복잡한 모델','점수가 0.001이라도 높은 모델','최신 모델'],0,'빠르고, 설명 쉽고, 고장이 덜 나요.'],
+['학습·최적화','"그냥 평균값으로 찍기" 같은 baseline과 비교하는 이유는?',['복잡한 모델이 아주 단순한 방법보다 실제로 얼마나 나은지 확인하려고','baseline이 항상 최고라서','계산을 줄이려고','과적합을 일부러 만들려고'],0,'겨우 이기면 복잡한 모델을 쓸 이유가 없어요.']
+];
+const SPEED=[['스팸 메일인지 아닌지','분류'],['내일 아파트 실거래가','회귀'],['다음 달 매출액','회귀'],['고객이 이탈할지 말지','분류'],['손글씨 숫자 0~9 인식','분류'],['택시가 몇 분 뒤 도착할지','회귀'],['사진 속 동물이 개/고양이/새 중 무엇인지','분류'],['중고차 적정 가격','회귀'],['대출 승인 여부','분류'],['내일 기온','회귀'],['와인 등급(1·2·3등급)','분류'],['배달 소요 시간','회귀'],['카드 거래가 사기인지','분류'],['몸무게로 키 예측','회귀'],['리뷰가 긍정인지 부정인지','분류'],['내일 주가 종가','회귀'],['iris 꽃 품종','분류'],['전기 사용량(kWh) 예측','회귀']];
+
+let selCats=new Set(CATS),mode='10',deck=[],idx=0,score=0,wrong=[],answered=false;
+const box=$('qbox');
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const renderCats=()=>{$('cats').innerHTML=`<button data-c="all" class="${selCats.size===CATS.length?'on':''}">전체 (${Q.length})</button>`+CATS.map(c=>`<button data-c="${c}" class="${selCats.has(c)&&selCats.size<CATS.length?'on':''}">${c} (${Q.filter(q=>q[0]===c).length})</button>`).join('');
+  $('cats').querySelectorAll('button').forEach(b=>b.onclick=()=>{const c=b.dataset.c;if(c==='all')selCats=new Set(CATS);else{if(selCats.size===CATS.length)selCats=new Set([c]);else if(selCats.has(c)){selCats.delete(c);if(!selCats.size)selCats=new Set(CATS)}else selCats.add(c)}renderCats()})};
+const best=()=>{try{return JSON.parse(localStorage.getItem('ml1best')||'{}')}catch(e){return {}}};
+const saveBest=(k,v)=>{try{const b=best();if(!(b[k]>=v)){b[k]=v;localStorage.setItem('ml1best',JSON.stringify(b))}}catch(e){}};
+const start=(m,list)=>{mode=m;idx=0;score=0;wrong=[];
+  if(m==='speed'){deck=shuffle(SPEED);renderSpeed();return}
+  const pool=list||Q.filter(q=>selCats.has(q[0]));deck=shuffle(pool);if(m==='10')deck=deck.slice(0,10);
+  deck=deck.map(q=>{const order=shuffle([0,1,2,3]);return {q,opts:order.map(i=>q[2][i]),ans:order.indexOf(q[3])}});renderQ()};
+const renderQ=()=>{if(idx>=deck.length)return renderEnd();answered=false;const d=deck[idx];
+  box.innerHTML=`<div class="qhead"><span>${esc(d.q[0])} · ${idx+1} / ${deck.length}</span><span>맞힌 개수 ${score}</span></div><div class="prog"><i style="width:${idx/deck.length*100}%"></i></div>
+  <p class="qq">${esc(d.q[1])}</p><div class="opts">${d.opts.map((o,i)=>`<button class="opt" data-i="${i}">${'ABCD'[i]}. ${esc(o)}</button>`).join('')}</div>
+  <div class="expl" id="expl"></div><div class="qnav"><button class="pri" id="nextB" style="display:none">다음 문제 →</button></div>`;
+  box.querySelectorAll('.opt').forEach(b=>b.onclick=()=>pick(+b.dataset.i));};
+const pick=i=>{if(answered)return;answered=true;const d=deck[idx];const ok=i===d.ans;if(ok)score++;else wrong.push(d.q);
+  box.querySelectorAll('.opt').forEach((b,j)=>{if(j===d.ans)b.classList.add('right');else if(j===i)b.classList.add('wrong');b.disabled=true});
+  const e=$('expl');e.innerHTML=`<b>${ok?['정답!','바로 그거예요.','완벽!','나이스.'][idx%4]:['아깝다!','다시 보면 쉬워요.','이건 헷갈릴 만해요.'][idx%3]}</b> ${esc(d.q[4])}`;e.classList.add('show');
+  const n=$('nextB');n.style.display='';n.textContent=idx+1<deck.length?'다음 문제 →':'결과 보기';n.onclick=()=>{idx++;renderQ()};n.focus();};
+const renderEnd=()=>{const pct=Math.round(score/deck.length*100);saveBest(mode,pct);const b=best();
+  const msg=pct===100?'만점! 오늘 수업 완전 정복.':pct>=80?'거의 다 왔어요. 틀린 것만 한 번 더!':pct>=50?'절반 넘었어요. 위 섹션 다시 훑고 재도전!':'괜찮아요, 위 놀이터부터 천천히 만져보고 다시!';
+  box.innerHTML=`<div class="score">${score} / ${deck.length}</div><p style="margin-top:8px"><b>${pct}%</b> · ${msg}</p><p class="small mute">이 모드 최고 기록: ${b[mode]??pct}%</p>
+  ${wrong.length?`<h3>틀린 문제 복습</h3><ol class="review">${wrong.map(q=>`<li><b>${esc(q[1])}</b><br>정답: ${esc(q[2][q[3]])}<br><span class="small mute">${esc(q[4])}</span></li>`).join('')}</ol>`:''}
+  <div class="qnav">${wrong.length?'<button class="yel" id="retryW">틀린 것만 다시</button>':''}<button class="pri" id="again">새로 10문제</button><button id="allB">고른 범위 전부</button></div>`;
+  const w=wrong.slice();if(w.length)$('retryW').onclick=()=>start('retry',w);$('again').onclick=()=>start('10');$('allB').onclick=()=>start('all');};
+let streak=0,bestStreak=0;
+const renderSpeed=()=>{if(idx>=deck.length){saveBest('speed',Math.round(score/deck.length*100));box.innerHTML=`<div class="score">${score} / ${deck.length}</div><p>최고 연속 정답 <b>${bestStreak}</b>개</p><p class="small mute">기준은 하나: 맞히려는 값이 <b>범주</b>면 분류, <b>연속 숫자</b>면 회귀.</p><div class="qnav"><button class="yel" id="sAgain">한 판 더</button><button class="pri" id="sBack">일반 퀴즈로</button></div>`;$('sAgain').onclick=()=>{streak=0;bestStreak=0;start('speed')};$('sBack').onclick=()=>start('10');return}
+  const [t,a]=deck[idx];
+  box.innerHTML=`<div class="qhead"><span>스피드 라운드 · ${idx+1} / ${deck.length}</span><span>연속 ${streak}</span></div><div class="prog"><i style="width:${idx/deck.length*100}%"></i></div><p class="small mute">이걸 맞히는 모델은?</p><div class="flash">${esc(t)}</div><div class="speed"><button class="opt" data-a="분류">분류</button><button class="opt" data-a="회귀">회귀</button></div><div class="expl" id="expl"></div>`;
+  box.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{if(answered)return;answered=true;const ok=b.dataset.a===a;b.classList.add(ok?'right':'wrong');if(ok){score++;streak++;bestStreak=Math.max(bestStreak,streak)}else{streak=0;box.querySelector(`[data-a="${a}"]`).classList.add('right')}
+    const e=$('expl');e.innerHTML=`<b>${ok?'정답':'땡'}</b> → ${a}. ${a==='분류'?'정해진 범주 중 하나를 고르는 문제':'연속적인 숫자 값을 맞히는 문제'}`;e.classList.add('show');setTimeout(()=>{answered=false;idx++;renderSpeed()},ok?700:1500)});
+  answered=false;};
+const setMode=id=>['start10','startAll','startSpeed'].forEach(x=>$(x).classList.toggle('on',x===id));
+$('start10').onclick=()=>{setMode('start10');start('10')};$('startAll').onclick=()=>{setMode('startAll');start('all')};$('startSpeed').onclick=()=>{setMode('startSpeed');streak=0;bestStreak=0;start('speed')};
+renderCats();start('10');
+}
+</script>
+</body>
+</html>
