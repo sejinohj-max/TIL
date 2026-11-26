@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>앙상블 합창단</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;800&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 장난스럽지만 깔끔한 복습 오락실 — 짧은 말, 큰 버튼
+   IDEA: 합창단처럼 '여럿이 함께'가 주제. 스테이지 카드 + 다 깨면 도장
+   PICTURE: 숲 평균 실험·부트스트랩 뽑기·잔차 보정기·가중 오류율 계산기·OOF 폴드 기계
+   COLOUR and TYPE: 흰 바탕, 인디고 + 노랑 블록 / Schibsted + Plex KR
+   LAYOUT: 상단 진행판 → 스테이지 9개(요약|퀴즈) → 보스전 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c0a1c);--ink:light-dark(#0b0b0b,#ecebfa);--mut:light-dark(#4f4b66,#a9a5c9);--em:#5b3fd6;--emd:light-dark(#4630b0,#a996ff);--pk:light-dark(#fff1b8,#2f2810);--card:light-dark(#f6f4ff,#16132e);--line:light-dark(#dcd7f2,#2c2754);--bad:light-dark(#d93d42,#ff7b7f);--acc:#ffc928}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans KR","Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Schibsted Grotesk","IBM Plex Sans KR",sans-serif;font-weight:800;line-height:1.1;text-wrap:balance;margin:0}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+header{background:var(--em);color:#fff}
+header h1{font-size:clamp(34px,6vw,52px)}
+header p{max-width:64ch;margin:10px 0 0;font-size:17px;opacity:.95}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:24px}
+.chip{display:block;text-decoration:none;color:#0b0b0b;background:#fff;border-radius:12px;padding:10px 12px;min-height:64px;position:relative}
+.chip b{display:block;font-size:13px;color:#4630b0}.chip span{font-weight:700;font-size:15px}
+.chip.done{background:#fff1b8}.chip.done::after{content:"✓";position:absolute;right:10px;top:8px;font-weight:800;color:#4630b0}
+.tot{margin-top:16px;font-weight:700}
+.stage{border-top:1px solid var(--line)}
+.stage h2{font-size:clamp(26px,3.6vw,36px);margin:4px 0 18px}
+.tag{font-weight:700;color:var(--emd);font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;align-items:start}
+.sum{background:var(--pk);border-radius:16px;padding:20px 22px}
+.sum h3{font-size:18px;margin-bottom:8px}.sum ul{margin:0;padding-left:20px}.sum li{margin:5px 0}
+.toy{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.toy h3{font-size:17px;margin-bottom:8px}
+.quiz{background:var(--card);border:2px solid var(--em);border-radius:16px;padding:20px 22px;min-height:340px}
+.qtop{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--mut);font-weight:600;flex-wrap:wrap}
+.bar{height:8px;background:var(--line);border-radius:9px;margin:8px 0 16px;overflow:hidden}.bar i{display:block;height:100%;background:var(--em);transition:width .3s}
+.q{font-size:18px;font-weight:700;margin-bottom:14px}
+.opts{display:grid;gap:8px}
+.opt{font:inherit;text-align:left;min-height:48px;padding:10px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--em)}
+.opt:focus-visible,.btn:focus-visible,.chip:focus-visible,.cell:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.opt.ok{border-color:var(--em);background:color-mix(in srgb,var(--em) 18%,var(--bg));font-weight:700}
+.opt.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,var(--bg))}
+.opts.ox{grid-template-columns:1fr 1fr}.opts.ox .opt{text-align:center;font-size:24px;font-weight:800;min-height:72px}
+.fb{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--bg);border-left:5px solid var(--em);display:none}
+.fb.show{display:block}.fb.bad{border-color:var(--bad)}.fb b{display:block;margin-bottom:2px}
+.btn{font:inherit;font-weight:700;min-height:46px;padding:10px 18px;border-radius:12px;border:0;background:var(--ink);color:var(--bg);cursor:pointer;margin-top:12px}
+.btn.alt{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.end{text-align:center;padding:24px 8px}.end .big{font:800 clamp(44px,8vw,64px)/1 "Schibsted Grotesk",sans-serif;color:var(--emd)}
+.fig{position:relative;height:200px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input[type=range]{width:100%;accent-color:var(--em);height:32px}
+.read{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.read div{background:var(--bg);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--mut)}.read b{display:block;font-size:20px;color:var(--ink);white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:15px}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}th{font-size:13px;color:var(--mut)}td:first-child,th:first-child{text-align:left}
+.small{font-size:13px;color:var(--mut)}
+.balls{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.ball{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;background:var(--bg);border:2px solid var(--line);position:relative}
+.ball.in{background:var(--em);color:#fff;border-color:var(--em)}
+.ball sup{position:absolute;top:-6px;right:-6px;background:var(--acc);color:#0b0b0b;border-radius:9px;font-size:11px;padding:0 5px;line-height:16px}
+.cell{font:inherit;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;font-weight:700;padding:6px 10px}
+.cell.wrong{background:color-mix(in srgb,var(--bad) 18%,var(--bg));border-color:var(--bad)}
+.folds{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:8px 0}
+.fold{border-radius:10px;padding:10px 4px;text-align:center;font-weight:800;background:var(--em);color:#fff}
+.fold.test{background:var(--acc);color:#0b0b0b}
+.fold small{display:block;font-weight:600;font-size:11px}
+.fn{list-style:none;margin:10px 0 0;padding:10px 0 0;border-top:1px dashed var(--line);font-size:13px;line-height:1.5;color:var(--mut)}.fn li{margin:3px 0}.fn b{color:var(--ink);font-weight:700}
+.why{margin-top:16px;border:2px solid var(--acc);border-radius:16px;padding:18px 20px;background:color-mix(in srgb,var(--acc) 10%,var(--bg))}.why h3{font-size:18px;margin-bottom:10px}.why p{margin:0 0 10px}.why .wq{display:block;font-weight:700;color:var(--emd)}.why p b{color:var(--ink)}.calc{background:var(--bg);border-radius:12px;padding:14px;margin-top:6px}.calc label{display:block;margin-top:8px}.meter{height:14px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:8px}.meter i{display:block;height:100%;background:var(--em)}
+.cmp{width:100%;font-size:14px}.cmp td,.cmp th{text-align:left;vertical-align:top}
+.boss{background:#0b0b0b;color:#fff}.boss .quiz{background:#0c0a1c;color:#ecebfa;--bg:#0c0a1c;--ink:#ecebfa;--line:#2c2754;--mut:#a9a5c9;--bad:#ff7b7f}
+.boss h2{font-size:clamp(30px,4.4vw,46px)}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>앙상블 합창단</h1>
+  <p>ML 앙상블 편 복습용이에요. 앙상블은 원래 '여럿이 함께 부르는 합창'이라는 뜻! 혼자선 음치인 모델도 여럿이 모이면 꽤 잘 불러요. 스테이지 9개를 깨고 마지막 보스전까지. 보스전에선 틀린 문제가 맞힐 때까지 다시 나와요.</p>
+  <nav class="board" id="board"></nav>
+  <div class="tot" id="tot"></div>
+</div></header>
+<main id="stages"></main>
+<section class="band boss" id="boss"><div class="wrap">
+  <span class="tag" style="color:#ffc928">FINAL</span>
+  <h2>보스전: 전 범위 무한 리필</h2>
+  <p style="max-width:60ch;margin:8px 0 18px;color:#d6d3ef">모든 문제가 섞여서 나와요. 틀리면 그 문제는 줄 맨 뒤로 다시 들어갑니다. 줄이 텅 비면 클리어!</p>
+  <div class="quiz" id="bossq"></div>
+</div></section>
+
+<script>
+{
+const Q=(q,o,a,e)=>({q,o,a,e});
+const OX=(q,a,e)=>({q,o:["O","X"],a:a?0:1,e,ox:1});
+const S=[
+{id:"s1",t:"앙상블이 뭐야?",sum:["앙상블(ensemble)의 원래 뜻 = <b>여럿이 함께 하는 합창·합주</b>","머신러닝에서 앙상블 = <b>모델 여러 개의 예측을 합쳐서</b> 모델 하나보다 더 잘 맞히려는 방법","합쳐지는 하나하나의 모델을 <b>기본 학습기(base learner)</b> 또는 <b>약한 학습기(weak learner)</b>라고 불러요","약한 학습기 = 혼자서는 패턴을 완벽히 못 배우지만, <b>여럿이 모이면 강해지는</b> 모델","퀴즈쇼에서 '청중 찬스'가 잘 맞는 것과 비슷해요. 한 명은 틀려도 100명의 다수결은 꽤 정확하죠","단, 효과가 나려면 두 조건! ① 각자 <b>찍는 것(기준선)보다는 잘해야</b> 하고 ② <b>서로 다른 방식으로 틀려야</b> 해요","모두 똑같이 틀리면? 100명이 모여도 똑같이 틀려요. 그래서 <b>다양성</b>이 핵심"],qs:[
+Q("'앙상블'의 사전적 의미로 알맞은 것은?",["여러 사람이 함께 하는 합창·합주","혼자 부르는 독창","악기 조율","지휘자"],0,"여럿이 함께 소리를 내는 것. 머신러닝에선 여러 모델이 함께 예측하는 거예요."),
+Q("머신러닝에서 앙상블이란?",["여러 모델의 예측을 합쳐 더 좋은 성능을 노리는 방법","모델 하나를 아주 크게 만드는 방법","데이터를 지우는 방법","가장 좋은 모델 하나만 고르는 방법"],0,"핵심은 '합친다'예요. 하나만 고르는 게 아니에요."),
+Q("앙상블에 들어가는 개별 모델을 부르는 이름은?",["기본 학습기 (약한 학습기)","메타 데이터","하이퍼파라미터","손실 함수"],0,"base learner = weak learner. 앙상블의 단원들이에요."),
+Q("'약한 학습기'에 대한 설명으로 옳은 것은?",["혼자선 완벽하지 않지만 여럿이 모이면 강한 성능을 낼 수 있는 모델","아무것도 못 배우는 모델","데이터가 아주 적은 모델","항상 틀리는 모델"],0,"'약하다' = 혼자서는 부족하다는 뜻이지, 쓸모없다는 뜻이 아니에요."),
+Q("앙상블 효과가 나기 위한 조건 두 가지는?",["각자 기준선보다는 잘하고, 서로 다른 방식으로 틀릴 것","모두 똑같은 답을 낼 것","모두 같은 데이터로 똑같이 배울 것","모델이 딱 하나일 것"],0,"①어느 정도 실력 ②서로 다른 실수. 이 두 개가 있어야 서로의 실수를 덮어 줘요."),
+Q("모든 모델이 똑같은 문제를 똑같이 틀린다면?",["합쳐도 그 문제는 계속 틀린다","합치면 자동으로 맞힌다","정확도가 2배가 된다","데이터가 늘어난다"],0,"다수결을 해도 모두 같은 오답이면 오답이 이겨요. 그래서 다양성이 중요해요."),
+Q("'앙상블의 다양성'이란?",["구성 모델들이 서로 다른 예측 특성과 오류 패턴을 갖는 것","모델 이름이 다 다른 것","데이터 종류가 많은 것","색깔이 다양한 그래프"],0,"서로 다른 곳에서 실수해야 서로 보완할 수 있어요."),
+OX("개별 모델이 약하더라도 예측을 잘 결합하면 성능이 올라갈 수 있다.",1,"이게 앙상블의 핵심 아이디어예요."),
+Q("앙상블의 장점으로 슬라이드에 나온 것이 아닌 것은?",["모델 구조가 단순해져서 해석이 쉬워진다","편향과 분산을 줄인다","과적합 위험을 줄인다","전반적인 예측 성능을 높인다"],0,"오히려 모델이 여러 개라서 해석은 더 어려워져요. 나머지 셋이 장점이에요.")]},
+{id:"s2",t:"다양성 만드는 4가지 방법",sum:["서로 다르게 틀리게 만드는 방법은 크게 4가지!","① <b>데이터를 다르게</b>: 모델마다 다른 학습 데이터를 주거나 샘플의 중요도(가중치)를 다르게. 예: 부트스트랩, AdaBoost의 샘플 가중치","② <b>재료(특성)를 다르게</b>: 모델마다 보는 특성을 다르게. 모두가 같은 특성 하나에만 기대는 걸 막아요. 예: 랜덤 포레스트의 무작위 특성 선택","③ <b>무작위성 넣기</b>: 같은 구조라도 시작값, 섞는 순서 등을 다르게. 단, 무작위라고 꼭 성능이 오르는 건 아님","④ <b>모델 종류·설정을 다르게</b>: 로지스틱 + SVM + 트리 + k-NN처럼 다른 성격의 모델 섞기, 또는 트리 깊이를 다르게. 결합은 투표(Voting)나 스태킹으로","학교 조별과제로 치면 ① 다른 자료 읽기 ② 다른 관점 맡기 ③ 다른 순서로 공부 ④ 전공이 다른 친구들"],qs:[
+Q("부트스트랩 샘플링으로 모델마다 다른 데이터를 주는 건 어떤 방법?",["학습 데이터·샘플 가중치 바꾸기","입력 특성 바꾸기","무작위성 넣기","모델 종류 바꾸기"],0,"데이터 자체를 다르게 주는 방법이에요."),
+Q("AdaBoost가 틀린 샘플의 가중치를 올리는 건 어떤 방법?",["학습 데이터·샘플 가중치 바꾸기","입력 특성 바꾸기","모델 종류 바꾸기","결합 방법 바꾸기"],0,"샘플의 '중요도'를 바꿔서 다음 모델이 다른 걸 배우게 해요."),
+Q("랜덤 포레스트가 나무를 쪼갤 때마다 특성 몇 개만 무작위로 골라 보는 건?",["입력 특성 바꾸기","샘플 가중치 바꾸기","모델 종류 바꾸기","데이터 늘리기"],0,"특성(재료)을 다르게 보게 해서 다양성을 만들어요."),
+Q("입력 특성을 다르게 주면 어떤 상황을 막을 수 있을까?",["모든 모델이 같은 특성 하나에만 의존하는 상황","데이터가 부족한 상황","정답이 없는 상황","모델이 너무 빠른 상황"],0,"힘센 특성 하나에 다들 몰려가면 다 같이 틀려요."),
+Q("신경망의 시작 가중치를 다르게 하거나 데이터 순서를 섞는 건?",["학습 과정에 무작위성 넣기","특성 바꾸기","모델 종류 바꾸기","샘플 가중치 바꾸기"],0,"같은 구조라도 학습 과정을 다르게 만들어요."),
+OX("학습 과정에 무작위성을 넣으면 성능이 반드시 올라간다.",0,"슬라이드 주의사항! 무작위성이 꼭 성능을 높이거나 결과를 다르게 만들지는 않아요."),
+Q("로지스틱 회귀 + SVM + 결정 트리 + k-NN을 섞는 건?",["모델 종류 바꾸기","특성 바꾸기","무작위성 넣기","부트스트랩"],0,"성격이 다른 모델들을 섞어서 다양성을 만들어요."),
+Q("서로 다른 종류의 모델을 합칠 때 쓰는 결합 방법 두 가지는?",["Voting, Stacking","Bootstrap, Bagging","Split, Merge","Train, Test"],0,"투표로 합치거나(Voting), 메타 모델이 합치는 법을 배우게(Stacking) 해요."),
+Q("같은 결정 트리지만 깊이를 다르게 설정해 섞는 건 어디에 속할까?",["모델 종류·구조·하이퍼파라미터 바꾸기","샘플 가중치 바꾸기","특성 바꾸기","무작위성 넣기"],0,"같은 모델이라도 설정이 다르면 다르게 배워요.")]},
+{id:"s3",t:"삼형제: 배깅·부스팅·스태킹",toy:"cmp",sum:["<b>배깅(Bagging)</b> = Bootstrap + Aggregating. 데이터를 중복 허용으로 여러 번 뽑아 모델 여러 개를 <b>동시에(병렬)</b> 학습 → <b>평균/다수결</b>","<b>부스팅(Boosting)</b> = '강화하다'. 모델을 <b>하나씩 차례로(순차)</b> 학습, 다음 모델이 앞 모델의 <b>실수를 보완</b>","<b>스태킹(Stacking)</b> = '쌓다'. 여러 모델의 예측을 <b>새 재료</b>로 써서 <b>메타 모델</b>이 최종 답을 냄","비유: 배깅 = 각자 따로 시험 보고 답 평균 / 부스팅 = 오답노트 이어 쓰기 / 스태킹 = 반장이 누구 말을 믿을지 배우기","주요 효과: 배깅 <b>분산↓</b>, 부스팅 <b>편향↓</b>, 스태킹 <b>정확도↑</b>","사이킷런: BaggingClassifier, RandomForestClassifier / AdaBoostClassifier, GradientBoostingClassifier / StackingClassifier"],qs:[
+Q("Bagging은 무엇의 줄임말?",["Bootstrap Aggregating","Big Aggregating","Boosting Agreement","Bag of Gradients"],0,"부트스트랩(뽑기) + 애그리게이팅(모으기)."),
+Q("배깅에서 Aggregating(집계)은 어떻게 할까?",["회귀는 평균, 분류는 다수결(또는 확률 평균)","가장 마지막 모델만 사용","가장 큰 값만 사용","메타 모델이 학습"],0,"숫자면 평균, 고르기면 다수결!"),
+Q("부스팅의 학습 방식은?",["모델을 하나씩 순서대로 학습하며 앞 모델의 부족한 점을 보완","모델을 모두 동시에 따로 학습","예측을 메타 모델에 넣음","데이터를 지움"],0,"오답노트를 이어서 쓰는 것처럼 순서가 있어요."),
+Q("스태킹에서 개별 모델들의 예측 결과는 어떻게 쓰일까?",["메타 모델의 새로운 입력 특성이 된다","버려진다","평균만 낸다","정답으로 쓰인다"],0,"예측값이 다음 단계의 '재료'가 돼요."),
+Q("배깅의 주요 효과는?",["분산 감소","편향 감소","데이터 증가","속도 감소"],0,"들쭉날쭉한 예측을 평균 내서 덜 흔들리게 해요."),
+Q("부스팅의 주요 효과는?",["편향 감소","분산 증가","특성 삭제","데이터 감소"],0,"단순한 모델이 놓친 패턴을 계속 채워서 '체계적으로 빗나가는' 걸 줄여요."),
+Q("병렬(동시에) 학습이 가능한 것은?",["배깅","부스팅","둘 다 불가능","스태킹의 메타 모델"],0,"배깅은 모델끼리 서로 기다릴 필요가 없어요. 부스팅은 앞 모델이 끝나야 다음을 시작해요."),
+Q("다음 중 배깅 계열의 대표 모델은?",["랜덤 포레스트","AdaBoost","XGBoost","StackingClassifier"],0,"나무(트리)를 부트스트랩으로 여러 그루 키운 숲!"),
+Q("다음 중 부스팅 계열이 아닌 것은?",["RandomForestClassifier","AdaBoostClassifier","GradientBoostingClassifier","LightGBM"],0,"랜덤 포레스트는 배깅 계열이에요."),
+Q("'기본 학습기가 주로 다른 종류의 모델'인 것은?",["스태킹","배깅","부스팅","셋 다"],0,"배깅·부스팅은 보통 같은 종류(주로 트리)를 여러 개, 스태킹은 다른 종류를 섞어요."),
+Q("결합 방식이 '가중 평균(가중 투표)'인 것은?",["부스팅","배깅","스태킹","없음"],0,"부스팅은 잘하는 모델에게 더 큰 발언권을 줘요. 스태킹은 메타 모델이 배운 방식으로 합쳐요.")]},
+{id:"s4",t:"분산 감소 vs 편향 감소",toy:"res",sum:["<b>배깅 = 분산 감소</b> (CASE 1)","모델 5개가 같은 입력에 20, 80, 45, 65, 30으로 <b>제각각</b> 예측 → 평균은 <b>48</b>","평균을 내면 너무 크거나 작은 예측이 서로 상쇄돼요. 오류가 서로 다르다면 평균은 데이터가 조금 바뀌어도 <b>덜 흔들려요</b>","<b>부스팅 = 편향 감소</b> (CASE 2)","정답 50·80·30, 기존 예측 40·60·35 → 남은 오차(잔차)는 <b>+10, +20, −5</b>","다음 모델은 원래 정답이 아니라 <b>잔차를 목표값</b>으로 배워요","다음 모델의 보정값(+8, +15, −4)을 기존 예측에 더하면 48, 75, 31 → 정답에 더 가까워짐","비유: 분산 = 화살이 <b>여기저기 흩어짐</b>, 편향 = 화살이 <b>한쪽으로 쏠림</b>"],qs:[
+Q("모델 5개의 예측이 20, 80, 45, 65, 30이다. 평균은?",["48","45","50","240"],0,"(20+80+45+65+30) ÷ 5 = 240 ÷ 5 = 48"),
+Q("CASE 1에서 평균을 내면 좋은 점은?",["지나치게 크거나 작은 예측이 완화된다","모든 모델이 정답을 맞힌다","편향이 사라진다","모델 수가 줄어든다"],0,"80처럼 튀는 값과 20처럼 낮은 값이 서로 균형을 맞춰요."),
+Q("평균 예측이 개별 모델보다 덜 흔들리려면 무엇이 필요할까?",["모델들의 오류가 완전히 같지 않아야 한다","모든 모델이 같은 오류를 내야 한다","모델이 하나여야 한다","데이터가 없어야 한다"],0,"오류가 서로 다르면 평균에서 상쇄돼요."),
+Q("배깅이 주로 줄이는 것은?",["분산 (흔들림)","편향 (쏠림)","데이터 수","특성 수"],0,"여기저기 흩어진 화살을 평균 내서 가운데로!"),
+Q("정답 80, 기존 예측 60이면 남은 오차(잔차)는?",["+20","−20","140","60"],0,"잔차 = 정답 − 예측 = 80 − 60 = +20"),
+Q("정답 30, 기존 예측 35면 잔차는?",["−5","+5","65","30"],0,"30 − 35 = −5. 너무 높게 예측했으니 낮춰야 해요."),
+Q("부스팅에서 다음 모델이 목표값으로 배우는 것은?",["앞 모델이 남긴 오차(잔차)","원래 정답 그대로","입력 특성","무작위 숫자"],0,"원래 정답 50, 80, 30이 아니라 +10, +20, −5를 맞히도록 배워요."),
+Q("기존 예측 40에 보정값 +8을 더하면?",["48","32","8","50"],0,"40 + 8 = 48. 정답 50에 더 가까워졌어요."),
+Q("부스팅이 줄이는 것은?",["편향 (단순한 모델이 놓친 패턴)","분산만","데이터 크기","모델 개수"],0,"한쪽으로 계속 빗나가는 걸 다음 모델이 고쳐 줘요."),
+OX("부스팅의 다음 모델은 앞 모델과 다른 입력 특성 X를 사용한다.",0,"같은 입력 특성 X를 쓰고, 목표값만 '잔차'로 바뀌어요."),
+Q("화살이 과녁 여기저기에 흩어져 꽂혔다. 어떤 문제?",["분산이 크다","편향이 크다","둘 다 없다","데이터가 적다"],0,"흩어짐 = 분산. 한쪽으로 몰려 빗나감 = 편향.")]},
+{id:"s5",t:"부트스트랩 뽑기",toy:"boot",sum:["<b>부트스트랩</b> = 원래 데이터에서 <b>무작위 복원 추출</b>로 새 데이터셋을 만드는 재표집(resampling) 방법","<b>복원 추출</b>: 뽑은 공을 <b>다시 주머니에 넣고</b> 또 뽑기 → 같은 공이 여러 번 나올 수도, <b>한 번도 안 나올</b> 수도","<b>비복원 추출</b>: 뽑은 공은 빼 둠 → 같은 공이 두 번 나올 수 없음","과정: ① n개를 복원 추출 ② 이걸 R번 반복해 R개의 표본 ③ 각 표본으로 분석·학습 ④ 결과를 모아 해석","R은 결과의 안정성과 계산 비용을 생각해서 정해요","배깅 = 부트스트랩으로 만든 서로 다른 작은 데이터셋마다 모델을 하나씩 학습","n개를 n번 복원 추출하면 약 <b>37%</b>는 한 번도 안 뽑혀요. 이걸 OOB(Out-of-Bag)라고 불러요 (아래 실험으로 확인!)"],qs:[
+Q("부트스트랩은 어떤 방식으로 샘플을 뽑을까?",["무작위 복원 추출","순서대로 비복원 추출","가장 큰 값부터","한 번만 뽑기"],0,"뽑은 걸 다시 넣고 또 뽑아요."),
+Q("복원 추출의 특징은?",["같은 샘플이 여러 번 뽑힐 수 있다","같은 샘플은 절대 두 번 안 나온다","항상 모든 샘플이 한 번씩 나온다","샘플이 줄어든다"],0,"공을 다시 넣으니까 또 나올 수 있어요."),
+Q("복원 추출에서 어떤 샘플은?",["한 번도 안 뽑힐 수도 있다","반드시 한 번은 뽑힌다","반드시 두 번 뽑힌다","삭제된다"],0,"운 나쁘면 끝까지 안 나와요."),
+Q("공 10개에서 비복원으로 10개를 뽑으면?",["원래 10개가 순서만 바뀌어 다 나온다","같은 공이 여러 번 나온다","5개만 나온다","공이 늘어난다"],0,"빼 두면서 10번 뽑으면 결국 전부 한 번씩이에요. 그래서 배깅은 복원 추출을 써요."),
+Q("부트스트랩 과정에서 R은?",["부트스트랩 표본을 몇 개 만들지(반복 횟수)","데이터 개수","정답 개수","특성 개수"],0,"뽑기를 R번 반복해서 R개의 표본을 만들어요."),
+Q("R을 정할 때 고려하는 것은?",["결과의 안정성과 계산 비용","색깔","데이터 이름","정답률 100%"],0,"많을수록 안정적이지만 계산이 오래 걸려요."),
+Q("부트스트랩은 원래 통계에서 무엇에 쓰였을까?",["통계량의 변동성(얼마나 흔들리는지) 추정","데이터 삭제","그래프 색칠","정답 만들기"],0,"평균 같은 값이 표본에 따라 얼마나 흔들리는지 알아볼 때 써요."),
+Q("배깅에서 부트스트랩을 쓰는 이유는?",["모델마다 서로 다른 데이터셋을 만들어 다양성을 얻으려고","데이터를 줄이려고","정답을 바꾸려고","모델을 하나로 만들려고"],0,"서로 다른 데이터로 배우면 서로 다르게 틀려요."),
+Q("데이터 n개를 n번 복원 추출하면, 한 번도 안 뽑히는 비율은 대략?",["약 37%","0%","50%","약 63%"],0,"(1 − 1/n)ⁿ ≈ 0.368. 반대로 약 63%는 한 번 이상 뽑혀요."),
+OX("부트스트랩 표본 하나의 크기는 보통 원래 데이터 크기(n)와 같다.",1,"n개에서 n개를 복원 추출해요. 크기는 같지만 구성은 달라요.")]},
+{id:"s6",t:"랜덤 포레스트",toy:"forest",sum:["나무(Tree)가 모여 숲(Forest)! <b>결정 트리 여러 그루 = 랜덤 포레스트</b>","결정 트리 하나의 약점: 연습 데이터에 <b>과적합</b>되기 쉬움 → 여러 그루로 보완","무작위성 두 가지: ① <b>데이터 다양성</b> — 트리마다 부트스트랩으로 다른 데이터 ② <b>특성 다양성</b> — 노드를 쪼갤 때마다 특성 일부만 무작위로 골라 그중 최고를 선택 (예: 30개 중 5개)","예측: 분류는 <b>다수결</b>(또는 확률 평균), 회귀는 <b>평균</b>","결과: 트리 하나하나가 흔들려도 숲 전체는 <b>안정적</b>","<b>n_estimators</b> = 트리 개수, <b>max_features</b> = 쪼갤 때 무작위로 볼 특성 수","<b>feature_importances_</b> = 어떤 특성이 예측에 많이 쓰였는지 점수"],qs:[
+Q("랜덤 포레스트는 무엇이 모인 것?",["결정 트리 여러 그루","SVM 여러 개","k-NN 하나","회귀식 하나"],0,"트리가 모여 숲!"),
+Q("결정 트리 하나의 대표적인 약점은?",["훈련 데이터에 과적합되기 쉽다","계산이 불가능하다","숫자를 못 다룬다","항상 편향이 0이다"],0,"너무 깊게 자라면 연습 데이터만 달달 외워요."),
+Q("랜덤 포레스트는 앙상블 삼형제 중 어디에 속할까?",["배깅","부스팅","스태킹","어디에도 안 속함"],0,"부트스트랩 + 평균/다수결 = 배깅이에요."),
+Q("랜덤 포레스트의 '데이터 다양성'은 어떻게 만들까?",["트리마다 부트스트랩으로 다른 훈련 샘플 구성","트리마다 정답을 바꿈","트리마다 데이터를 반으로 자름","모든 트리가 같은 데이터 사용"],0,"트리마다 다른 '주머니 뽑기' 결과로 배워요."),
+Q("랜덤 포레스트의 '특성 다양성'은 언제 생길까?",["각 노드를 쪼갤 때마다 볼 특성을 무작위로 고를 때","예측이 끝난 후","데이터를 불러올 때 한 번만","정확도를 계산할 때"],0,"쪼갤 때마다 새로 무작위로 골라요."),
+Q("특성이 30개일 때 노드마다 5개만 무작위로 보는 이유는?",["트리들이 서로 달라지게 해서 다 같이 틀리는 걸 막으려고","계산을 틀리게 하려고","정확도를 낮추려고","데이터를 지우려고"],0,"힘센 특성 하나만 다들 쓰면 트리들이 쌍둥이가 돼요."),
+Q("RandomForestClassifier의 n_estimators는?",["숲 안의 결정 트리 개수","특성 개수","데이터 개수","트리 깊이"],0,"n_estimators=100 → 트리 100그루."),
+Q("max_features는?",["노드를 쪼갤 때 무작위로 고를 특성 개수","최대 트리 개수","최대 데이터 수","최대 정확도"],0,"작을수록 트리들이 더 달라져요."),
+Q("랜덤 포레스트 '분류'의 최종 예측 방법은?",["트리들의 다수결 (또는 클래스 확률 평균)","트리들의 곱","첫 번째 트리의 답","메타 모델"],0,"회귀라면 예측값 평균이에요."),
+Q("rf_clf.feature_importances_가 알려 주는 것은?",["각 특성이 예측에 얼마나 중요했는지","트리 개수","정확도","틀린 샘플 목록"],0,"막대그래프로 그려 보면 어떤 재료가 중요한지 한눈에 보여요."),
+OX("랜덤 포레스트는 개별 트리의 예측이 흔들리는 현상을 줄여 더 안정적인 성능을 낸다.",1,"배깅의 분산 감소 효과예요.")]},
+{id:"s7",t:"AdaBoost",toy:"ada",sum:["<b>AdaBoost</b> = Adaptive Boosting. 대표적인 초기 부스팅","보통 <b>스텀프(stump)</b> = 딱 한 번만 쪼개는 아주 작은 트리를 약한 학습기로 써요","① 처음엔 모든 샘플에 <b>같은 가중치</b>","② 모델 하나 학습 → <b>가중 오류율</b> 계산 (틀린 샘플들의 가중치를 더함)","③ 오류율이 낮을수록 그 모델의 <b>발언권(모델 가중치)</b>이 커짐","④ <b>틀린 샘플의 가중치를 올림</b> → 다음 모델이 그 샘플을 더 신경 씀","⑤ 정해진 개수만큼 반복 → 마지막엔 모델 가중치를 반영한 <b>가중 투표</b>","헷갈리지 말기! <b>샘플 가중치</b> = 공부할 때 어떤 문제를 더 중요하게 볼까 / <b>모델 가중치</b> = 최종 투표에서 누구 말을 더 믿을까"],qs:[
+Q("AdaBoost의 Ada는 무슨 뜻?",["Adaptive (적응하는)","Advanced","Average","Additional Data"],0,"앞 모델의 결과에 '적응'해서 가중치를 바꿔요."),
+Q("AdaBoost에서 자주 쓰는 '스텀프'란?",["딱 한 번만 쪼개는 아주 작은 결정 트리","아주 깊은 트리","신경망","SVM"],0,"stump = 그루터기. 거의 찍기 수준의 약한 학습기예요."),
+Q("AdaBoost 시작할 때 샘플 가중치는?",["모든 샘플이 같다","무작위다","첫 샘플만 1이다","모두 0이다"],0,"처음엔 공평하게 시작해요."),
+Q("한 모델이 끝난 뒤 틀린 샘플의 가중치는?",["올라간다","내려간다","0이 된다","그대로다"],0,"다음 모델이 그 어려운 샘플에 더 집중하게 만들어요."),
+Q("가중 오류율은 어떻게 계산할까?",["틀린 샘플들의 가중치를 더한다","틀린 개수 ÷ 전체 개수","맞힌 개수 × 2","가중치를 모두 곱한다"],0,"그냥 개수가 아니라 '중요도'를 더해요."),
+Q("가중치 A 0.1, B 0.1, C 0.3, D 0.2, E 0.3. A와 B를 틀렸다. 가중 오류율은?",["0.2","0.4","0.6","0.1"],0,"0.1 + 0.1 = 0.2. 일반 오류율은 2/5 = 0.4예요."),
+Q("같은 가중치에서 C와 E를 틀렸다면 가중 오류율은?",["0.6","0.4","0.2","0.3"],0,"0.3 + 0.3 = 0.6. 똑같이 2개 틀렸는데 중요한 걸 틀려서 오류가 더 커요."),
+Q("오류율이 낮은 모델은 최종 예측에서 어떻게 될까?",["더 큰 영향력(모델 가중치)을 갖는다","제외된다","영향력이 줄어든다","모두와 같다"],0,"잘하는 친구의 의견을 더 크게 반영해요."),
+Q("'최종 예측을 합칠 때 누구 의견을 더 반영할까?'를 정하는 것은?",["모델 가중치","샘플 가중치","학습률","트리 깊이"],0,"샘플 가중치는 '학습할 때 어떤 샘플을 중요하게 볼까'예요."),
+Q("AdaBoost의 최종 결합 방식은?",["모델 가중치를 반영한 가중 투표","단순 평균","메타 모델","첫 모델의 답"],0,"발언권이 다른 투표예요."),
+OX("AdaBoost에서 다음 학습기의 데이터는 이전 결과와 상관없이 완전히 무작위로 만든다.",0,"이전 학습기의 성능에 따라 정해져요. 틀린 샘플이 더 많이 반영되도록요."),
+OX("AdaBoost는 분류와 회귀 모두에 쓸 수 있다.",1,"다양한 학습기와 결합할 수 있어 유연해요.")]},
+{id:"s8",t:"GBM · XGBoost · LightGBM",toy:"leaf",sum:["<b>Gradient Boosting(GBM)</b>: 현재 예측의 <b>손실을 줄이는 방향</b>으로 다음 트리를 추가. 제곱오차 회귀에선 곧 <b>잔차를 학습</b>","새 트리 출력에 <b>학습률</b>을 곱해서 조금씩 더해요 (한 번에 다 고치지 않음)","<b>XGBoost</b>: GBM + <b>규제</b>(복잡도에 벌점, 예: γ는 리프 수가 늘면 벌점) + 손실의 <b>1·2차 미분</b> 정보 + 효율적 계산","<b>LightGBM</b>: 마이크로소프트가 만든 <b>빠르고 메모리 효율적인</b> 부스팅. 대규모 데이터에 유리","LightGBM은 <b>리프 중심(leaf-wise)</b>: 손실을 가장 많이 줄이는 잎 하나만 계속 키움 → 정확하지만 <b>과적합 주의</b>","일반 트리(사이킷런 DecisionTree 등)는 <b>레벨 중심(level-wise)</b>: 한 층씩 고르게 자람","<b>CatBoost</b>: <b>범주형 특성</b> 처리가 강점, 따로 인코딩하는 부담을 줄여 줌","LightGBM 과적합 막기: num_leaves↓, max_depth 제한, min_data_in_leaf↑, bagging_fraction·feature_fraction 1보다 작게, lambda_l1·l2↑, learning_rate↓"],qs:[
+Q("Gradient Boosting이 다음 트리를 추가하는 방향은?",["현재 예측의 손실을 줄이는 방향","무작위 방향","손실을 늘리는 방향","정답과 반대 방향"],0,"Gradient(기울기)를 따라 손실이 줄어드는 쪽으로 가요."),
+Q("제곱오차 회귀에서 GBM의 다음 트리가 배우는 것은?",["잔차(남은 오차)","원래 정답","입력 특성","트리 개수"],0,"스테이지 4의 CASE 2와 같은 이야기예요."),
+Q("새 트리의 출력에 학습률을 곱하는 이유는?",["한 번에 다 고치지 않고 조금씩 개선하려고","속도를 0으로 만들려고","정답을 숨기려고","트리를 지우려고"],0,"조금씩 가야 과하게 고치다 넘어지지 않아요."),
+Q("XGBoost가 GBM에 더한 것으로 옳은 것은?",["규제와 효율적인 계산 방법","부트스트랩 다수결","메타 모델","k-NN"],0,"eXtreme! 복잡도 벌점(규제) + 1·2차 미분 정보 + 빠른 계산."),
+Q("XGBoost 식에서 γ(감마)의 역할은?",["리프 수가 늘어나면 벌점을 주는 규제 계수","학습률","샘플 수","정답"],0,"잎이 너무 많아지지 않게 막아요."),
+Q("LightGBM을 만든 곳과 강점은?",["마이크로소프트, 빠른 학습과 메모리 효율","구글, 이미지 생성","메타, 번역","애플, 음성 인식"],0,"대규모 데이터에서 빠르게 돌아가요."),
+Q("LightGBM의 트리 성장 방식은?",["리프 중심(leaf-wise): 손실을 가장 많이 줄이는 잎을 우선 키움","레벨 중심: 한 층씩 고르게","무작위로 키움","자라지 않음"],0,"가장 효과 좋은 잎만 쭉쭉 키워요."),
+Q("리프 중심 성장의 주의점은?",["과적합 위험","너무 느림","정확도가 항상 낮음","범주형 처리 불가"],0,"한쪽으로 깊게 자라면 연습 데이터만 외울 수 있어요."),
+Q("사이킷런 DecisionTreeClassifier의 기본 성장 방식에 가까운 것은?",["레벨 중심(level-wise)","리프 중심(leaf-wise)","스태킹","부스팅"],0,"같은 깊이의 노드를 고르게 키우는 쪽이에요."),
+Q("범주형 특성 처리가 강점인 부스팅 라이브러리는?",["CatBoost","LightGBM","AdaBoost","RandomForest"],0,"Cat = Categorical."),
+Q("LightGBM에서 과적합을 막으려면 num_leaves를?",["줄인다","늘린다","0으로","상관없다"],0,"잎 수가 많을수록 복잡해져요. 기본값은 31."),
+Q("LightGBM 과적합 방지를 위해 min_data_in_leaf는?",["늘린다","줄인다","음수로","지운다"],0,"잎 하나에 최소 데이터가 많아야 몇 개만 보고 결론 내리는 걸 막아요."),
+Q("과적합 방지 방향이 아닌 것은?",["lambda_l1, lambda_l2를 0으로 줄인다","feature_fraction을 1보다 작게","bagging_fraction을 1보다 작게","max_depth 제한"],0,"lambda는 규제 세기라서 올려야 과적합이 줄어요.")]},
+{id:"s9",t:"스태킹 & OOF",toy:"oof",sum:["<b>스태킹</b> = 서로 다른 기본 모델들의 예측을 모아서 <b>메타 모델</b>이 최종 답을 내는 2단계 구조","메타 모델은 '<b>누구 말을 얼마나 믿을지</b>'를 배워요. 예: 로지스틱 0.7, SVM 0.6, 트리 0.9 → 정답 1","문제: 기본 모델이 <b>이미 공부한 문제</b>로 예측값을 만들면 실력이 부풀려져요 → <b>데이터 누수</b>","해결: <b>OOF(Out-of-Fold)</b> 예측! 데이터를 k개 폴드로 나누고, 매번 1개 폴드는 빼고 학습 → 뺀 폴드를 예측. k번 반복하면 모든 샘플에 '안 보고 푼' 예측이 생김","예: 훈련 100개, 5-fold → 80개로 학습, 20개 예측 × 5번","그다음 기본 모델은 <b>훈련 100개 전부로 다시 학습</b>, 메타 모델은 그대로 유지 → 테스트 데이터 예측","StackingClassifier(estimators=..., final_estimator=LogisticRegression(), <b>cv=5</b>, stack_method='predict_proba', passthrough=False)","단점: 구현·튜닝 복잡, 학습·예측 시간 증가, 메타 모델이 너무 복잡하면 과적합"],qs:[
+Q("스태킹에서 '메타 모델'이 하는 일은?",["기본 모델들의 예측을 입력으로 받아 최종 예측을 한다","데이터를 부트스트랩한다","특성을 지운다","잔차만 계산한다"],0,"모델 위의 모델, 반장 역할이에요."),
+Q("메타 모델 학습 데이터의 X와 y는?",["X: 기본 모델들의 예측값, y: 실제 정답","X: 원래 특성, y: 예측값","X: 정답, y: 예측값","X: 랜덤 숫자, y: 0"],0,"예측값들을 재료로, 실제 정답을 목표로 배워요."),
+Q("기본 모델이 학습에 쓴 데이터로 바로 예측값을 만들면 생기는 문제는?",["데이터 누수로 기본 모델 실력이 실제보다 높게 보인다","계산이 불가능하다","정답이 사라진다","특성이 늘어난다"],0,"답을 외운 문제로 시험 보면 100점처럼 보이는 것과 같아요."),
+Q("OOF(Out-of-Fold) 예측이란?",["학습에 쓰지 않은 폴드에 대한 예측값","학습에 쓴 데이터의 예측값","테스트 데이터의 정답","가장 큰 예측값"],0,"그 샘플을 안 보고 배운 모델이 내놓은 예측이에요."),
+Q("훈련 데이터 100개로 5-fold OOF를 만들 때, 한 번에 학습·예측하는 개수는?",["80개 학습, 20개 예측","100개 학습, 100개 예측","20개 학습, 80개 예측","50개 학습, 50개 예측"],0,"5개 폴드 중 4개(80)로 배우고 1개(20)를 예측, 이걸 5번."),
+Q("5-fold에서 A 폴드의 OOF 값은 어떻게 만들까?",["B, C, D, E로 학습한 모델이 A를 예측","A로 학습해서 A를 예측","A~E 전부로 학습","테스트 데이터로 학습"],0,"A를 빼고 배운 모델이 A를 풀어요."),
+Q("OOF 예측을 다 만든 뒤 기본 모델들은?",["훈련 데이터 전체로 다시 학습한다","버린다","테스트 데이터로 학습한다","그대로 80개짜리를 쓴다"],0,"최종 예측에는 100개 다 보고 배운 기본 모델을 써요. 메타 모델은 OOF로 배운 상태 유지."),
+Q("테스트 데이터의 정답은 언제 쓸까?",["최종 성능 평가할 때만","메타 모델 학습할 때","OOF 만들 때","기본 모델 학습할 때"],0,"테스트 정답은 끝까지 꽁꽁 숨겨 둬요."),
+Q("StackingClassifier에서 cv=5의 역할은?",["5-fold로 OOF 예측을 만들어 데이터 누수를 막는다","트리를 5개 만든다","데이터를 5배로 늘린다","테스트를 5번 한다"],0,"교차검증 방식으로 메타 모델 재료를 만들어요."),
+Q("stack_method='predict_proba'는?",["기본 모델의 예측 '확률'을 메타 모델에 넘긴다","예측 클래스만 넘긴다","원래 특성만 넘긴다","아무것도 안 넘긴다"],0,"0.7, 0.6처럼 얼마나 자신 있는지까지 전달해요."),
+Q("passthrough=False의 뜻은?",["메타 모델에 원래 특성은 넘기지 않고 예측값만 넘긴다","원래 특성도 같이 넘긴다","메타 모델을 안 쓴다","OOF를 안 쓴다"],0,"True면 원래 특성 X도 같이 메타 모델에 들어가요."),
+Q("분류 스태킹의 메타 모델로 자주 쓰는 것은?",["LogisticRegression","KMeans","PCA","StandardScaler"],0,"회귀라면 LinearRegression이나 Ridge를 자주 써요."),
+Q("K-fold 교차검증의 최종 성능은?",["K번 측정한 성능 점수의 평균","가장 높은 점수","첫 번째 점수","가장 낮은 점수"],0,"보통 K는 5나 10."),
+Q("스태킹의 단점이 아닌 것은?",["서로 다른 모델의 오류를 보완한다","구현과 튜닝이 복잡하다","OOF 때문에 학습 시간이 늘어난다","메타 모델이 너무 복잡하면 과적합 위험"],0,"그건 장점이에요!"),
+Q("수동 구현에서 X_meta = np.column_stack([pred1, pred2])가 하는 일은?",["모델별 예측값을 열로 나란히 붙여 메타 모델 입력을 만든다","예측값을 평균 낸다","정답을 만든다","데이터를 지운다"],0,"예측 1열, 예측 2열… 이 표가 메타 모델의 X예요.")]}
+];
+const ADD={
+s1:[Q("정답률 70%인 모델 5개가 서로 독립적으로 틀린다면, 다수결 정답률은 대략?",["약 84%","70%","50%","100%"],0,"3개 이상 맞힐 확률 = 0.309 + 0.360 + 0.168 ≈ 0.837. 혼자보다 14%p 올라가요."),
+Q("정답률 70%인 모델 5개가 '완전히 똑같이' 틀린다면 다수결 정답률은?",["70%","84%","100%","35%"],0,"다섯 명이 사실상 한 명이에요. 합쳐도 그대로 70%."),
+Q("정답률 40%(찍기보다 못함)인 모델 5개를 다수결하면?",["약 32%로 오히려 더 나빠진다","약 84%로 좋아진다","40% 그대로","100%"],0,"다수결은 '다수'의 성향을 키워요. 다수가 틀리는 쪽이면 틀림이 커져요. 그래서 '기준선보다 잘해야' 조건이 있어요.")],
+s3:[Q("배깅이 분산은 줄이지만 편향은 거의 못 줄이는 이유는?",["편향이 같은 모델들을 평균 내도 평균의 편향은 그대로라서","평균을 내면 편향이 커져서","배깅은 모델이 하나라서","편향은 원래 0이라서"],0,"모두 정답보다 10만큼 낮게 찍는 모델들을 평균 내도 여전히 10 낮아요."),
+Q("스태킹이 단순 평균보다 나을 수 있는 이유는?",["메타 모델이 모델별로 얼마나 믿을지(가중치·조건)를 데이터로 배워서","모델 수가 적어서","평균을 안 내서 빨라서","정답을 미리 봐서"],0,"평균은 모두에게 같은 1표, 스태킹은 잘하는 모델에게 더 큰 표를 '학습'으로 정해요.")],
+s4:[Q("분산 σ²인 모델 n개가 서로 완전히 독립일 때, 평균 예측의 분산은?",["σ² ÷ n","σ² × n","σ²","0"],0,"10개면 분산이 1/10로! 주사위 1개보다 10개 평균이 훨씬 덜 들쭉날쭉한 것과 같아요."),
+Q("모델끼리 상관 ρ가 1(완전히 똑같음)이면 평균 예측의 분산은?",["σ² 그대로","σ²÷n","0","2σ²"],0,"공식 ρσ² + (1−ρ)σ²/n 에서 ρ=1이면 σ². 아무리 많이 모아도 소용없어요."),
+Q("배깅에 '깊은 결정 트리'처럼 분산이 큰 모델을 주로 쓰는 이유는?",["편향은 낮고 분산만 큰 모델이라 배깅이 분산을 줄여 주면 딱 좋아서","얕은 트리는 계산이 불가능해서","깊은 트리는 편향이 커서","배깅이 편향을 줄여서"],0,"배깅이 고칠 수 있는 건 분산뿐이니까 '분산만 문제인' 모델에 써야 효과가 커요."),
+Q("부스팅에 스텀프 같은 '단순한' 모델을 쓰는 이유는?",["편향은 크지만 분산이 작아서, 부스팅이 편향을 줄이는 역할을 맡으면 딱 좋아서","단순한 모델이 원래 제일 정확해서","복잡한 모델은 못 더해서","속도와 상관없음"],0,"단순한 조각을 여러 개 더하면 복잡한 모양도 만들 수 있어요. 처음부터 복잡하면 금방 과적합돼요."),
+Q("부스팅 라운드(n_estimators)를 너무 많이 하면?",["훈련 데이터의 잡음까지 맞춰 과적합(분산↑)될 수 있다","편향이 다시 커진다","아무 일도 없다","모델이 사라진다"],0,"그래서 학습률을 낮추고, 검증 점수가 안 오르면 멈추는(early stopping) 장치를 써요.")],
+s6:[Q("랜덤 포레스트가 특성을 무작위로 골라 보는 진짜 이유는?",["트리끼리 상관(ρ)을 낮춰 평균의 분산을 더 줄이려고","트리를 더 깊게 하려고","편향을 0으로 만들려고","데이터를 늘리려고"],0,"힘센 특성 하나를 다 같이 쓰면 트리들이 비슷해져서(ρ↑) 평균 효과가 약해져요."),
+Q("max_features를 아주 작게 하면 생기는 트레이드오프는?",["트리끼리는 더 달라지지만(ρ↓) 각 트리는 좀 약해진다(편향↑)","모든 트리가 똑같아진다","정확도가 무조건 오른다","분산이 커진다"],0,"좋은 특성을 못 보는 분할이 생기니까요. 그래서 분류 기본값은 √(특성 수) 정도예요.")],
+s7:[Q("AdaBoost에서 오류율 ε = 0.5인 모델의 발언권 α는?",["0","무한대","1","−1"],0,"α = ½·ln(0.5/0.5) = ½·ln1 = 0. 동전 던지기 수준이라 투표권이 없어요."),
+Q("가중치를 업데이트한 직후, 방금 모델의 '새 가중치 기준' 오류율은?",["정확히 0.5가 된다","0이 된다","1이 된다","그대로다"],0,"틀린 쪽과 맞힌 쪽 가중치 합이 같아지도록 맞춰요. 그래서 다음 모델은 같은 선을 다시 그을 수 없고, 꼭 다른 걸 배워야 해요. 다양성이 자동으로 생기는 원리!")],
+s8:[Q("학습률을 작게 하면 보통 어떻게 될까?",["트리가 더 많이 필요하지만 일반화가 더 잘 되는 경향","트리가 덜 필요하고 과적합도 줄어듦","아무 변화 없음","편향이 무한대"],0,"작은 걸음으로 여러 번 가면 잡음에 휘둘리는 걸 줄여요. 대신 n_estimators를 늘려야 해요."),
+Q("같은 잎 개수라면 리프 중심(leaf-wise)이 손실을 더 많이 줄이는 이유는?",["매번 손실을 가장 많이 줄이는 잎만 골라 쪼개서","무작위로 쪼개서","잎을 고르게 쪼개서","잎을 안 써서"],0,"가장 효과 큰 곳에만 투자하니까요. 대신 데이터가 적은 쪽 가지가 깊어지면 과적합돼요.")],
+s9:[Q("OOF 없이 '학습한 데이터'로 만든 예측을 메타 모델에 주면?",["과적합된 모델이 완벽해 보여서 메타 모델이 그 모델만 과하게 믿는다","메타 모델이 더 정확해진다","아무 문제 없다","기본 모델이 사라진다"],0,"훈련 데이터에선 외운 모델이 100점처럼 보여요. 시험에선 무너지는데 메타 모델은 그걸 믿고 따라가요.")]
+};
+S.forEach(s=>{if(ADD[s.id])s.qs.push(...ADD[s.id])});
+
+let best={};try{best=JSON.parse(localStorage.getItem("ensbest")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("ensbest",JSON.stringify(best))}catch(e){}};
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const total=S.reduce((n,s)=>n+s.qs.length,0);
+
+const board=document.getElementById("board"),tot=document.getElementById("tot");
+const drawBoard=()=>{board.innerHTML=S.map((s,i)=>`<a class="chip${best[s.id]!=null?" done":""}" href="#${s.id}"><b>STAGE ${i+1}${best[s.id]!=null?` · ${best[s.id]}/${s.qs.length}`:""}</b><span>${s.t}</span></a>`).join("")+`<a class="chip${best.boss?" done":""}" href="#boss"><b>FINAL</b><span>보스전</span></a>`;
+const d=S.filter(s=>best[s.id]!=null).length;tot.textContent=`클리어 ${d}/${S.length} 스테이지 · 문제 총 ${total}개`};
+
+const toys={
+cmp:`<div class="toy"><h3>삼형제 한눈에 보기</h3><table class="cmp"><thead><tr><th></th><th>배깅</th><th>부스팅</th><th>스태킹</th></tr></thead><tbody>
+<tr><td><b>효과</b></td><td>분산↓</td><td>편향↓</td><td>정확도↑</td></tr>
+<tr><td><b>모델</b></td><td>주로 같은 종류</td><td>주로 같은 종류</td><td>주로 다른 종류</td></tr>
+<tr><td><b>학습</b></td><td>독립·병렬</td><td>순차</td><td>메타 모델이 학습</td></tr>
+<tr><td><b>결합</b></td><td>다수결·평균</td><td>가중 평균</td><td>메타 모델 방식</td></tr>
+<tr><td><b>예</b></td><td>랜덤 포레스트</td><td>AdaBoost, XGBoost</td><td>StackingClassifier</td></tr></tbody></table></div>`,
+res:`<div class="toy"><h3>잔차 보정기: 모델을 하나씩 추가해 보세요</h3><table><thead><tr><th>입력</th><th>정답</th><th>현재 예측</th><th>남은 오차</th></tr></thead><tbody id="resrows"></tbody></table>
+<label class="small" for="lr">학습률 <b id="lrv"></b> (다음 모델이 잔차를 얼마나 고칠지)</label><input type="range" id="lr" min="0.1" max="1" step="0.05" value="0.8">
+<div class="row"><button class="btn" id="resadd">다음 모델 추가 +</button><button class="btn alt" id="resreset">처음으로</button></div><p class="small" id="resmsg"></p></div>`,
+boot:`<div class="toy"><h3>부트스트랩 뽑기: 공 10개 주머니</h3><p class="small">버튼을 누르면 공 10개를 '복원 추출'로 10번 뽑아요. 보라색 = 뽑힘(노란 숫자 = 몇 번), 흰색 = 한 번도 안 뽑힘(OOB).</p><div class="balls" id="balls"></div>
+<div class="read"><div>이번 OOB<b id="oob1">-</b></div><div>뽑은 횟수<b id="bootn">0</b></div><div>평균 OOB 비율<b id="oobavg">-</b></div></div>
+<div class="row"><button class="btn" id="boot1">한 번 뽑기</button><button class="btn alt" id="boot100">100번 자동</button></div><p class="small">많이 뽑을수록 평균이 약 35~37% 근처로 모여요. (공이 10개라 정확히는 (0.9)¹⁰ ≈ 34.9%, 많아질수록 36.8%)</p></div>`,
+forest:`<div class="toy"><h3>숲의 힘: 트리 수를 늘려 보세요</h3><p class="small">정답은 50. 트리 하나하나는 들쭉날쭉(점), 트리들의 평균(선)은 점점 50에 붙어요.</p><div class="fig"><svg id="fsvg"></svg></div><input type="range" id="nt" min="1" max="60" value="20" aria-label="트리 개수">
+<div class="read"><div>트리 수<b id="ntv"></b></div><div>마지막 트리 예측<b id="lastv"></b></div><div>숲 평균<b id="avgv"></b></div></div><button class="btn alt" id="regrow">숲 새로 심기</button></div>`,
+ada:`<div class="toy"><h3>가중 오류율 계산기: 틀린 샘플을 눌러 보세요</h3><div class="row" id="adacells"></div>
+<div class="read"><div>일반 오류율<b id="plainv"></b></div><div>가중 오류율<b id="wv"></b></div><div>이 모델 발언권<b id="alphav"></b></div></div>
+<p class="small">발언권(모델 가중치) = ½·ln((1−오류율)/오류율). 오류율이 낮을수록 커지고 0.5면 0(찍기 수준). 공식은 감만 잡으면 돼요.</p>
+<div class="row"><button class="btn alt" data-ada="AB">A·B 틀림</button><button class="btn alt" data-ada="CE">C·E 틀림</button><button class="btn alt" data-ada="">전부 맞힘</button></div></div>`,
+leaf:`<div class="toy"><h3>레벨 중심 vs 리프 중심</h3><svg viewBox="0 0 340 170" role="img" aria-label="왼쪽은 층마다 고르게 자라는 트리, 오른쪽은 한쪽 잎만 깊게 자라는 트리" style="width:100%;height:auto">
+<g stroke="currentColor" stroke-width="1.5" opacity=".55">
+<line x1="80" y1="25" x2="45" y2="70"/><line x1="80" y1="25" x2="115" y2="70"/><line x1="45" y1="70" x2="25" y2="115"/><line x1="45" y1="70" x2="65" y2="115"/><line x1="115" y1="70" x2="95" y2="115"/><line x1="115" y1="70" x2="135" y2="115"/>
+<line x1="250" y1="25" x2="215" y2="70"/><line x1="250" y1="25" x2="285" y2="70"/><line x1="285" y1="70" x2="265" y2="115"/><line x1="285" y1="70" x2="305" y2="115"/><line x1="305" y1="115" x2="290" y2="155"/><line x1="305" y1="115" x2="325" y2="155"/></g>
+<g fill="#5b3fd6">${[[80,25],[45,70],[115,70],[25,115],[65,115],[95,115],[135,115],[250,25],[215,70],[285,70],[265,115],[305,115],[290,155],[325,155]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="9"/>`).join("")}</g>
+<circle cx="305" cy="115" r="13" fill="none" stroke="#ffc928" stroke-width="3"/>
+<text x="80" y="160" font-size="13" text-anchor="middle" fill="currentColor">레벨 중심: 층마다 고르게</text><text x="200" y="160" font-size="13" text-anchor="middle" fill="currentColor">리프 중심 →</text></svg>
+<p class="small">오른쪽(LightGBM): 손실을 가장 많이 줄이는 잎(노란 테두리)만 골라 계속 쪼개요. 같은 잎 수로 더 정확할 수 있지만 한쪽으로 깊어져 과적합 주의.</p></div>`,
+oof:`<div class="toy"><h3>OOF 기계: 5-fold를 한 칸씩 돌려 보세요</h3><div class="folds" id="folds"></div>
+<table><thead><tr><th>폴드</th><th>OOF 예측</th></tr></thead><tbody id="oofrows"></tbody></table>
+<div class="row"><button class="btn" id="oofnext">다음 라운드 →</button><button class="btn alt" id="oofreset">처음으로</button></div><p class="small" id="oofmsg"></p></div>`
+};
+
+const P="#5b3fd6",Y="#ffc928",K="#ff6b9a";
+const T=(x,y,s,o={})=>`<text x="${x}" y="${y}" font-size="${o.fs||14}" text-anchor="${o.a||"middle"}" fill="${o.f||"currentColor"}" font-weight="${o.w||600}">${s}</text>`;
+const BX=(x,y,w,h,f,s,tf)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${f}"/>`+(s?T(x+w/2,y+h/2+5,s,{f:tf||"#fff"}):"");
+const AR=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="currentColor" stroke-width="2" opacity=".55" marker-end="url(#ah)"/>`;
+const DEF=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor" opacity=".55"/></marker></defs>`;
+const SV=(h,body,label)=>`<svg viewBox="0 0 520 ${h}" role="img" aria-label="${label}" style="width:100%;height:auto;display:block">${DEF}${body}</svg>`;
+const ball=(x,y,n,o={})=>`<circle cx="${x}" cy="${y}" r="15" fill="${o.out?"none":P}" stroke="${o.dup?Y:o.out?"currentColor":P}" stroke-width="${o.dup?3.5:1.5}" ${o.out?'stroke-dasharray="3 3" opacity=".5"':""}/>`+T(x,y+5,n,{f:o.out?"currentColor":"#fff",w:800});
+const pics={
+s1:{cap:"모델 5개가 같은 사진을 보고 각자 답해요. M3·M5처럼 틀리는 모델이 있어도 다수결로 정답이 나와요. M3 혼자였다면 틀렸겠죠.",svg:SV(210,
+T(20,26,"문제: 이 사진은 고양이? 개?",{a:"start"})+
+["고양이","고양이","개","고양이","개"].map((a,i)=>{const x=45+i*62,ok=a==="고양이";return `<circle cx="${x}" cy="72" r="22" fill="${P}"/>`+T(x,77,"M"+(i+1),{f:"#fff",w:800})+BX(x-28,104,56,28,ok?Y:K,a,"#0b0b0b")+T(x,152,ok?"✓":"✗",{fs:16,w:800})}).join("")+
+AR(330,100,372,100)+BX(380,62,128,78,Y,"","")+T(444,92,"다수결",{f:"#0b0b0b"})+T(444,120,"고양이 ✓",{f:"#0b0b0b",fs:18,w:800})+
+T(20,192,"고양이 3표 vs 개 2표 → 혼자선 실수해도 여럿이면 맞혀요",{a:"start",fs:13}),"모델 다섯 개가 투표해 다수결로 정답을 내는 그림")},
+s2:{cap:"왼쪽: 다섯 모델이 모두 3번 문제를 틀리면, 다수결도 3번을 틀려요. 오른쪽: 각자 다른 문제를 틀리면 다수결이 전부 맞혀요. 이게 '다양성'이에요.",svg:SV(250,(()=>{
+const panel=(ox,title,wrong)=>{let s=T(ox+115,22,title,{w:800});
+ s+=[1,2,3,4].map(q=>T(ox+70+q*34-17,46,"Q"+q,{fs:12})).join("");
+ const maj=[0,0,0,0];
+ for(let m=0;m<5;m++){s+=T(ox+30,74+m*30,"M"+(m+1),{fs:12});
+  for(let q=0;q<4;q++){const w=wrong[m]===q;if(!w)maj[q]++;s+=`<rect x="${ox+56+q*34}" y="${56+m*30}" width="28" height="24" rx="6" fill="${w?K:P}" opacity="${w?1:.85}"/>`+T(ox+70+q*34,73+m*30,w?"✗":"✓",{f:w?"#0b0b0b":"#fff",fs:13,w:800})}}
+ s+=T(ox+30,224,"투표",{fs:12,w:800});
+ for(let q=0;q<4;q++){const ok=maj[q]>=3;s+=`<rect x="${ox+56+q*34}" y="${206}" width="28" height="26" rx="6" fill="${ok?Y:K}" stroke="currentColor" stroke-width="1.5"/>`+T(ox+70+q*34,224,ok?"✓":"✗",{f:"#0b0b0b",fs:14,w:800})}
+ return s};
+return panel(0,"똑같이 틀림 😵",[2,2,2,2,2])+panel(270,"다르게 틀림 😎",[0,1,2,3,0])})(),"똑같이 틀리는 모델들과 다르게 틀리는 모델들의 다수결 비교표")},
+s3:{cap:"배깅: 데이터를 여러 번 뽑아 동시에 학습하고 평균. 부스팅: 한 줄로 서서 앞사람의 오답을 이어받아 고침. 스태킹: 여러 모델의 답을 반장(메타 모델)이 모아 최종 결정.",svg:SV(330,
+T(10,22,"배깅",{a:"start",w:800,f:P})+BX(10,48,70,40,P,"데이터")+[0,1,2].map(i=>{const y=30+i*30;return AR(82,68,118,y+12)+BX(120,y,62,24,Y,"뽑기"+(i+1),"#0b0b0b")+AR(184,y+12,214,y+12)+BX(216,y,44,24,P,"M"+(i+1))+AR(262,y+12,318,68)}).join("")+BX(320,48,110,40,Y,"평균·다수결","#0b0b0b")+T(450,72,"동시에!",{a:"start",fs:13})+
+T(10,138,"부스팅",{a:"start",w:800,f:P})+[0,1,2].map(i=>{const x=10+i*120;return BX(x,150,64,40,P,"M"+(i+1))+(i<2?AR(x+66,170,x+116,170)+T(x+91,206,"오답 ↑",{fs:12}):"")}).join("")+AR(316,170,348,170)+BX(350,150,90,40,Y,"가중 합","#0b0b0b")+T(450,175,"차례로!",{a:"start",fs:13})+
+T(10,244,"스태킹",{a:"start",w:800,f:P})+["LR","SVM","DT"].map((m,i)=>{const y=252+i*25;return BX(10,y,64,21,P,m)+AR(76,y+10,196,292)}).join("")+BX(198,272,110,40,K,"메타 모델","#0b0b0b")+AR(310,292,348,292)+BX(350,272,90,40,Y,"최종 답","#0b0b0b")+T(450,297,"한 번 더!",{a:"start",fs:13}),"배깅, 부스팅, 스태킹의 흐름도")},
+s4:{cap:"과녁 가운데가 정답이에요. 왼쪽(분산): 화살이 사방으로 흩어졌지만 평균(★)은 가운데 근처 → 배깅이 평균을 내서 해결. 오른쪽(편향): 화살이 한쪽에 몰려 있어요 → 부스팅이 다음 모델로 조금씩 끌어당겨 해결.",svg:SV(250,(()=>{
+const tg=(cx)=>[80,55,30].map((r,i)=>`<circle cx="${cx}" cy="115" r="${r}" fill="${i%2?"none":P}" fill-opacity=".1" stroke="currentColor" opacity=".35"/>`).join("")+`<circle cx="${cx}" cy="115" r="5" fill="currentColor" opacity=".5"/>`;
+const L=[[-50,-30],[45,-40],[-30,50],[55,35],[-60,15],[40,10]];
+return tg(130)+L.map(([x,y])=>`<circle cx="${130+x}" cy="${115+y}" r="7" fill="${P}"/>`).join("")+`<text x="132" y="122" font-size="24" text-anchor="middle" fill="${Y}" stroke="#0b0b0b" stroke-width=".8">★</text>`+T(130,222,"분산 큼 → 평균 내기 (배깅)",{w:800})+
+tg(390)+[[40,-40],[52,-30],[35,-28],[48,-50],[58,-38]].map(([x,y])=>`<circle cx="${390+x}" cy="${115+y}" r="7" fill="${K}"/>`).join("")+AR(428,84,404,104)+T(470,140,"보정",{fs:13})+T(390,222,"편향 큼 → 차례로 고치기 (부스팅)",{w:800})})(),"분산과 편향을 과녁의 화살로 비교한 그림")},
+s5:{cap:"주머니에서 공을 뽑고 '다시 넣고' 또 뽑기를 6번. 노란 테두리 = 두 번 나온 공, 점선 = 한 번도 안 나온 공(OOB). 표본마다 구성이 달라서 모델마다 다른 걸 배워요.",svg:SV(300,
+BX(10,12,500,52,"none")+`<rect x="10" y="12" width="500" height="52" rx="12" fill="${P}" fill-opacity=".08" stroke="${P}"/>`+T(24,44,"원래 데이터",{a:"start",w:800})+[1,2,3,4,5,6].map((n,i)=>ball(150+i*42,38,n)).join("")+T(420,44,"공 6개",{a:"start",fs:13})+
+[[[1,3,3,5,6,6],[2,4]],[[2,2,4,5,1,1],[3,6]],[[6,3,4,4,2,5],[1]]].map(([pick,oob],r)=>{const y=110+r*66,c={};pick.forEach(n=>c[n]=(c[n]||0)+1);
+ return T(24,y+5,"표본 "+(r+1),{a:"start",w:800})+pick.map((n,i)=>ball(110+i*36,y,n,{dup:c[n]>1})).join("")+T(340,y-20,"OOB",{fs:11,a:"start"})+oob.map((n,i)=>ball(352+i*36,y,n,{out:1})).join("")+AR(430,y,458,y)+BX(462,y-16,46,32,Y,"M"+(r+1),"#0b0b0b")}).join("")+
+T(260,292,"복원 추출 = 뽑은 공을 다시 넣기 → 중복 O, 빠지는 공 O",{fs:13}),"부트스트랩 복원 추출로 만든 세 표본과 빠진 공을 보여 주는 그림")},
+s6:{cap:"나무마다 ①다른 부트스트랩 데이터 ②쪼갤 때마다 다른 특성(무작위 몇 개)을 봐서 생김새가 달라요. 마지막에 다수결! 한 그루가 틀려도 숲은 맞혀요.",svg:SV(260,(()=>{
+const tree=(cx,col)=>{const n=[[cx,70],[cx-30,110],[cx+30,110],[cx-45,150],[cx-15,150],[cx+15,150],[cx+45,150]];
+ return [[0,1],[0,2],[1,3],[1,4],[2,5],[2,6]].map(([a,b])=>`<line x1="${n[a][0]}" y1="${n[a][1]}" x2="${n[b][0]}" y2="${n[b][1]}" stroke="currentColor" opacity=".45" stroke-width="2"/>`).join("")+n.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="${i?8:10}" fill="${i>2?col:P}"/>`).join("")};
+const D=[["트리 1","특성 A·C","생존",Y],["트리 2","특성 B·D","사망",K],["트리 3","특성 A·D","생존",Y]];
+return D.map(([t,f,v,c],i)=>{const cx=70+i*130;return T(cx,22,t,{w:800})+T(cx,42,f,{fs:12})+tree(cx,c)+BX(cx-34,174,68,28,c,v,"#0b0b0b")+AR(cx,204,420,236)}).join("")+BX(400,212,110,40,P,"다수결: 생존")})(),"결정 트리 세 그루가 각자 예측하고 다수결로 합치는 랜덤 포레스트 그림")},
+s7:{cap:"보라 ● = +, 분홍 ● = −. ①첫 스텀프(직선 하나)가 오른쪽 아래 보라 2개를 틀림 → ②그 점들이 커짐(가중치↑), 다음 스텀프는 그걸 맞히는 선을 그음 → ③또 틀린 점이 커지고 새 선 → ④선들을 발언권대로 합치면 계단 모양 경계로 다 맞혀요.",svg:SV(210,(()=>{
+const pts=[[15,20,1],[25,70,1],[20,45,1],[60,82,1],[72,88,1],[50,30,0],[80,20,0],[85,50,0],[45,55,0],[75,60,0]];
+const big=[[],[3,4],[0,2],[]];
+const line=[`<line x1="35" y1="0" x2="35" y2="100"/>`,`<line x1="0" y1="72" x2="100" y2="72"/>`,`<line x1="55" y1="0" x2="55" y2="100"/>`,""];
+const title=["① 스텀프 1","② 가중치↑ → 2","③ 가중치↑ → 3","④ 가중 투표"];
+return [0,1,2,3].map(r=>{const ox=8+r*128;return `<g transform="translate(${ox},34)"><rect width="112" height="112" rx="10" fill="${P}" fill-opacity=".06" stroke="currentColor" stroke-opacity=".25"/>`+
+ (r===3?`<path d="M6,6H41V78H106V106H6Z" fill="${P}" fill-opacity=".18"/>`:"")+
+ `<g transform="translate(6,6)">`+(r<3?`<g stroke="${Y}" stroke-width="3">${line[r]}</g>`:"")+
+ pts.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="${big[r].includes(i)?9:4.5}" fill="${p[2]?P:K}"/>`).join("")+`</g></g>`+T(ox+56,24,title[r],{fs:13,w:800})}).join("")+
+ T(260,176,"샘플 가중치 = 점 크기 (어떤 문제를 더 신경 쓸까)",{fs:13})+T(260,198,"모델 가중치 = 최종 투표 발언권 (누구 말을 더 믿을까)",{fs:13})})(),"AdaBoost 세 라운드와 최종 결합을 점 크기로 보여 주는 그림")},
+s8:{cap:"정답은 50. 트리 1이 40을 예측 → 남은 오차 10. 트리 2는 '10'을 목표로 배우고 학습률 0.8을 곱해 +8 → 48. 트리 3은 남은 2를 배워 +1.6 → 49.6. 이렇게 잔차를 조금씩 메워 가는 게 Gradient Boosting이에요.",svg:SV(250,(()=>{
+const Yb=v=>210-v*3.4;
+return `<line x1="70" x2="500" y1="${Yb(50)}" y2="${Yb(50)}" stroke="${Y}" stroke-width="2.5" stroke-dasharray="6 4"/>`+T(500,Yb(50)-8,"정답 50",{a:"end",w:800})+
+`<line x1="70" x2="500" y1="210" y2="210" stroke="currentColor" opacity=".4"/>`+
+[[0,40,P,"트리 1","40"],[40,48,K,"+ 트리 2","+8"],[48,49.6,Y,"+ 트리 3","+1.6"]].map(([a,b,c,l,v],i)=>{const x=100+i*130;
+ return (i?`<rect x="${x}" y="${Yb(a)}" width="70" height="${(a)*3.4}" fill="currentColor" opacity=".12"/>`:"")+`<rect x="${x}" y="${Yb(b)}" width="70" height="${Math.max(3,(b-a)*3.4)}" fill="${c}"/>`+T(x+35,232,l,{fs:13,w:800})+T(x+35,Yb(b)-8,v,{w:800})+
+ `<line x1="${x+80}" x2="${x+80}" y1="${Yb(50)}" y2="${Yb(b)}" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 3"/>`+T(x+86,(Yb(50)+Yb(b))/2+5,"잔차 "+(50-b).toFixed(1).replace(".0",""),{a:"start",fs:12})}).join("")})(),"트리를 더할수록 정답 50에 다가가는 막대 그림")},
+s9:{cap:"1층: 서로 다른 모델 3개가 각자 확률을 내요(OOF로 '안 보고 푼' 예측). 이 숫자들이 표가 되고, 2층의 메타 모델이 표를 보고 '누구 말을 얼마나 믿을지' 배워 최종 답을 내요.",svg:SV(250,
+T(20,24,"1층: 기본 모델",{a:"start",w:800})+BX(10,40,60,140,P,"X")+["LR","SVM","DT"].map((m,i)=>{const y=44+i*46;return AR(72,110,106,y+16)+BX(108,y,70,34,P,m)+AR(180,y+16,214,y+16)}).join("")+
+`<g transform="translate(216,40)"><rect width="140" height="140" rx="10" fill="${Y}" fill-opacity=".25" stroke="${Y}" stroke-width="2"/>`+["LR","SVM","DT","정답"].map((h,i)=>T(22+i*32,22,h,{fs:11,w:800})).join("")+[[.7,.6,.9,1],[.2,.4,.1,0],[.6,.3,.7,1]].map((r,j)=>r.map((v,i)=>T(22+i*32,52+j*30,v,{fs:13,w:i===3?800:500})).join("")).join("")+T(70,132,"새 재료 X_meta",{fs:11})+`</g>`+
+T(380,24,"2층",{a:"start",w:800})+AR(358,110,380,110)+BX(382,86,78,48,K,"메타","#0b0b0b")+AR(462,110,478,110)+BX(480,90,34,40,Y,"1","#0b0b0b")+
+T(260,216,"예: 로지스틱 회귀가 메타 모델 → 'DT를 조금 더 믿자'를 배움",{fs:13}),"스태킹 두 층 구조와 메타 모델 입력 표 그림")}
+};
+
+const notes={
+s1:[["앙상블","여러 모델의 예측을 합쳐 하나보다 잘 맞히는 방법. 원뜻은 합창·합주"],["기본 학습기(base learner)","앙상블 안의 개별 모델 하나하나. 그림의 M1~M5"],["약한 학습기(weak learner)","혼자선 부족하지만 찍기(기준선)보다는 나은 모델"],["다수결(hard voting)","가장 많이 나온 답을 고르는 결합 방법. 확률을 평균 내면 soft voting"]],
+s2:[["다양성(diversity)","모델들이 서로 다른 곳에서 실수하는 성질"],["오류 패턴","어떤 문제를 틀리는지의 모양. 겹치지 않을수록 좋아요"],["Voting","여러 모델의 답을 투표로 합치는 방법"],["Random Subspace","모델마다 특성 일부만 무작위로 골라 학습시키는 방법"]],
+s3:[["병렬 학습","모델들이 서로 기다리지 않고 동시에 학습 (배깅)"],["순차 학습","앞 모델이 끝나야 다음 모델 학습 시작 (부스팅)"],["가중 합","잘하는 모델 답에 더 큰 숫자를 곱해서 더하기"],["메타 모델(meta-model)","다른 모델들의 예측을 입력으로 받는 '모델 위의 모델'. 사이킷런에선 final_estimator"]],
+s4:[["분산(variance)","데이터가 조금만 바뀌어도 예측이 크게 흔들리는 정도. 과적합 모델이 큼"],["편향(bias)","예측이 정답에서 한쪽으로 꾸준히 빗나가는 정도. 너무 단순한 모델이 큼"],["잔차(residual)","정답 − 예측. 아직 못 맞힌 만큼"]],
+s5:[["부트스트랩(bootstrap)","원래 데이터에서 복원 추출로 같은 크기의 새 표본을 만드는 방법"],["복원 추출","뽑은 걸 다시 넣고 뽑기 → 중복 가능"],["비복원 추출","뽑은 건 빼 두기 → 중복 불가"],["재표집(resampling)","가진 데이터에서 다시 뽑아 여러 표본을 만드는 기법"],["OOB(Out-of-Bag)","그 표본에 한 번도 안 뽑힌 샘플(약 37%). 그 모델의 시험용으로 쓸 수 있어요"]],
+s6:[["노드(node)","트리에서 질문 하나로 데이터를 나누는 지점"],["분할(split)","노드에서 데이터를 두 갈래로 나누는 것"],["max_features","분할마다 무작위로 살펴볼 특성 개수"],["n_estimators","숲 안의 트리 개수"],["feature_importances_","각 특성이 분할에 얼마나 기여했는지 점수"]],
+s7:[["스텀프(stump)","딱 한 번만 쪼개는 깊이 1짜리 트리. 그림의 노란 직선"],["샘플 가중치","학습할 때 각 데이터를 얼마나 중요하게 볼지. 그림의 점 크기"],["가중 오류율","틀린 샘플들의 가중치 합"],["모델 가중치(α)","최종 투표에서 그 모델의 발언권. 오류율이 낮을수록 큼"],["가중 투표","발언권을 곱해서 하는 투표"]],
+s8:[["손실 함수","예측과 정답의 차이를 점수로 매기는 함수"],["그래디언트(gradient)","손실이 가장 빨리 줄어드는 방향(기울기). 제곱오차에선 잔차와 같은 방향"],["학습률(learning rate)","새 트리 출력을 얼마나 반영할지 곱하는 수. 그림의 0.8"],["규제(regularization)","모델이 너무 복잡해지지 않게 주는 벌점. XGBoost의 γ, λ"],["리프(leaf)","트리 맨 끝, 더 안 쪼개지는 마디. 여기서 예측값이 나와요"]],
+s9:[["기본 모델(level 0)","1층에서 각자 예측하는 서로 다른 모델들. 사이킷런의 estimators"],["메타 모델(level 1)","1층 예측을 입력으로 받아 최종 답을 내는 모델. final_estimator"],["X_meta","기본 모델 예측을 열로 붙인 표 = 메타 모델의 입력"],["OOF(Out-of-Fold)","k-fold에서 그 폴드를 빼고 학습한 모델이 그 폴드를 예측한 값"],["데이터 누수(data leakage)","모델이 이미 본 답이 평가·학습에 새어 들어가 실력이 부풀려지는 것"],["predict_proba","클래스별 확률을 돌려주는 메서드. 그림의 0.7, 0.6 같은 숫자"]]
+};
+
+const why={
+s1:{t:"왜 여럿이 모이면 더 잘 맞힐까?",items:[
+["숫자로 보면","정답률 70%인 모델 5개가 <b>서로 독립적으로</b> 틀린다고 해 봐요. 다수결이 틀리려면 5개 중 3개 이상이 동시에 틀려야 하는데, 그럴 확률은 약 16%뿐이에요. 그래서 다수결 정답률은 <b>약 84%</b>로 올라가요."],
+["왜 '서로 다르게' 틀려야 해?","다섯 모델이 늘 같은 문제를 틀리면, 틀리는 문제에서 5표가 모두 오답이에요. 사실상 모델 1개와 같아서 70%에서 안 올라가요. 실수가 <b>흩어져 있어야</b> 다수결에서 소수 의견으로 묻혀요."],
+["왜 '찍기보다는 잘해야' 해?","다수결은 '다수의 성향'을 키우는 장치예요. 각자 40%처럼 틀리는 쪽이 다수면 합쳤을 때 <b>오히려 32%로 더 나빠져요</b>. 아래 계산기에서 정답률을 50% 아래로 내려 보세요."]],toy:"vote"},
+s2:{t:"왜 이 4가지가 다양성을 만들까?",items:[
+["공통 원리","모델의 예측은 '무엇을 보고(데이터) / 어떤 재료로(특성) / 어떻게 배우고(과정) / 어떤 성격인지(모델 종류)'로 정해져요. 이 넷 중 하나라도 바꾸면 <b>틀리는 곳이 달라져요</b>."],
+["데이터를 바꾸면","샘플 몇 개가 빠지거나 겹치면, 특히 트리처럼 예민한 모델은 첫 질문부터 달라져서 완전히 다른 나무가 자라요."],
+["특성을 바꾸면","아주 강한 특성이 하나 있으면 모든 모델이 그것만 써서 비슷해져요(쌍둥이). 일부러 가리면 다른 특성에서도 패턴을 찾게 돼요."],
+["모델 종류를 바꾸면","선형 모델은 직선, 트리는 계단, k-NN은 이웃 기준으로 경계를 그려요. <b>모양 자체가 달라서</b> 실수하는 곳도 자연스럽게 달라요."]]},
+s3:{t:"왜 효과가 각각 다를까? (분산↓ · 편향↓ · 정확도↑)",items:[
+["배깅 → 분산↓","같은 종류 모델을 서로 다른 데이터로 학습하면 예측이 들쭉날쭉해요. 평균을 내면 위로 튄 것과 아래로 튄 것이 <b>서로 상쇄</b>돼서 흔들림(분산)이 줄어요. 하지만 모두가 같은 방향으로 빗나가는 편향은 평균을 내도 그대로라서 <b>편향은 거의 못 줄여요</b>."],
+["부스팅 → 편향↓","단순한 모델 하나는 복잡한 패턴을 못 그려요(편향 큼). 부스팅은 '아직 못 맞힌 부분(잔차·오답)'만 골라 다음 모델이 배우게 해요. 단순한 조각을 계속 <b>더해 가면서</b> 모델 전체가 점점 복잡한 모양을 표현할 수 있게 되니까 편향이 줄어요."],
+["스태킹 → 정확도↑","성격이 다른 모델들은 서로 다른 곳에서 강해요. 단순 평균은 모두에게 똑같이 1표를 주지만, 메타 모델은 데이터를 보고 <b>'이럴 땐 누구 말을 얼마나 믿을지'</b>를 배워요. 각자의 강점만 골라 쓰니 최고 모델보다 조금 더 나아질 수 있어요."],
+["한 줄 정리","배깅 = 흔들림을 평균으로 잠재움 / 부스팅 = 모자란 곳을 차례로 채움 / 스태킹 = 누구를 믿을지 배워서 조합"]]},
+s4:{t:"왜 평균은 분산을, 잔차 학습은 편향을 줄일까?",items:[
+["오차는 세 덩어리","예측 오차 = <b>편향² + 분산 + 잡음</b>. 잡음은 데이터 자체의 우연이라 못 줄여요. 앙상블은 앞의 둘을 공략해요."],
+["평균의 마법 (배깅)","분산이 σ²인 모델 n개가 서로 독립이면, 평균의 분산은 <b>σ² ÷ n</b>이에요. 주사위 1개는 1~6이 막 나오지만 10개 평균은 거의 3.5 근처인 것과 같아요."],
+["그런데 현실은 비슷한 모델들","모델끼리 비슷한 정도를 상관 ρ라고 하면 평균의 분산은 <b>ρσ² + (1−ρ)σ²/n</b>. n을 아무리 늘려도 ρσ² 아래로는 안 내려가요. 그래서 모델들을 <b>덜 비슷하게(ρ↓)</b> 만드는 게 중요해요. 아래 계산기로 확인!"],
+["잔차의 마법 (부스팅)","편향 = '꾸준히 한쪽으로 빗나감'. 그 빗나간 양(잔차)을 다음 모델의 목표로 주면, 다음 모델은 정확히 그만큼을 <b>되돌리는 법</b>을 배워요. 더할 때마다 남은 오차가 줄어서 편향이 줄어요."],
+["주의: 부스팅의 반대급부","계속 잔차를 쫓다 보면 결국 데이터의 잡음까지 따라가요 → 분산↑ (과적합). 그래서 학습률을 작게, 트리 수를 적당히, 검증 점수가 멈추면 중단(early stopping)해요."]],toy:"varcalc"},
+s5:{t:"왜 부트스트랩이 통할까?",items:[
+["왜 복원 추출?","비복원으로 n개 중 n개를 뽑으면 순서만 바뀐 같은 데이터예요. 다시 넣고 뽑아야 <b>겹치는 것·빠지는 것</b>이 생겨서 표본마다 달라져요."],
+["왜 약 37%가 빠질까?","샘플 하나가 한 번 뽑을 때 안 뽑힐 확률은 (1 − 1/n). n번 다 안 뽑힐 확률은 (1 − 1/n)ⁿ이고, n이 커지면 <b>1/e ≈ 0.368</b>로 다가가요."],
+["빠진 37%의 쓸모","그 모델이 한 번도 안 본 데이터니까 <b>공짜 시험지</b>가 돼요. 랜덤 포레스트의 oob_score=True가 이걸로 성능을 재요."],
+["왜 원래 데이터 대신 써도 돼?","가진 데이터가 세상의 축소판이라고 보고, 거기서 다시 뽑아 '다른 세상에서 데이터를 모았다면?'을 흉내 내는 거예요. 그래서 '결과가 얼마나 흔들릴지'를 알 수 있어요."]]},
+s6:{t:"왜 '랜덤'이 숲을 강하게 만들까?",items:[
+["부트스트랩만으론 부족","데이터만 다르게 줘도 아주 강한 특성이 있으면 모든 트리가 맨 위에서 그 특성으로 쪼개요. 트리들이 닮아서(ρ↑) 평균 효과가 약해져요."],
+["특성 무작위 = 상관 끊기","쪼갤 때마다 특성 일부만 보게 하면 어떤 트리는 그 강한 특성을 못 봐요. 다른 특성으로 길을 찾으면서 <b>트리끼리 덜 닮게(ρ↓)</b> 되고, 평균의 분산이 더 줄어요."],
+["트레이드오프","max_features가 작을수록 트리끼리는 더 달라지지만, 좋은 특성을 못 쓰는 트리는 조금 약해져요(편향↑). 그래서 기본값은 분류 √p 정도의 중간값이에요."],
+["왜 트리를 늘려도 과적합이 잘 안 될까?","트리를 더하는 건 '같은 평균을 더 많은 표본으로 계산'하는 것이라 분산만 줄고, 모델이 더 복잡해지지 않아요. 대신 어느 정도부턴 효과가 멈춰요(계산만 늘어남)."]]},
+s7:{t:"왜 AdaBoost는 오답에 집중할수록 강해질까?",items:[
+["발언권 공식","α = ½·ln((1−ε)/ε). ε(오류율)이 0.1이면 α≈1.1, 0.3이면 0.42, <b>0.5면 0</b>(찍기라서 무시). 잘하는 모델일수록 크게 반영돼요."],
+["가중치 업데이트","틀린 샘플은 가중치 × e^α, 맞힌 샘플은 × e^(−α) 한 뒤 합이 1이 되게 맞춰요. 잘하는 모델(α 큼)이 틀린 문제일수록 '진짜 어려운 문제'라서 더 크게 키워요."],
+["숨은 원리: 다양성 자동 생성","업데이트하고 나면 방금 모델의 오류율이 새 가중치 기준으로 <b>정확히 0.5</b>가 돼요. 같은 선을 다시 그으면 찍기 수준이라 다음 모델은 <b>반드시 다른 선</b>을 찾아야 해요."],
+["왜 편향이 줄까?","스텀프 하나는 직선 하나뿐이지만, 서로 다른 직선을 발언권대로 더하면 계단 모양의 복잡한 경계가 생겨요. 단순한 조각으로 복잡한 모양을 만드는 것 = 편향 감소."],
+["약점","틀린 샘플을 계속 키우니까 <b>이상치·라벨 오류</b>에 약해요. 잘못 적힌 정답에 가중치가 계속 몰릴 수 있어요."]]},
+s8:{t:"왜 'Gradient'이고, 왜 학습률·규제가 필요할까?",items:[
+["Gradient의 뜻","손실을 가장 빨리 줄이는 방향 = 손실의 기울기 반대 방향. 제곱오차 ½(y−ŷ)²를 ŷ로 미분하면 −(y−ŷ), 그 반대 방향이 바로 <b>잔차 (y−ŷ)</b>예요. 그래서 '잔차를 학습' = '기울기 방향으로 한 걸음'."],
+["왜 다른 손실에도 쓸 수 있어?","분류처럼 잔차가 애매한 경우에도 '손실의 기울기'는 계산돼요. 그걸 목표로 트리를 학습하면 되니까 어떤 손실이든 적용 가능해요."],
+["왜 학습률을 곱해?","트리 하나가 잔차를 100% 다 맞히려 들면 잡음까지 따라가요. 0.1처럼 조금씩만 반영하면 여러 트리가 <b>나눠서 천천히</b> 맞춰서 일반화가 좋아져요. 대신 트리가 더 많이 필요해요."],
+["XGBoost 규제의 원리","손실에 '복잡도 벌점'(잎 수 γ, 잎 값 크기 λ)을 더해서, 손실이 벌점보다 많이 줄 때만 쪼개요. 쓸데없는 가지를 막아 분산을 눌러요. 2차 미분은 '얼마나 크게 걸을지'를 더 정확히 정해 줘요."],
+["LightGBM이 빠르고 위험한 이유","손실을 가장 많이 줄이는 잎만 키우니 같은 잎 수로 더 정확해요. 하지만 데이터가 적은 쪽 가지가 끝없이 깊어질 수 있어서 num_leaves·max_depth·min_data_in_leaf로 묶어 둬요."]]},
+s9:{t:"왜 스태킹은 정확도가 오르고, 왜 OOF가 꼭 필요할까?",items:[
+["정확도가 오르는 원리","평균·투표는 '모두 1표'로 고정된 규칙이에요. 메타 모델은 '확률이 애매할 땐 SVM을, 트리가 자신 있으면 트리를' 같은 <b>조합 규칙을 데이터로 배워요</b>. 고정 규칙보다 유연하니 더 잘 맞힐 수 있어요."],
+["왜 서로 다른 모델이어야 해?","비슷한 모델들의 예측은 거의 같은 숫자라서 메타 모델이 고를 게 없어요. 다르게 틀려야 '누구를 언제 믿을지'를 배울 수 있어요."],
+["OOF가 없으면 생기는 일","훈련 데이터를 외운 트리는 훈련 데이터에선 100점이에요. 그 예측으로 메타 모델을 가르치면 '트리만 믿으면 되네!'라고 배워요. 테스트에선 트리가 무너지는데 메타 모델은 그걸 따라가서 망해요."],
+["OOF가 해결하는 방법","모든 예측을 '그 샘플을 못 본 모델'이 만들게 해요. 그러면 메타 모델이 보는 숫자가 <b>시험 볼 때의 실력</b>과 같아져서, 정직한 실력을 기준으로 믿을 사람을 고르게 돼요."],
+["왜 메타 모델은 단순하게?","메타 모델의 입력은 예측값 몇 개뿐이라 데이터가 적은 셈이에요. 복잡하면 그 몇 개 숫자에 과적합돼요. 그래서 로지스틱 회귀나 Ridge 같은 단순한 모델을 주로 써요."]]}
+};
+const whyToys={
+vote:`<div class="calc"><b>다수결 정답률 계산기</b><label class="small" for="vp">모델 하나의 정답률 <b id="vpv"></b></label><input type="range" id="vp" min="0.3" max="0.95" step="0.05" value="0.7"><label class="small" for="vn">모델 수 (홀수) <b id="vnv"></b></label><input type="range" id="vn" min="1" max="25" step="2" value="5">
+<div class="read"><div>혼자일 때<b id="v1"></b></div><div>다수결 (서로 독립)<b id="vm"></b></div><div>다수결 (똑같이 틀림)<b id="vs"></b></div></div><p class="small" id="vmsg"></p></div>`,
+varcalc:`<div class="calc"><b>평균의 분산 계산기</b> <span class="small">(모델 하나의 분산 σ² = 100)</span><label class="small" for="cn">모델 수 n <b id="cnv"></b></label><input type="range" id="cn" min="1" max="100" value="10"><label class="small" for="cr">모델끼리 닮은 정도 ρ <b id="crv"></b></label><input type="range" id="cr" min="0" max="1" step="0.05" value="0.3">
+<div class="read"><div>모델 하나<b>100</b></div><div>평균의 분산<b id="cv"></b></div><div>바닥 (n→∞)<b id="cf"></b></div></div><div class="meter"><i id="cm"></i></div><p class="small">ρσ² + (1−ρ)σ²/n. ρ를 0으로 내리면 n을 늘릴수록 0을 향해, ρ가 크면 바닥에 막혀요. → 랜덤 포레스트가 ρ를 낮추려는 이유!</p></div>`
+};
+
+document.getElementById("stages").innerHTML=S.map((s,i)=>`<section class="band stage" id="${s.id}"><div class="wrap"><span class="tag">STAGE ${i+1} / ${S.length}</span><h2>${s.t}</h2><div class="grid"><div><div class="sum"><h3>한 장 요약</h3><ul>${s.sum.map(x=>`<li>${x}</li>`).join("")}</ul></div>${why[s.id]?`<div class="why"><span class="tag">원리 파헤치기</span><h3>${why[s.id].t}</h3>${why[s.id].items.map(([q,a])=>`<p><span class="wq">${q}</span>${a}</p>`).join("")}${why[s.id].toy?whyToys[why[s.id].toy]:""}</div>`:""}${pics[s.id]?`<div class="toy pic"><h3>그림으로 보기</h3>${pics[s.id].svg}<p class="small">${pics[s.id].cap}</p>${notes[s.id]?`<ul class="fn">${notes[s.id].map(([t,d])=>`<li><b>* ${t}</b> ${d}</li>`).join("")}</ul>`:""}</div>`:""}${s.toy?toys[s.toy]:""}</div><div class="quiz" id="q-${s.id}"></div></div></div></section>`).join("");
+
+function quiz(el,list,opt){
+  let i=0,score=0,tries=0,queue=list.slice();const boss=opt.boss;
+  const show=()=>{
+    if(!queue.length||(!boss&&i>=list.length))return end();
+    const item=boss?queue[0]:list[i];
+    const idx=item.ox?[0,1]:shuf(item.o.map((_,k)=>k));
+    const done=boss?total-queue.length:i;const all=boss?total:list.length;
+    el.innerHTML=`<div class="qtop"><span>${boss?`남은 문제 ${queue.length} · 시도 ${tries}`:`문제 ${i+1} / ${list.length}`}</span><span>${boss?item.st:`맞힘 ${score}`}</span></div><div class="bar"><i style="width:${done/all*100}%"></i></div><div class="q">${item.q}</div><div class="opts${item.ox?" ox":""}">${idx.map(k=>`<button class="opt" data-k="${k}">${item.o[k]}</button>`).join("")}</div><div class="fb"></div>`;
+    el.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{
+      const k=+b.dataset.k,ok=k===item.a;tries++;
+      el.querySelectorAll(".opt").forEach(x=>{x.disabled=true;if(+x.dataset.k===item.a)x.classList.add("ok")});
+      if(!ok)b.classList.add("no");
+      if(ok)score++;
+      if(boss){queue.shift();if(!ok)queue.push(item)}
+      const fb=el.querySelector(".fb");fb.className="fb show"+(ok?"":" bad");
+      fb.innerHTML=`<b>${ok?pick(["정답!","딩동댕!","완벽한 화음!","바로 그거!"]):pick(["아깝다!","땡! 다시 보자","삑사리! 이제 알았다"])}${!ok&&boss?" (뒤로 다시 들어가요)":""}</b>${item.e}<br><button class="btn">다음 →</button>`;
+      const nb=fb.querySelector(".btn");nb.onclick=()=>{i++;show()};nb.focus({preventScroll:true});
+    });
+  };
+  const end=()=>{
+    if(boss){best.boss=1;save();drawBoard();el.innerHTML=`<div class="end"><div class="big">CLEAR</div><p>${total}문제를 ${tries}번 시도 만에 전부 정복! 첫 시도 정답률 ${Math.round(total/tries*100)}%</p><button class="btn">다시 도전</button></div>`;}
+    else{best[opt.id]=Math.max(best[opt.id]??0,score);save();drawBoard();const r=score/list.length;el.innerHTML=`<div class="end"><div class="big">${score} / ${list.length}</div><p>${r===1?"만점! 이 스테이지는 접수 완료.":r>=.7?"거의 다 왔어요. 한 번 더 하면 만점!":"요약 카드 한 번 보고 다시 가 봐요."}</p><button class="btn">다시 풀기</button></div>`;}
+    el.querySelector(".btn").onclick=()=>{i=0;score=0;tries=0;queue=boss?shuf(list):list.slice();show()};
+  };
+  if(boss)queue=shuf(list);show();
+}
+const pick=a=>a[Math.random()*a.length|0];
+S.forEach(s=>quiz(document.getElementById("q-"+s.id),s.qs,{id:s.id}));
+quiz(document.getElementById("bossq"),S.flatMap((s,n)=>s.qs.map(q=>({...q,st:`STAGE ${n+1} · ${s.t}`}))),{boss:1});
+drawBoard();
+const $=id=>document.getElementById(id);
+
+/* 잔차 보정기 */
+const truth=[50,80,30],start=[40,60,35];let cur=start.slice(),steps=0;
+const drawRes=()=>{$("lrv").textContent=(+$("lr").value).toFixed(2);
+  $("resrows").innerHTML=["A","B","C"].map((n,k)=>{const r=truth[k]-cur[k];return `<tr><td>${n}</td><td>${truth[k]}</td><td>${cur[k].toFixed(1)}</td><td style="color:${Math.abs(r)<1?"var(--emd)":"inherit"}">${r>=0?"+":""}${r.toFixed(1)}</td></tr>`}).join("");
+  const tot=truth.reduce((n,t,k)=>n+Math.abs(t-cur[k]),0);
+  $("resmsg").textContent=steps?`모델 ${steps}개 추가 · 남은 오차 합계 ${tot.toFixed(1)} (처음엔 35)`:"처음 모델의 예측이에요. 남은 오차 합계 35.";};
+$("resadd").onclick=()=>{const lr=+$("lr").value;cur=cur.map((c,k)=>c+lr*(truth[k]-c));steps++;drawRes()};
+$("resreset").onclick=()=>{cur=start.slice();steps=0;drawRes()};$("lr").oninput=drawRes;drawRes();
+
+/* 부트스트랩 */
+let bn=0,bsum=0;
+const drawBalls=c=>{$("balls").innerHTML=Array.from({length:10},(_,k)=>`<div class="ball${c&&c[k]?" in":""}">${k+1}${c&&c[k]>1?`<sup>×${c[k]}</sup>`:""}</div>`).join("")};
+const draw1=()=>{const c=Array(10).fill(0);for(let j=0;j<10;j++)c[Math.random()*10|0]++;const o=c.filter(x=>!x).length;bn++;bsum+=o;return{c,o}};
+const showBoot=r=>{drawBalls(r.c);$("oob1").textContent=`${r.o}개 (${r.o*10}%)`;$("bootn").textContent=bn;$("oobavg").textContent=(bsum/bn*10).toFixed(1)+"%"};
+$("boot1").onclick=()=>showBoot(draw1());$("boot100").onclick=()=>{let r;for(let k=0;k<100;k++)r=draw1();showBoot(r)};drawBalls(null);
+
+/* 숲 */
+let preds=[];const gauss=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+const grow=()=>{preds=Array.from({length:60},()=>Math.max(5,Math.min(95,50+gauss()*18)))};
+const fsvg=$("fsvg");
+const drawForest=()=>{const W=fsvg.clientWidth,H=fsvg.clientHeight,n=+$("nt").value,p=24;if(!W)return;
+  const X=k=>p+k/59*(W-2*p),Y=v=>H-p-v/100*(H-2*p);let d="",s=0;
+  for(let k=0;k<n;k++){s+=preds[k];d+=(k?"L":"M")+X(k).toFixed(1)+" "+Y(s/(k+1)).toFixed(1)}
+  fsvg.innerHTML=`<line x1="${p}" x2="${W-p}" y1="${Y(50)}" y2="${Y(50)}" stroke="#ffc928" stroke-width="2" stroke-dasharray="5 4"/><text x="${W-p}" y="${Y(50)-6}" font-size="12" text-anchor="end" fill="currentColor">정답 50</text>
+  ${preds.slice(0,n).map((v,k)=>`<circle cx="${X(k)}" cy="${Y(v)}" r="4" fill="currentColor" opacity=".3"/>`).join("")}
+  <path d="${d}" fill="none" stroke="#5b3fd6" stroke-width="3"/>`;
+  $("ntv").textContent=n;$("lastv").textContent=preds[n-1].toFixed(1);$("avgv").textContent=(s/n).toFixed(1)};
+grow();new ResizeObserver(drawForest).observe(fsvg);$("nt").oninput=drawForest;$("regrow").onclick=()=>{grow();drawForest()};
+
+/* AdaBoost */
+const aw={A:.1,B:.1,C:.3,D:.2,E:.3};let wrong=new Set(["A","B"]);
+const drawAda=()=>{$("adacells").innerHTML=Object.keys(aw).map(n=>`<button class="cell${wrong.has(n)?" wrong":""}" data-n="${n}" aria-pressed="${wrong.has(n)}">${n} · ${aw[n]}${wrong.has(n)?" ✗":""}</button>`).join("");
+  const e=[...wrong].reduce((s,n)=>s+aw[n],0);$("plainv").textContent=`${wrong.size}/5 = ${(wrong.size/5).toFixed(1)}`;$("wv").textContent=e.toFixed(1);
+  $("alphav").textContent=e<=0?"아주 큼":e>=1?"아주 작음":(0.5*Math.log((1-e)/e)).toFixed(2);
+  $("adacells").querySelectorAll(".cell").forEach(b=>b.onclick=()=>{const n=b.dataset.n;wrong.has(n)?wrong.delete(n):wrong.add(n);drawAda()})};
+document.querySelectorAll("[data-ada]").forEach(b=>b.onclick=()=>{wrong=new Set(b.dataset.ada.split("").filter(Boolean));drawAda()});drawAda();
+
+/* OOF */
+let round=0;const F=["A","B","C","D","E"];
+const drawOof=()=>{$("folds").innerHTML=F.map((f,k)=>`<div class="fold${round>0&&k===round-1?" test":""}">${f}<small>${round===0?"20개":k===round-1?"예측":"학습"}</small></div>`).join("");
+  $("oofrows").innerHTML=F.map((f,k)=>`<tr><td>${f}</td><td>${k<round?`✓ ${F.filter((_,j)=>j!==k).join("")}로 배운 모델이 예측`:"-"}</td></tr>`).join("");
+  $("oofmsg").textContent=round===0?"훈련 데이터 100개를 20개씩 5조각으로 나눴어요.":round<5?`라운드 ${round}: ${F[round-1]}를 빼고 80개로 학습 → ${F[round-1]} 20개를 예측.`:"끝! 100개 모두 '안 보고 푼' 예측이 생겼어요. 이게 메타 모델의 X입니다.";
+  $("oofnext").disabled=round>=5};
+$("oofnext").onclick=()=>{if(round<5)round++;drawOof()};$("oofreset").onclick=()=>{round=0;drawOof()};drawOof();
+/* 다수결 계산기 */
+const C=(n,k)=>{let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return r};
+const vote=()=>{const p=+$("vp").value,n=+$("vn").value;let m=0;for(let k=Math.ceil(n/2);k<=n;k++)m+=C(n,k)*p**k*(1-p)**(n-k);
+ $("vpv").textContent=Math.round(p*100)+"%";$("vnv").textContent=n;$("v1").textContent=Math.round(p*100)+"%";$("vm").textContent=(m*100).toFixed(1)+"%";$("vs").textContent=Math.round(p*100)+"%";
+ $("vmsg").textContent=p>.5?(n>1?`독립적으로 다르게 틀리면 ${n}개 다수결이 혼자보다 ${((m-p)*100).toFixed(1)}%p 더 잘 맞혀요. 똑같이 틀리면 그대로예요.`:"모델이 하나면 다수결도 그냥 그 모델이에요."):p<.5?"찍기보다 못한 모델은 모을수록 더 나빠져요!":"딱 50%면 아무리 모아도 50%. 동전 던지기를 여러 번 해도 동전이에요."};
+$("vp").oninput=vote;$("vn").oninput=vote;vote();
+/* 분산 계산기 */
+const vc=()=>{const n=+$("cn").value,r=+$("cr").value,v=r*100+(1-r)*100/n;$("cnv").textContent=n;$("crv").textContent=r.toFixed(2);$("cv").textContent=v.toFixed(1);$("cf").textContent=(r*100).toFixed(0);$("cm").style.width=v+"%"};
+$("cn").oninput=vc;$("cr").oninput=vc;vc();
+}
+</script>
+</body>
+</html>
