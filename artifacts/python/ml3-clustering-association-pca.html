@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ML 3 놀이터</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 옆자리 친구가 화이트보드에 그려가며 설명해주는 톤. 짧고, 장난스럽고, 정확하게.
+   IDEA: ML 1 놀이터와 같은 건축가 작업 노트 — 콘크리트 판, 정확한 도면, 안전 노랑 하나.
+   PICTURE: 첫 화면은 버튼을 눌러 한 단계씩 굴리는 K-means 판. 섹션마다 만져보는 장치 하나씩.
+   COLOUR and TYPE: 흰 바탕, 먹색, 콘크리트 #d8d8d4, 안전 노랑 #ffe600. 군집 색은 노랑·빨강·파랑·주황·보라. Hanken Grotesk + Noto Sans KR.
+   LAYOUT: 좁은 글 칸 + 넓은 장치. 600px 아래에선 제목, 장치, 컨트롤 순. 끝은 계산 세뇌방과 큰 퀴즈 판. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ededea);--mute:light-dark(#5d5d58,#a5a5a0);--con:light-dark(#d8d8d4,#3a3a37);--con2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#111;--line:light-dark(#111,#ededea);--ok:light-dark(#0b6b3a,#2f9e63);--bad:light-dark(#b3261e,#d9473d);--red:#ff3b30;--blue:#2f6fdf}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.65 "Hanken Grotesk","Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-family:ui-monospace,Menlo,monospace;font-size:.92em;background:var(--con2);padding:1px 5px;border-radius:4px}
+pre{background:var(--con2);border:1.5px solid var(--line);padding:12px 14px;font:14px/1.6 ui-monospace,Menlo,monospace;margin:10px 0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 10px;font-weight:800;text-wrap:balance;letter-spacing:-.01em}
+h2{font-size:clamp(28px,3.6vw,40px);line-height:1.1;margin:0 0 8px;font-weight:800;text-wrap:balance}
+h3{font-size:19px;margin:22px 0 6px;font-weight:700}
+p{margin:0 0 12px;max-width:68ch}.mute{color:var(--mute)}.small{font-size:14px}
+.hl{background:var(--y);color:var(--yi);padding:0 4px;border-radius:2px}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-areas:"intro fig" "ctl fig";grid-template-rows:auto 1fr;column-gap:clamp(20px,3vw,44px);row-gap:6px;align-items:start}.hero .intro{grid-area:intro}.hero .ctl{grid-area:ctl}.hero .fig{grid-area:fig;align-self:stretch;min-height:440px;background:var(--con2);border:1.5px solid var(--line)}
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-block:1.5px solid var(--line);background:var(--bg);white-space:nowrap}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:999px;font-weight:600;font-size:15px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--con)}
+nav.scroll a.q{background:var(--y);color:var(--yi)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+section.band:nth-of-type(even){background:var(--con2)}
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,44px);align-items:start}
+.panel{background:var(--bg);border:1.5px solid var(--line);padding:16px}
+section.band:nth-of-type(odd) .panel{background:var(--con2)}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:12px 0}
+label{font-weight:600;font-size:15px}
+input[type=range]{width:min(260px,100%);accent-color:#111;height:44px}
+input[type=text],input[type=number]{font:16px inherit;font-family:inherit;padding:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;width:min(220px,100%)}
+button{font:600 15px/1.1 inherit;font-family:inherit;min-height:44px;padding:10px 16px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;cursor:pointer}
+button:hover{background:var(--con)}button.on,button.pri{background:var(--ink);color:var(--bg)}
+button.yel{background:var(--y);color:var(--yi);border-color:#111}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.big{font-size:clamp(28px,4vw,42px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+.readout{border-left:6px solid var(--y);padding:8px 14px;margin:10px 0;background:var(--bg)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}
+.card{border:1.5px solid var(--line);padding:14px;background:var(--bg)}
+.card>b:first-child{display:block;font-size:17px;margin-bottom:4px}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0}
+th,td{border-bottom:1px solid var(--con);padding:8px 10px;text-align:left}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+th{font-weight:700;border-bottom:1.5px solid var(--line)}
+.bar{height:22px;background:var(--con);border:1.5px solid var(--line);position:relative}.bar i{position:absolute;inset:0 auto 0 0;background:var(--y);transition:width .25s}
+.rank{display:grid;grid-template-columns:4.5em minmax(0,1fr) 4.2em;gap:6px 10px;align-items:center;font-size:14px;margin-top:6px;font-variant-numeric:tabular-nums}.rank .bar{height:16px}.rank .n{text-align:right}.rank .best{font-weight:800}
+.calc{font:15px/1.8 ui-monospace,Menlo,monospace;background:var(--bg);border:1.5px solid var(--line);padding:10px 14px;margin:10px 0;overflow-x:auto;white-space:pre-wrap}
+.calc b{background:var(--y);color:#111;padding:0 3px}
+.tip{font-size:14px;color:var(--mute);border-top:1px dashed var(--mute);padding-top:8px;margin-top:12px}
+.why{border:1.5px dashed var(--line);padding:12px 14px;margin:14px 0;background:var(--bg)}
+.why>b:first-child{display:block;margin-bottom:4px}
+/* receipts */
+.rcpts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.rc{border:1.5px solid var(--line);padding:10px;background:var(--bg);border-radius:2px 2px 0 0;position:relative}
+.rc::after{content:"";position:absolute;left:-1.5px;right:-1.5px;bottom:-8px;height:8px;background:linear-gradient(-45deg,transparent 4px,var(--line) 0) 0 0/8px 8px,linear-gradient(45deg,transparent 4px,var(--line) 0) 0 0/8px 8px;opacity:.9}
+.rc.both{background:var(--y);color:#111}.rc.xonly{background:var(--con)}
+.rc b{display:block;font-size:13px;margin-bottom:6px}
+.rc .chip{display:inline-block;min-height:34px;padding:5px 10px;margin:2px;border-radius:999px;font-size:14px;border:1.5px solid currentColor;background:transparent;color:inherit}
+.rc .chip.on{background:#111;color:#fff;border-color:#111}
+.rc.both .chip.on{background:#111}
+.pick button.on{background:var(--ink);color:var(--bg)}
+.lattice{display:grid;gap:10px;margin:12px 0}
+.lv{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lv>span:first-child{width:4.6em;font-weight:700;font-size:14px}
+.set{border:1.5px solid var(--line);padding:5px 10px;font-size:14px;border-radius:6px;background:var(--bg)}
+.set.f{background:var(--y);color:#111}.set.x{opacity:.45;text-decoration:line-through}.set.p{border-style:dashed;opacity:.45}
+.flip{cursor:pointer;text-align:left;border-radius:4px;display:block;width:100%;min-height:96px}
+.flip .back{display:none}.flip.open .back{display:block}.flip.open .front{display:none}
+.chk{font-weight:800}.chk.good{color:var(--ok)}.chk.bad{color:var(--bad)}
+/* quiz */
+#quiz{background:var(--ink)!important;color:var(--bg)}
+#quiz .mute{color:light-dark(#b5b5b0,#5d5d58)}
+.qbox{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);padding:clamp(16px,3vw,32px);max-width:860px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+#quiz .chips button{background:transparent;color:var(--bg);border-color:var(--bg)}
+#quiz .chips button.on{background:var(--y);color:#111;border-color:var(--y)}
+.qhead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-bottom:8px}
+.prog{height:8px;background:var(--con);margin-bottom:18px}.prog i{display:block;height:100%;background:var(--y);transition:width .3s}
+.qq{font-size:clamp(19px,2.4vw,23px);font-weight:700;line-height:1.4;margin:0 0 16px}
+.opts{display:grid;gap:10px}
+.opt{text-align:left;border-radius:10px;padding:14px 16px;line-height:1.45;font-weight:500;min-height:52px}
+.opt.right{background:var(--ok);color:#fff;border-color:var(--ok)}
+.opt.wrong{background:var(--bad);color:#fff;border-color:var(--bad)}
+.expl{margin-top:14px;padding:12px 14px;background:var(--con2);border-left:6px solid var(--y);display:none}
+.expl.show{display:block}
+.qnav{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.score{font-size:clamp(48px,8vw,80px);font-weight:800;line-height:1}
+.review li{margin-bottom:10px}
+.speed{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:14px}
+.speed button{min-height:64px;font-size:18px;border-radius:12px}
+.flash{font-size:clamp(20px,2.8vw,28px);font-weight:800;min-height:3em;display:flex;align-items:center;line-height:1.35}
+footer{padding:28px max(5vw,16px);font-size:14px;color:var(--mute)}
+@media(max-width:760px){.hero,.two{grid-template-columns:minmax(0,1fr)}.hero{grid-template-areas:"intro" "fig" "ctl";grid-template-rows:auto}.hero .fig{min-height:360px}}
+@media(max-width:600px){table{font-size:13px}.calc{font-size:13.5px}}
+</style>
+</head>
+<body>
+
+<header class="band wrap" style="padding-bottom:20px">
+  <p class="mute small" style="margin-bottom:6px">Data Science Lv1 · ML 3 · Clustering · Association Rule · PCA</p>
+  <h1>머신러닝 3강, 정답지 없이 패턴 찾기</h1>
+  <p>오늘 세 주인공은 모두 <span class="hl">정답(레이블) 없이 데이터 안에서 구조를 찾는</span> 비지도 학습이에요. 비슷한 것끼리 묶고(군집화), 같이 나오는 것끼리 엮고(연관 규칙), 겹치는 정보를 접어서 줄이기(PCA). 직접 굴려보고, 계산 세뇌방에서 손에 익히고, 퀴즈 151문제 + OX 30문제로 마무리해요.</p>
+</header>
+
+<div class="band wrap" style="padding-top:0">
+  <div class="hero">
+    <div class="intro">
+      <h2 style="font-size:28px">K-means 판</h2>
+      <p>버튼을 <b>위에서부터 순서대로</b> 눌러 보세요. 다이아몬드(◆)가 중심점(Centroid)이에요. 점을 배정하고 → 중심을 평균 자리로 옮기고 → 또 배정하고… 중심점이 더 안 움직이면 끝이에요. 판을 <b>클릭(탭)</b>하면 점이 추가돼요.</p>
+    </div>
+    <div class="ctl">
+      <div class="ctrl" id="kBtns" aria-label="K 고르기"><b>① K =</b></div>
+      <div class="ctrl">
+        <button id="hInitR">② 중심점 랜덤으로</button><button id="hInitP">② k-means++로</button>
+      </div>
+      <div class="ctrl">
+        <button id="hAssign" class="yel">③ 가까운 중심점에 배정</button><button id="hUpdate" class="yel">④ 중심점을 평균으로 이동</button>
+      </div>
+      <div class="ctrl"><button id="hAuto" class="pri">끝까지 자동 ▶</button><button id="hNew">새 데이터</button><button id="hReset">처음부터</button></div>
+      <div class="readout"><div id="hStep" class="big" style="font-size:26px">① K를 고르고 ②를 누르세요</div><div id="hInfo" class="small mute">반복 0회 · 이너셔 –</div></div>
+    </div>
+    <div class="fig" id="heroFig"><svg id="heroSvg" role="img" aria-label="K-means 산점도"></svg></div>
+  </div>
+</div>
+
+<nav class="scroll" aria-label="섹션">
+  <a href="#what">1. 군집화</a><a href="#mean">2. 중심점=평균</a><a href="#elbow">3. 엘보</a><a href="#sil">4. 실루엣</a><a href="#init">5. 시작점</a><a href="#use">6. 활용</a><a href="#basket">7. 장바구니</a><a href="#apriori">8. Apriori</a><a href="#dim">9. 차원</a><a href="#pca">10. PCA</a><a href="#drill">계산 세뇌방</a><a href="#quiz" class="q">퀴즈 181</a>
+</nav>
+
+<main>
+<section class="band" id="what"><div class="wrap two">
+  <div>
+    <h2>1. 군집화 = 성적표 없이 반 나누기</h2>
+    <p>분류(KNN, 트리)는 <b>정답이 적힌 성적표</b>를 보고 배웠어요. 군집화는 성적표가 없어요. 학생들 데이터만 보고 "얘네는 비슷하네" 하고 <b>스스로 묶어요</b>. 그래서 <span class="hl">비지도 학습</span>이에요.</p>
+    <p>비슷하다는 기준은 딱 하나, <b>거리(d)</b>. 데이터를 좌표 공간에 찍었을 때 가까우면 같은 팀, 멀면 다른 팀이에요.</p>
+    <div class="why"><b>그럼 몇 팀으로 나눌지는?</b>K-means에선 <b>사람이 K를 정해요.</b> 같은 데이터도 2팀으로 볼 수도, 3팀으로 볼 수도 있어요. 위 판에서 K만 바꿔서 다시 돌려 보세요. 어떤 K가 좋은지 고르는 법은 3, 4번에서 배워요.</div>
+  </div>
+  <div>
+    <div class="cards">
+      <div class="card"><b>분류 (지도)</b>정답 Y가 있음.<br>"이 메일은 스팸이다" 같은 정답으로 학습 → 새 메일에 이름표 붙이기.</div>
+      <div class="card"><b>군집화 (비지도)</b>정답 Y가 없음.<br>비슷한 것끼리 묶기만 함. 묶인 팀이 무슨 의미인지는 <b>사람이 해석</b>.</div>
+    </div>
+    <table>
+      <thead><tr><th></th><th>분류</th><th>군집화</th></tr></thead>
+      <tbody>
+        <tr><td>정답 레이블</td><td>있음</td><td>없음</td></tr>
+        <tr><td>결과</td><td>"스팸", "정상" 같은 정해진 이름</td><td>0, 1, 2 같은 그냥 번호표</td></tr>
+        <tr><td>평가</td><td>정확도, 재현율 …</td><td>이너셔, 실루엣 점수</td></tr>
+        <tr><td>예시</td><td>스팸 메일 거르기</td><td>고객 유형 나누기, 뉴스 토픽 묶기</td></tr>
+      </tbody>
+    </table>
+    <p class="small mute">번호표 0, 1, 2에는 순서나 크기 뜻이 없어요. 다시 돌리면 0과 2가 바뀌어 나올 수도 있어요.</p>
+  </div>
+</div></section>
+
+<section class="band" id="mean"><div class="wrap two">
+  <div>
+    <h2>2. 중심점 = 그냥 평균</h2>
+    <p>K-<b>means</b>의 means가 바로 <b>평균</b>이에요. ④단계에서 중심점을 옮길 자리는 "그 팀 점들의 x 평균, y 평균"이에요. 그게 다예요.</p>
+    <div class="calc">팀 점: (1, 2), (3, 4), (2, 6)
+
+x 평균 = (1 + 3 + 2) ÷ 3 = 6 ÷ 3 = <b>2</b>
+y 평균 = (2 + 4 + 6) ÷ 3 = 12 ÷ 3 = <b>4</b>
+
+새 중심점 = (2, 4)</div>
+    <p>왜 평균일까요? 평균 자리는 팀원들까지의 <b>거리 제곱 합이 가장 작아지는 곳</b>이거든요. 친구 셋이 만날 장소를 정할 때 다 같이 덜 걷는 한가운데를 고르는 것과 같아요.</p>
+    <p class="small mute">그래서 중심점이 실제 데이터 위에 있을 필요는 없어요. 빈 공간에 떨어져도 괜찮아요.</p>
+  </div>
+  <div class="panel">
+    <h3 style="margin-top:0">한 줄 실험: 숫자를 바꾸면 중심점이 따라와요</h3>
+    <p class="small">팀원 세 명의 x값이에요. 바꿔 보세요.</p>
+    <div class="ctrl"><input id="m1" type="number" value="2" aria-label="첫째 값"><input id="m2" type="number" value="4" aria-label="둘째 값"><input id="m3" type="number" value="9" aria-label="셋째 값"></div>
+    <div class="fig" style="min-height:120px"><svg id="meanSvg" role="img" aria-label="수직선 위 평균"></svg></div>
+    <div class="calc" id="meanCalc"></div>
+  </div>
+</div></section>
+
+<section class="band" id="elbow"><div class="wrap two">
+  <div>
+    <h2>3. K 고르기 ① 엘보(팔꿈치)</h2>
+    <p><b>이너셔(Inertia)</b> = 각 점에서 자기 중심점까지 거리를 <b>제곱해서 전부 더한 값</b>. 팀이 얼마나 똘똘 뭉쳤는지(응집도) 보는 숫자고, 작을수록 촘촘해요.</p>
+    <div class="why"><b>편의점 비유</b>동네에 편의점을 K개 세워요. 이너셔는 "모든 집에서 가장 가까운 편의점까지 걷는 거리(제곱)의 합"이에요. 1개 → 2개로 늘리면 확 줄고, 3개도 꽤 줄지만, 어느 순간부터는 하나 더 세워도 거의 안 줄어요. <b>그 꺾이는 지점 = 팔꿈치(Elbow)</b>가 적당한 K예요.</div>
+    <p>함정: K를 데이터 개수만큼 늘리면 모든 점이 자기 혼자 팀이라 이너셔가 0이 돼요. 그러니 <b>"이너셔가 제일 작은 K"를 고르는 게 아니라 "더 늘려도 별 이득 없는 K"</b>를 골라요.</p>
+  </div>
+  <div class="panel">
+    <h3 style="margin-top:0">위 K-means 판의 데이터로 그린 엘보 그래프</h3>
+    <p class="small mute">맨 위 판에서 "새 데이터"를 누르면 이 그래프도 바뀌어요.</p>
+    <div class="fig" style="min-height:280px"><svg id="elbowSvg" role="img" aria-label="K별 이너셔 꺾은선"></svg></div>
+    <div class="readout" id="elbowOut"></div>
+  </div>
+</div></section>
+
+<section class="band" id="sil"><div class="wrap two">
+  <div>
+    <h2>4. K 고르기 ② 실루엣 점수</h2>
+    <p>엘보는 "우리 팀이 뭉쳤나"만 봐요. 실루엣은 하나 더, <b>"옆 팀과 떨어져 있나"</b>까지 봐요.</p>
+    <div class="calc">a = 우리 반 친구들과의 평균 거리   (①)
+b = 가장 가까운 옆 반과의 평균 거리 (min(②, ③))
+
+s = (b − a) ÷ max(a, b)</div>
+    <div class="why"><b>왜 b − a?</b>옆 반은 멀고(b 큼) 우리 반은 가까우면(a 작음) b − a가 크게 나와요. 반대로 옆 반이 더 가까우면 음수가 돼요.</div>
+    <div class="why"><b>왜 max(a, b)로 나눠?</b>b − a만 쓰면 단위(cm냐 km냐)에 따라 숫자 크기가 제멋대로예요. 둘 중 큰 값으로 나누면 항상 <b>−1 ~ 1</b> 사이의 "비율"이 돼서 어떤 데이터든 비교할 수 있어요. 정확도를 전체 개수로 나누는 것과 같은 이유예요.</div>
+    <table>
+      <tbody>
+        <tr><td><b>1에 가까움</b></td><td>우리 반엔 딱 붙고 옆 반과는 멂 → 잘 나뉨</td></tr>
+        <tr><td><b>0 근처</b></td><td>a ≈ b, 두 반 경계에 걸쳐 있음</td></tr>
+        <tr><td><b>음수</b></td><td>옆 반이 더 가까움 → 반을 잘못 배정받았을 수도</td></tr>
+      </tbody>
+    </table>
+    <p>모든 점의 s를 구해서 <b>평균</b> → 평균이 1에 가장 가까운 K가 최적의 K. 단, 모든 점 쌍의 거리를 재야 해서 데이터가 커지면 <b>느려요</b>.</p>
+  </div>
+  <div>
+    <div class="panel">
+      <h3 style="margin-top:0">점을 하나 눌러 보세요</h3>
+      <p class="small">실선 = 우리 반 친구들(a), 빨간 점선 = 가장 가까운 옆 반(b). "다른 반으로 보내기"로 일부러 잘못 배정하면 s가 음수가 되는 걸 볼 수 있어요.</p>
+      <div class="fig" style="min-height:360px"><svg id="silSvg" role="img" aria-label="실루엣 계산 산점도"></svg></div>
+      <div class="ctrl"><button id="silMove">이 점 다른 반으로 보내기</button><button id="silReset">원래대로</button></div>
+      <div class="calc" id="silCalc"></div>
+    </div>
+    <div class="panel" style="margin-top:14px">
+      <h3 style="margin-top:0">맨 위 판 데이터의 K별 실루엣 평균</h3>
+      <div id="silBars"></div>
+      <p class="small mute" id="silBest"></p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="init"><div class="wrap two">
+  <div>
+    <h2>5. 시작 중심점은 어디에?</h2>
+    <div class="cards">
+      <div class="card"><b>Random Select</b>데이터 중 아무거나 K개를 중심점으로. 간단하고 빠르지만, 운 나쁘면 중심점 두 개가 한 덩어리에 같이 떨어져서 <b>결과가 불안정</b>해요.</div>
+      <div class="card"><b>K-means++</b>첫 중심점만 무작위. 그다음부터는 <b>이미 뽑힌 중심점들에서 먼 점</b>을 골라요. 중심점끼리 서로 멀리 퍼지니까 결과가 더 안정적이에요.</div>
+    </div>
+    <p class="small"><b>정확히 말하면</b> 슬라이드는 "가장 먼 점"이라고 줄여 썼는데, 실제 k-means++는 <b>멀수록 뽑힐 확률이 커지는</b> 방식(거리 제곱에 비례하는 확률)이에요. "무조건 가장 먼 점"이면 동떨어진 이상치 하나가 중심점으로 뽑혀 버리거든요.</p>
+    <pre>kmeans = KMeans(n_clusters=3, init='k-means++', random_state=42)
+kmeans = KMeans(n_clusters=3, init='random', random_state=42)</pre>
+    <p class="small mute"><code>random_state=42</code>는 랜덤을 고정해서 매번 같은 결과가 나오게 하는 장치예요. 사이킷런의 기본값은 <code>init='k-means++'</code>예요.</p>
+  </div>
+  <div class="panel">
+    <h3 style="margin-top:0">대결: 30번씩 돌려보기</h3>
+    <p class="small">덩어리 6개짜리 데이터에 K=6으로 각각 30번 돌려요. 가장 좋은 결과(이너셔 최소)에 가깝게 도착하면 "성공"이에요.</p>
+    <div class="fig" style="min-height:220px"><svg id="initSvg" role="img" aria-label="덩어리 6개 데이터"></svg></div>
+    <div class="ctrl"><button id="initRun" class="yel">30번씩 돌리기</button></div>
+    <div id="initOut"></div>
+  </div>
+</div></section>
+
+<section class="band" id="use"><div class="wrap two">
+  <div>
+    <h2>6. 묶었으면 이름을 붙여야</h2>
+    <p>군집화가 주는 건 번호표뿐이에요. <b>그 번호가 무슨 뜻인지는 분석가가 찾아야</b> 해요. 원래 데이터에 번호를 붙이고, 번호별로 평균을 비교하는 게 첫걸음이에요.</p>
+    <pre>iris_df = pd.DataFrame(X, columns=iris.feature_names)
+iris_df['Cluster_ID'] = y_kmeans      # 번호표 열 붙이기
+iris_df.groupby('Cluster_ID').mean()  # 팀별 평균 비교</pre>
+    <h3>과제: Mall_Customers</h3>
+    <table>
+      <tbody>
+        <tr><td><code>CustomerID</code></td><td>고객 번호. <b>군집에 넣으면 안 돼요</b>(그냥 순번이라 거리를 망침)</td></tr>
+        <tr><td><code>Gender</code></td><td>Male / Female. 글자라서 숫자로 바꾸거나 빼야 해요</td></tr>
+        <tr><td><code>Age</code></td><td>나이</td></tr>
+        <tr><td><code>Annual Income (k$)</code></td><td>연 소득, 천 달러 단위</td></tr>
+        <tr><td><code>Spending Score (1-100)</code></td><td>소비 점수. 높을수록 많이 씀</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div>
+    <h3 style="margin-top:0">소득 × 소비 점수로 묶으면 흔히 나오는 5팀</h3>
+    <p class="small mute">이 데이터로 K=5를 돌렸을 때 자주 보이는 모양을 예시로 정리했어요. 실제 숫자는 과제에서 직접 확인하세요.</p>
+    <div class="cards">
+      <div class="card"><b>고소득 · 고소비</b>VIP. 신상품, 프리미엄 혜택 먼저 알리기.</div>
+      <div class="card"><b>고소득 · 저소비</b>돈은 있는데 안 씀. 왜 안 사는지 알아볼 대상.</div>
+      <div class="card"><b>중간 · 중간</b>가장 큰 무리. 무난한 정기 프로모션.</div>
+      <div class="card"><b>저소득 · 고소비</b>할인·적립에 반응이 좋을 수 있음.</div>
+      <div class="card"><b>저소득 · 저소비</b>필수품 위주. 마케팅 비용은 적게.</div>
+    </div>
+    <div class="why"><b>잊지 말기: 스케일링</b>나이(20~70)와 소득(15~137) 같이 범위가 다른 변수를 그대로 넣으면 범위가 큰 쪽이 거리를 독차지해요. 거리로 묶는 모델이라 StandardScaler 같은 스케일링을 먼저 하는 게 보통이에요.</div>
+    <p class="small">더 배울 것(Clustering 2): <b>계층적 군집</b>(가까운 것끼리 차근차근 합쳐 나가는 족보 방식), <b>DBSCAN</b>(밀도로 묶어서 초승달·고리 모양도 찾음, K를 미리 안 정함).</p>
+  </div>
+</div></section>
+
+<section class="band" id="basket"><div class="wrap">
+  <h2>7. 장바구니 분석: "A를 사면 B도 산다"</h2>
+  <div class="two">
+    <div>
+      <p>연관 규칙은 <b>If X → Y</b> 모양의 규칙을 찾아요. 앞(X)은 <b>조건 상품</b>, 뒤(Y)는 <b>결과 상품</b>. 유명한 예가 "기저귀 사는 손님이 맥주도 산다 → 가까이 진열"이에요(이야기가 반쯤 전설이긴 해요).</p>
+      <p>숫자 세 개만 기억하면 끝이에요. 핵심은 <b>"누구 중에서?"(분모)</b>예요.</p>
+      <div class="why"><b>지지도 Support = 전체 영수증 중에서</b>X와 Y가 같이 든 영수증 수 ÷ 전체 영수증 수<br>→ 이 조합이 얼마나 <b>자주</b> 나오나. 분모가 전체니까 "전체 중 몇 %".</div>
+      <div class="why"><b>신뢰도 Confidence = X 산 영수증 중에서</b>X와 Y가 같이 든 영수증 수 ÷ X가 든 영수증 수<br>→ X를 산 사람만 남기고 보면 Y도 산 비율. 그래서 분모가 X예요.</div>
+      <div class="why"><b>향상도 Lift = 원래보다 몇 배?</b>신뢰도 ÷ Y의 지지도<br>→ "X를 샀을 때 Y 살 확률"을 "그냥 Y 살 확률"과 비교. 1보다 크면 X가 Y를 <b>끌어올림</b>, 1이면 상관없음, 1보다 작으면 오히려 <b>덜 삼</b>.</div>
+      <p class="small">신뢰도만 보면 속아요. 빵은 원래 80%가 사는 인기 상품이라, "우유 산 사람의 75%가 빵도 산다"는 사실 평소(80%)보다 낮은 거예요. 그걸 잡아내는 게 향상도예요.</p>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">영수증을 직접 고쳐 보세요</h3>
+      <p class="small">상품을 누르면 넣고 뺄 수 있어요. 노랑 = X와 Y 둘 다, 회색 = X만.</p>
+      <div class="ctrl pick" id="pickX"><b>X(조건)</b></div>
+      <div class="ctrl pick" id="pickY"><b>Y(결과)</b></div>
+      <div class="rcpts" id="rcpts"></div>
+      <div class="calc" id="bCalc"></div>
+      <div class="ctrl"><button id="bReset">슬라이드 원래 영수증으로</button><button id="bAdd">영수증 추가</button><button id="bDel">마지막 영수증 빼기</button></div>
+    </div>
+  </div>
+  <h3>슬라이드 예제 손으로 풀기</h3>
+  <div class="cards">
+    <div class="card"><b>지지도</b>전체 100건 중 20건에서 빵과 버터를 같이 삼<br><code>20 ÷ 100 = 0.2</code></div>
+    <div class="card"><b>신뢰도</b>빵을 산 20건 중 15건에서 버터도 삼<br><code>15 ÷ 20 = 0.75</code></div>
+    <div class="card"><b>향상도</b>빵→버터 신뢰도 0.75, 버터 지지도 0.4<br><code>0.75 ÷ 0.4 = 1.875</code> → 빵 사면 버터를 평소의 1.875배로 삼</div>
+  </div>
+  <p class="small mute">지지도와 향상도는 X→Y와 Y→X가 똑같아요. 신뢰도만 분모(X냐 Y냐)가 달라서 방향에 따라 달라질 수 있어요.</p>
+</div></section>
+
+<section class="band" id="apriori"><div class="wrap two">
+  <div>
+    <h2>8. 조합 폭발과 Apriori 가지치기</h2>
+    <p>상품이 N개면 만들 수 있는 묶음(부분집합)은 <b>2<sup>N</sup> − 1</b>개. 각 상품을 "넣는다/안 넣는다" 두 가지씩 고르니 2×2×…×2 = 2<sup>N</sup>, 거기서 아무것도 안 넣은 빈 묶음 하나를 빼요.</p>
+    <div class="panel">
+      <label for="nS">상품 수 N = <span id="nV">10</span></label><br>
+      <input id="nS" type="range" min="1" max="40" value="10">
+      <div class="big" id="nOut"></div>
+      <p class="small mute" id="nTime"></p>
+    </div>
+    <div class="why" style="margin-top:14px"><b>Apriori의 한 줄 핵심</b>작은 묶음이 드물면, 그걸 품은 큰 묶음은 더 드물다. 콜라가 영수증 1장에만 있으면 {콜라, 빵}은 많아야 1장이에요. <b>그러니 아예 세지도 않고 버려요.</b></div>
+    <p>순서: 1개짜리 지지도 계산 → 최소 지지도 못 넘는 건 버림 → 남은 것끼리 2개짜리 → 또 버림 → 3개짜리 … → 남은 빈발 항목집합으로 규칙 만들고 신뢰도 계산.</p>
+    <p class="small">텍스트에도 써요. <b>문장 한 줄 = 영수증 한 장, 단어 = 상품.</b> '피노키오'에서 같이 나오는 단어를 찾고, 바로 이어 나오는 두 단어(<b>바이그램</b>)도 세요.</p>
+  </div>
+  <div class="panel">
+    <h3 style="margin-top:0">가지치기 직접 보기</h3>
+    <p class="small">영수증 6장: {우유,빵,계란} {우유,빵} {빵,계란} {우유,계란} {우유,빵,계란} {콜라,빵}</p>
+    <label for="msS">최소 지지도 = 영수증 <span id="msV">2</span>장 이상</label><br>
+    <input id="msS" type="range" min="1" max="5" value="2">
+    <div class="lattice" id="lat"></div>
+    <p class="small"><span class="set f">노랑</span> 통과 <span class="set x">줄 그음</span> 세 봤는데 탈락 <span class="set p">점선</span> 세지도 않고 가지치기</p>
+    <div class="readout" id="latOut"></div>
+  </div>
+</div></section>
+
+<section class="band" id="dim"><div class="wrap two">
+  <div>
+    <h2>9. 차원 = 열(특성)의 개수</h2>
+    <p>ML에서 <b>차원</b>은 데이터 한 줄을 표현하는 <b>입력 특성의 개수</b>예요. 1,000행 × 10열이면 샘플 1,000개, 차원 10. <b>행이 늘어나는 건 차원이 아니라 샘플이 늘어나는 거예요.</b></p>
+    <table>
+      <thead><tr><th>집값 예측 특성</th><th class="n">차원</th></tr></thead>
+      <tbody><tr><td>면적</td><td class="n">1</td></tr><tr><td>면적, 방 개수</td><td class="n">2</td></tr><tr><td>면적, 방 개수, 건축 연도</td><td class="n">3</td></tr><tr><td>+ 역까지 거리</td><td class="n">4</td></tr></tbody>
+    </table>
+    <p class="small">차원이 늘어나는 때: 새 정보 수집(역까지 거리), 파생변수(x에 x² 추가), 원핫 인코딩(범주 하나가 열 여러 개로).</p>
+    <h3>이 변수, 넣을까 말까? (카드를 눌러 보세요)</h3>
+    <div class="cards" id="flips"></div>
+    <p class="small"><b>판단 기준 3개:</b> 효과(검증 데이터에서 좋아지나) · 안정성(훈련에서만 좋아지는 거 아닌가) · 비용(시간·메모리). 그리고 <b>실제 예측하는 순간에도 구할 수 있는 변수</b>여야 해요.</p>
+  </div>
+  <div>
+    <div class="panel">
+      <h3 style="margin-top:0">차원의 저주 체험</h3>
+      <p class="small">점 100개를 그대로 두고, 축마다 10칸씩 나눠요. 차원이 하나 늘 때마다 칸은 10배.</p>
+      <label for="dS">차원 = <span id="dV">1</span></label><br>
+      <input id="dS" type="range" min="1" max="6" value="1">
+      <div class="big" id="dOut"></div>
+      <div class="bar" style="margin:10px 0"><i id="dBar" style="width:0"></i></div>
+      <p class="small" id="dTxt"></p>
+    </div>
+    <h3>늘어나는 걸 막거나 줄이는 3가지</h3>
+    <table>
+      <thead><tr><th>방법</th><th>설명</th><th>예시</th></tr></thead>
+      <tbody>
+        <tr><td>특성 선택</td><td>기존 열 중 필요한 것만 <b>고르기</b></td><td>중복·쓸모없는 열 삭제</td></tr>
+        <tr><td>특성 추출</td><td>여러 열을 <b>섞어서</b> 더 적은 새 열 만들기</td><td><b>PCA</b></td></tr>
+        <tr><td>파생변수 제한</td><td>모든 조합 말고 필요한 것만</td><td>모든 제곱항 대신 필요한 항만</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div></section>
+
+<section class="band" id="pca"><div class="wrap two">
+  <div>
+    <h2>10. PCA = 가장 잘 보이는 각도에서 찍기</h2>
+    <p>용수철이 대각선으로 흔들려요. 카메라를 어디 두면 움직임이 제일 잘 찍힐까요? <b>움직임(퍼짐)이 가장 큰 방향</b>을 정면으로 보는 자리죠. PCA는 데이터가 가장 넓게 퍼진 방향(분산이 가장 큰 방향)을 찾아 새 축 <b>PC1</b>으로 삼아요.</p>
+    <p>국어·영어 점수가 같이 오르내리면, 두 점수를 섞은 축 하나("전반적 실력")로 학생들 차이를 대부분 설명할 수 있어요. <b>2차원 → 1차원.</b></p>
+    <ul>
+      <li><b>PC1</b>: 분산이 가장 큰 방향</li>
+      <li><b>PC2</b>: PC1과 직각이면서, 남은 분산이 가장 큰 방향</li>
+      <li>뒤쪽 주성분(분산 작은 방향)을 버리면 차원 축소</li>
+    </ul>
+    <div class="why"><b>왜 분산 = 정보?</b>모든 학생이 70점이면(분산 0) 그 과목 점수로는 누가 누군지 구별이 안 돼요. 많이 퍼져 있어야 차이를 말해 줘요.</div>
+    <p class="small"><b>iris 실습 결과</b> Explained variance ratio = [0.7296, 0.2285] → PC1이 정보의 약 73%, PC2가 약 23%, 둘 합쳐 약 <b>95.8%</b>. 열 4개를 2개로 줄여도 정보 96%가 남는다는 뜻이에요.</p>
+  </div>
+  <div class="panel">
+    <h3 style="margin-top:0">축을 돌려서 PC1을 찾아보세요</h3>
+    <p class="small">학생 40명의 국어·영어 점수(예시 데이터). 축을 돌리면 각 점이 축 위로 그림자(노랑)를 떨어뜨려요. 그림자가 가장 넓게 퍼지는 각도가 PC1이에요.</p>
+    <div class="fig" style="min-height:320px"><svg id="pcaSvg" role="img" aria-label="PCA 축 돌리기"></svg></div>
+    <label for="aS">축 각도 = <span id="aV">0</span>°</label><br>
+    <input id="aS" type="range" min="0" max="179" value="0">
+    <div class="ctrl"><button id="pc1" class="yel">PC1 찾아줘</button><button id="pc2">PC2로</button><button id="pcFlat">1차원으로 접기</button></div>
+    <div class="readout"><div class="big" id="pcaPct" style="font-size:30px"></div><div class="bar"><i id="pcaBar" style="width:0"></i></div><div class="small mute" id="pcaTxt"></div></div>
+  </div>
+  <div style="grid-column:1/-1">
+    <table>
+      <thead><tr><th>PCA의 역할</th><th>의미</th></tr></thead>
+      <tbody>
+        <tr><td>정보 압축</td><td>여러 특성에 흩어진 변동을 적은 수의 주성분으로 요약</td></tr>
+        <tr><td>중복 완화</td><td>같이 움직이는 특성들(국어·영어)을 하나로 묶어 표현</td></tr>
+        <tr><td>계산 부담 감소</td><td>다음 모델에 넣는 열 수가 줄어듦</td></tr>
+        <tr><td>시각화</td><td>고차원 데이터를 2~3개 주성분으로 그림 그리기</td></tr>
+        <tr><td>잡음 감소 가능성</td><td>버린 방향에 잡음이 많았다면 일반화가 좋아질 수도</td></tr>
+      </tbody>
+    </table>
+    <div class="cards">
+      <div class="card"><b>주의 ① 스케일링 먼저</b>키(cm)와 연봉(원)을 그대로 넣으면 숫자 큰 연봉이 분산을 독차지해서 PC1 = 그냥 연봉이 돼요.</div>
+      <div class="card"><b>주의 ② 이름이 사라짐</b>PC1은 기존 열을 섞은 새 열이라 "면적"처럼 뜻이 딱 떨어지지 않아요. 해석이 어려워져요.</div>
+      <div class="card"><b>이상치 탐지에도</b>주성분으로 압축했다가 되돌렸을 때 원래 모습으로 잘 안 돌아오는 점 = 다른 점들과 패턴이 다른 이상치 후보.</div>
+    </div>
+    <p><b>한 줄 정리:</b> 특성 추가는 표현을 <b>풍부하게</b>, PCA는 변동을 <b>압축</b>. PCA의 목표는 정보 손실과 차원 축소 이득 사이의 <span class="hl">균형</span>을 찾는 것.</p>
+  </div>
+</div></section>
+
+<section class="band" id="drill"><div class="wrap two">
+  <div>
+    <h2>계산 세뇌방</h2>
+    <p>문제가 끝없이 새로 나와요. 답을 넣고 확인을 누르면 <b>풀이가 한 줄씩</b> 나와요. 소수는 둘째 자리까지 넣으면 돼요(예: 0.75). 중심점은 <code>2,4</code>처럼 쉼표로.</p>
+    <div class="chips" id="dChips"></div>
+    <div class="readout"><div class="big" id="dStreak" style="font-size:28px">연속 0개</div><div class="small mute" id="dTotal">맞힘 0 / 푼 문제 0</div></div>
+  </div>
+  <div class="panel">
+    <p class="small mute" id="dType"></p>
+    <div id="dQ" class="qq" style="white-space:pre-line"></div>
+    <div class="ctrl"><input id="dIn" type="text" inputmode="decimal" aria-label="답" placeholder="답"><button id="dChk" class="yel">확인</button><button id="dNext">다음 문제</button></div>
+    <div id="dRes"></div>
+  </div>
+</div></section>
+
+<section class="band" id="quiz"><div class="wrap">
+  <h2>퀴즈 151문제 + OX 스피드 30</h2>
+  <p class="mute">주제를 고르면 그 주제만, "전체"는 다 섞어서. 틀린 문제는 끝나고 다시 풀 수 있어요.</p>
+  <div class="chips" id="qChips"></div>
+  <div class="qbox" id="qBox"></div>
+  <h3 style="margin-top:36px">OX 스피드 라운드</h3>
+  <div class="qbox" id="oxBox"></div>
+</div></section>
+</main>
+
+<footer class="wrap">Data Science Lv1 · ML 3 (Clustering, Association, PCA) 강의 자료를 바탕으로 만든 연습장 · 다음 시간: Ensemble</footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const COLS=['#ffe600','#ff3b30','#2f6fdf','#ff9f1c','#9b5de5','#2ec4b6'];
+function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){let u=0,v=0;while(!u)u=r();while(!v)v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+const d2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2;
+const dist=(a,b)=>Math.sqrt(d2(a,b));
+function blobs(centers,n,sd,r){const p=[];centers.forEach(c=>{for(let i=0;i<n;i++)p.push([Math.min(97,Math.max(3,c[0]+gauss(r)*sd)),Math.min(97,Math.max(3,c[1]+gauss(r)*sd))])});return p}
+function assign(P,C){return P.map(p=>{let b=0,bd=Infinity;C.forEach((c,j)=>{const d=d2(p,c);if(d<bd){bd=d;b=j}});return b})}
+function update(P,L,C){return C.map((c,j)=>{let sx=0,sy=0,n=0;P.forEach((p,i)=>{if(L[i]===j){sx+=p[0];sy+=p[1];n++}});return n?[sx/n,sy/n]:c.slice()})}
+function inertia(P,L,C){let s=0;P.forEach((p,i)=>{s+=d2(p,C[L[i]])});return s}
+function initRandom(P,k,r){const idx=[];while(idx.length<k){const i=Math.floor(r()*P.length);if(!idx.includes(i))idx.push(i)}return idx.map(i=>P[i].slice())}
+function initPP(P,k,r){const C=[P[Math.floor(r()*P.length)].slice()];while(C.length<k){const D=P.map(p=>Math.min(...C.map(c=>d2(p,c))));const tot=D.reduce((a,b)=>a+b,0);let x=r()*tot,i=0;for(;i<P.length-1;i++){x-=D[i];if(x<=0)break}C.push(P[i].slice())}return C}
+function kmeans(P,k,mode,r){let C=mode==='pp'?initPP(P,k,r):initRandom(P,k,r),L=assign(P,C);for(let t=0;t<60;t++){const N=update(P,L,C);const L2=assign(P,N);C=N;if(L2.every((v,i)=>v===L[i])){L=L2;break}L=L2}return{C,L,I:inertia(P,L,C)}}
+function silhouette(P,L,k){let tot=0;P.forEach((p,i)=>{const sums=Array(k).fill(0),cnt=Array(k).fill(0);P.forEach((q,j)=>{if(i!==j){sums[L[j]]+=dist(p,q);cnt[L[j]]++}});if(!cnt[L[i]]){return}const a=sums[L[i]]/cnt[L[i]];let b=Infinity;for(let c=0;c<k;c++)if(c!==L[i]&&cnt[c])b=Math.min(b,sums[c]/cnt[c]);if(b===Infinity)return;tot+=(b-a)/Math.max(a,b)});return tot/P.length}
+const f1=x=>(Math.round(x*10)/10).toString();
+const f2=x=>(Math.round(x*100)/100).toString();
+const f3=x=>(Math.round(x*10000)/10000).toString();
+function mapper(svg,pad){const W=svg.clientWidth,H=svg.clientHeight;const s=Math.min(W,H)-2*pad;const ox=(W-s)/2,oy=(H-s)/2;return{W,H,x:v=>ox+v/100*s,y:v=>oy+(100-v)/100*s,inv:(px,py)=>[(px-ox)/s*100,100-(py-oy)/s*100]}}
+
+/* ---------- HERO ---------- */
+const H={P:[],k:3,C:null,prev:null,L:null,iter:0,done:false,timer:null,phase:'init'};
+let seed=7;
+function newData(first){const r=rng(first?7:++seed*977);const nb=first?3:2+Math.floor(r()*3);const cs=[];while(cs.length<nb){const c=[15+r()*70,15+r()*70];if(cs.every(o=>dist(o,c)>28))cs.push(c)}H.P=blobs(cs,first?22:18+Math.floor(r()*8),first?8:6+r()*4,r);resetHero();refreshStats()}
+function resetHero(){stopAuto();H.C=null;H.prev=null;H.L=null;H.iter=0;H.done=false;H.phase='init';msg('① K를 고르고 ②를 누르세요');drawHero()}
+function msg(t){$('hStep').textContent=t;$('hInfo').textContent='반복 '+H.iter+'회 · 이너셔 '+(H.C&&H.L?f1(inertia(H.P,H.L,H.C)):'–')+' · 점 '+H.P.length+'개'}
+function heroInit(mode){stopAuto();const r=rng(Date.now()%100000);H.C=mode==='pp'?initPP(H.P,H.k,r):initRandom(H.P,H.k,r);H.prev=null;H.L=null;H.iter=0;H.done=false;H.phase='assign';msg(mode==='pp'?'② k-means++: 서로 먼 자리에 중심점 '+H.k+'개':'② 랜덤으로 중심점 '+H.k+'개 놓음');drawHero()}
+function heroAssign(){if(!H.C){heroInit('pp');return false}const L2=assign(H.P,H.C);const same=H.L&&L2.every((v,i)=>v===H.L[i]);H.L=L2;H.phase='update';if(same&&H.iter>0){H.done=true;msg('⑤ 배정이 안 바뀌어요 → 끝!')}else msg('③ 각 점이 가장 가까운 ◆ 색으로');drawHero();return !H.done}
+function heroUpdate(){if(!H.L){heroAssign();return true}const N=update(H.P,H.L,H.C);const moved=Math.max(...N.map((c,j)=>dist(c,H.C[j])));H.prev=H.C;H.C=N;H.iter++;H.phase='assign';if(moved<1e-6){H.done=true;msg('⑤ 중심점이 더 안 움직여요 → 끝!')}else msg('④ ◆가 자기 팀 평균 자리로 '+f1(moved)+'만큼 이동');drawHero();return !H.done}
+function stopAuto(){if(H.timer){clearInterval(H.timer);H.timer=null;$('hAuto').textContent='끝까지 자동 ▶'}}
+function auto(){if(H.timer){stopAuto();return}if(!H.C)heroInit('pp');if(H.done){heroInit('pp')}$('hAuto').textContent='멈춤 ■';H.timer=setInterval(()=>{const go=H.phase==='assign'?heroAssign():heroUpdate();if(!go||H.done)stopAuto()},matchMedia('(prefers-reduced-motion: reduce)').matches?150:650)}
+function drawHero(){const s=$('heroSvg');const m=mapper(s,18);let h='';
+ if(H.L&&H.C&&H.phase==='update')H.P.forEach((p,i)=>{const c=H.C[H.L[i]];h+=`<line x1="${m.x(p[0])}" y1="${m.y(p[1])}" x2="${m.x(c[0])}" y2="${m.y(c[1])}" stroke="${COLS[H.L[i]]}" stroke-width="1.2" opacity=".7"/>`});
+ H.P.forEach((p,i)=>{const f=H.L?COLS[H.L[i]]:'var(--con)';h+=`<circle cx="${m.x(p[0])}" cy="${m.y(p[1])}" r="6" fill="${f}" stroke="var(--line)" stroke-width="1.3"/>`});
+ if(H.prev&&H.C)H.C.forEach((c,j)=>{const p=H.prev[j];h+=`<line x1="${m.x(p[0])}" y1="${m.y(p[1])}" x2="${m.x(c[0])}" y2="${m.y(c[1])}" stroke="var(--line)" stroke-width="2" stroke-dasharray="5 4"/><circle cx="${m.x(p[0])}" cy="${m.y(p[1])}" r="4" fill="none" stroke="var(--line)"/>`});
+ if(H.C)H.C.forEach((c,j)=>{const x=m.x(c[0]),y=m.y(c[1]);h+=`<rect x="${x-10}" y="${y-10}" width="20" height="20" transform="rotate(45 ${x} ${y})" fill="${COLS[j]}" stroke="var(--line)" stroke-width="3"/>`});
+ s.innerHTML=h}
+$('kBtns').innerHTML+= [2,3,4,5,6].map(k=>`<button data-k="${k}" class="${k===3?'on':''}">${k}</button>`).join('');
+$('kBtns').addEventListener('click',e=>{const k=+e.target.dataset.k;if(!k)return;H.k=k;[...$('kBtns').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',+b.dataset.k===k));resetHero();refreshStats()});
+$('hInitR').onclick=()=>heroInit('r');$('hInitP').onclick=()=>heroInit('pp');
+$('hAssign').onclick=()=>{stopAuto();heroAssign()};$('hUpdate').onclick=()=>{stopAuto();heroUpdate()};
+$('hAuto').onclick=auto;$('hNew').onclick=()=>newData(false);$('hReset').onclick=resetHero;
+$('heroSvg').addEventListener('click',e=>{const s=$('heroSvg'),b=s.getBoundingClientRect(),m=mapper(s,18);const p=m.inv(e.clientX-b.left,e.clientY-b.top);if(p[0]<0||p[0]>100||p[1]<0||p[1]>100)return;H.P.push(p);if(H.L){H.L.push(assign([p],H.C)[0]);H.done=false;msg('점 추가! ③④를 다시 눌러 보세요')}else drawHero();drawHero();clearTimeout(H.st);H.st=setTimeout(refreshStats,400)});
+const heroRO=new ResizeObserver(drawHero);heroRO.observe($('heroSvg'));
+
+/* ---------- MEAN ---------- */
+function drawMean(){const v=[+$('m1').value||0,+$('m2').value||0,+$('m3').value||0];const mean=(v[0]+v[1]+v[2])/3;const s=$('meanSvg'),W=s.clientWidth,H2=s.clientHeight;const lo=Math.min(...v,0)-1,hi=Math.max(...v,10)+1;const X=x=>20+(x-lo)/(hi-lo)*(W-40);const y=H2/2;let h=`<line x1="20" y1="${y}" x2="${W-20}" y2="${y}" stroke="var(--line)" stroke-width="1.5"/>`;v.forEach(x=>{h+=`<circle cx="${X(x)}" cy="${y}" r="8" fill="#ffe600" stroke="var(--line)" stroke-width="1.5"/><text x="${X(x)}" y="${y-16}" text-anchor="middle" font-size="13" fill="var(--ink)">${f2(x)}</text>`});const mx=X(mean);h+=`<rect x="${mx-9}" y="${y-9}" width="18" height="18" transform="rotate(45 ${mx} ${y})" fill="#ff3b30" stroke="var(--line)" stroke-width="2.5"/><text x="${mx}" y="${y+32}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">중심 ${f2(mean)}</text>`;s.innerHTML=h;
+ const sq=v.map(x=>(x-mean)**2);$('meanCalc').innerHTML=`평균 = (${v.join(' + ')}) ÷ 3 = ${f2(v[0]+v[1]+v[2])} ÷ 3 = <b>${f2(mean)}</b>\n거리² 합 = ${v.map(x=>'('+x+'−'+f2(mean)+')²').join(' + ')}\n        = ${sq.map(f2).join(' + ')} = <b>${f2(sq[0]+sq[1]+sq[2])}</b>  ← 이게 이 팀의 이너셔`}
+['m1','m2','m3'].forEach(id=>$(id).addEventListener('input',drawMean));
+const meanRO=new ResizeObserver(drawMean);meanRO.observe($('meanSvg'));
+
+/* ---------- ELBOW + SIL BARS ---------- */
+let elbowData=[];
+function refreshStats(){const r=rng(12345);elbowData=[];for(let k=1;k<=8;k++){let best=null;for(let t=0;t<6;t++){const res=kmeans(H.P,Math.min(k,H.P.length),'pp',r);if(!best||res.I<best.I)best=res}elbowData.push({k,I:best.I,L:best.L})}drawElbow();
+ const rows=[];for(let k=2;k<=7;k++){const e=elbowData[k-1];rows.push({k,s:silhouette(H.P,e.L,k)})}const mx=Math.max(...rows.map(r=>r.s));
+ $('silBars').innerHTML='<div class="rank">'+rows.map(r=>`<span class="${r.s===mx?'best':''}">K = ${r.k}</span><div class="bar"><i style="width:${Math.max(0,r.s)*100}%"></i></div><span class="n ${r.s===mx?'best':''}">${f2(r.s)}</span>`).join('')+'</div>';
+ $('silBest').textContent='실루엣 평균이 가장 큰 K = '+rows.find(r=>r.s===mx).k+'. 엘보 그래프의 꺾이는 곳과 비교해 보세요.'}
+function elbowK(){const I1=elbowData[0].I||1,IL=elbowData[7].I/I1;let bk=2,bd=-Infinity;elbowData.forEach(e=>{if(e.k<2||e.k>7)return;const x=(e.k-1)/7,y=e.I/I1;const below=(1+(IL-1)*x)-y;if(below>bd){bd=below;bk=e.k}});return bk}
+function drawElbow(){const s=$('elbowSvg');if(!elbowData.length)return;const W=s.clientWidth,Hh=s.clientHeight;const L=46,R=14,T=14,B=38;const mx=elbowData[0].I||1;const X=k=>L+(k-1)/7*(W-L-R),Y=v=>T+(1-v/mx)*(Hh-T-B);const ek=elbowK();let h=`<line x1="${L}" y1="${Hh-B}" x2="${W-R}" y2="${Hh-B}" stroke="var(--line)"/><line x1="${L}" y1="${T}" x2="${L}" y2="${Hh-B}" stroke="var(--line)"/>`;
+ elbowData.forEach(e=>{h+=`<text x="${X(e.k)}" y="${Hh-B+20}" text-anchor="middle" font-size="13" fill="var(--ink)">${e.k}</text>`});
+ h+=`<text x="${(W+L)/2}" y="${Hh-4}" text-anchor="middle" font-size="13" fill="var(--mute)">K (클러스터 수)</text><text x="12" y="${T+4}" font-size="12" fill="var(--mute)" transform="rotate(90 12 ${T+4})">이너셔</text>`;
+ h+=`<polyline fill="none" stroke="var(--line)" stroke-width="2.5" points="${elbowData.map(e=>X(e.k)+','+Y(e.I)).join(' ')}"/>`;
+ elbowData.forEach(e=>{const isE=e.k===ek,isK=e.k===H.k;h+=`<circle cx="${X(e.k)}" cy="${Y(e.I)}" r="${isE?10:6}" fill="${isE?'#ffe600':'var(--bg)'}" stroke="${isK?'#ff3b30':'var(--line)'}" stroke-width="${isK?3.5:2}"/>`});
+ const ex=X(ek),ey=Y(elbowData[ek-1].I);h+=`<text x="${Math.min(ex+16,W-80)}" y="${ey-14}" font-size="14" font-weight="800" fill="var(--ink)">팔꿈치!</text>`;s.innerHTML=h;
+ const cur=elbowData[H.k-1];$('elbowOut').innerHTML=`노랑 = 꺾이는 곳(K=${ek}), 빨강 테두리 = 지금 맨 위 판의 K(${H.k}).<br><span class="small mute">K=1 이너셔 ${f1(elbowData[0].I)} → K=${H.k} 이너셔 ${f1(cur.I)} → K=8 이너셔 ${f1(elbowData[7].I)}</span>`}
+const elbowRO=new ResizeObserver(drawElbow);elbowRO.observe($('elbowSvg'));
+
+/* ---------- SILHOUETTE DEMO ---------- */
+const SP=[[15,20],[22,30],[17,38],[29,22],[26,33],[68,18],[78,25],[71,33],[83,16],[64,27],[44,70],[52,79],[39,81],[56,67],[48,88]];
+const SL0=[0,0,0,0,0,1,1,1,1,1,2,2,2,2,2];let SL=SL0.slice(),sel=1;
+function silDetail(i){const sums=[0,0,0],cnt=[0,0,0],lists=[[],[],[]];SP.forEach((q,j)=>{if(i!==j){const d=dist(SP[i],q);sums[SL[j]]+=d;cnt[SL[j]]++;lists[SL[j]].push(d)}});const me=SL[i];const a=cnt[me]?sums[me]/cnt[me]:0;let b=Infinity,bc=-1;[0,1,2].forEach(c=>{if(c!==me&&cnt[c]){const v=sums[c]/cnt[c];if(v<b){b=v;bc=c}}});const s=cnt[me]?(b-a)/Math.max(a,b):0;return{a,b,bc,s,lists,cnt,me,sums}}
+function drawSil(){const s=$('silSvg');const m=mapper(s,16);const D=silDetail(sel);let h='';SP.forEach((p,j)=>{if(j===sel)return;if(SL[j]===D.me)h+=`<line x1="${m.x(SP[sel][0])}" y1="${m.y(SP[sel][1])}" x2="${m.x(p[0])}" y2="${m.y(p[1])}" stroke="var(--line)" stroke-width="2"/>`;else if(SL[j]===D.bc)h+=`<line x1="${m.x(SP[sel][0])}" y1="${m.y(SP[sel][1])}" x2="${m.x(p[0])}" y2="${m.y(p[1])}" stroke="#ff3b30" stroke-width="1.6" stroke-dasharray="6 4"/>`});
+ SP.forEach((p,j)=>{h+=`<circle data-i="${j}" cx="${m.x(p[0])}" cy="${m.y(p[1])}" r="${j===sel?13:10}" fill="${COLS[SL[j]]}" stroke="var(--line)" stroke-width="${j===sel?4:1.5}" style="cursor:pointer"/>`});s.innerHTML=h;
+ const nm=['노랑','빨강','파랑'];const myL=D.lists[D.me].map(f1),oL=D.lists[D.bc].map(f1);const other=[0,1,2].filter(c=>c!==D.me).map(c=>`${nm[c]}반 평균 ${f1(D.sums[c]/D.cnt[c]||0)}`).join(', ');
+ $('silCalc').innerHTML=D.cnt[D.me]?`이 점은 ${nm[D.me]}반\n① a = (${myL.join(' + ')}) ÷ ${myL.length} = <b>${f1(D.a)}</b>\n②③ 옆 반들: ${other}\n   b = 그중 작은 값 = <b>${f1(D.b)}</b> (${nm[D.bc]}반)\n④ s = (b − a) ÷ max(a, b)\n    = (${f1(D.b)} − ${f1(D.a)}) ÷ ${f1(Math.max(D.a,D.b))} = <b>${f2(D.s)}</b>  ${D.s>0.5?'→ 잘 나뉨':D.s>=0?'→ 경계 근처':'→ 음수! 옆 반이 더 가까움'}\n\n전체 평균 실루엣 = ${f2(silhouette(SP,SL,3))}`:'이 반에 혼자 남았어요. 혼자면 s = 0으로 쳐요.'}
+$('silSvg').addEventListener('click',e=>{const i=e.target.dataset&&e.target.dataset.i;if(i!==undefined){sel=+i;drawSil()}});
+$('silMove').onclick=()=>{SL[sel]=(SL[sel]+1)%3;drawSil()};$('silReset').onclick=()=>{SL=SL0.slice();drawSil()};
+const silRO=new ResizeObserver(drawSil);silRO.observe($('silSvg'));
+
+/* ---------- INIT BATTLE ---------- */
+const IP=blobs([[15,20],[50,15],[85,22],[18,78],[52,85],[84,75]],12,4,rng(99));
+function drawInit(){const s=$('initSvg'),m=mapper(s,10);s.innerHTML=IP.map(p=>`<circle cx="${m.x(p[0])}" cy="${m.y(p[1])}" r="4.5" fill="var(--con)" stroke="var(--line)"/>`).join('')}
+const initRO=new ResizeObserver(drawInit);initRO.observe($('initSvg'));
+$('initRun').onclick=()=>{const r=rng(Date.now()%1e6);const R=[],P=[];for(let t=0;t<30;t++){R.push(kmeans(IP,6,'r',r).I);P.push(kmeans(IP,6,'pp',r).I)}const best=Math.min(...R,...P);const ok=a=>a.filter(v=>v<=best*1.05).length;const mx=Math.max(...R,...P);
+ const strip=(a)=>`<div style="position:relative;height:26px;border-bottom:1.5px solid var(--line);margin:4px 0 12px">${a.map(v=>`<i style="position:absolute;left:calc(${(v-best)/(mx-best||1)*96}% );bottom:3px;width:10px;height:10px;border-radius:50%;background:${v<=best*1.05?'#ffe600':'#ff3b30'};border:1.5px solid var(--line);opacity:.85"></i>`).join('')}</div>`;
+ $('initOut').innerHTML=`<div class="rank"><span>랜덤</span><div class="bar"><i style="width:${ok(R)/30*100}%"></i></div><span class="n">${ok(R)}/30</span><span class="best">++</span><div class="bar"><i style="width:${ok(P)/30*100}%"></i></div><span class="n best">${ok(P)}/30</span></div><p class="small" style="margin-top:12px">점 하나 = 한 번 실행한 결과의 이너셔. 왼쪽 끝일수록 좋아요(노랑 = 성공, 빨강 = 중심점 두 개가 한 덩어리에 갇힘).</p><b class="small">랜덤</b>${strip(R)}<b class="small">k-means++</b>${strip(P)}<p class="small mute">누를 때마다 결과가 조금씩 달라요. 그래서 실무에선 여러 번(n_init) 돌려서 가장 좋은 걸 고르기도 해요.</p>`};
+
+/* ---------- BASKET ---------- */
+const ITEMS=['우유','빵','계란','버터'];const B0=[['우유','빵','계란'],['우유','빵'],['빵','계란'],['우유','계란'],['우유','빵','계란']];
+let BK=B0.map(b=>b.slice()),bx='우유',by='빵';
+function pickRender(){$('pickX').innerHTML='<b>X(조건)</b>'+ITEMS.map(i=>`<button data-v="${i}" class="${i===bx?'on':''}" ${i===by?'disabled':''}>${i}</button>`).join('');$('pickY').innerHTML='<b>Y(결과)</b>'+ITEMS.map(i=>`<button data-v="${i}" class="${i===by?'on':''}" ${i===bx?'disabled':''}>${i}</button>`).join('')}
+function drawBasket(){pickRender();const n=BK.length;const hasX=BK.map(b=>b.includes(bx)),hasY=BK.map(b=>b.includes(by));const nX=hasX.filter(Boolean).length,nY=hasY.filter(Boolean).length,nXY=BK.filter((b,i)=>hasX[i]&&hasY[i]).length;
+ $('rcpts').innerHTML=BK.map((b,i)=>`<div class="rc ${hasX[i]&&hasY[i]?'both':hasX[i]?'xonly':''}"><b>구매 ${i+1}</b>${ITEMS.map(it=>`<button class="chip ${b.includes(it)?'on':''}" data-r="${i}" data-it="${it}">${it}</button>`).join('')}</div>`).join('');
+ if(!n){$('bCalc').textContent='영수증이 없어요.';return}const sup=nXY/n,supY=nY/n;let t=`규칙: ${bx} → ${by}\n\n지지도 = ${bx}·${by} 둘 다 ÷ 전체 = ${nXY} ÷ ${n} = <b>${f3(sup)}</b>\n`;
+ if(!nX){t+=`신뢰도 = ${bx}가 든 영수증이 0장이라 계산 불가 (0으로 못 나눠요)`}else{const conf=nXY/nX;t+=`신뢰도 = 둘 다 ÷ ${bx} 든 것 = ${nXY} ÷ ${nX} = <b>${f3(conf)}</b>\n${by} 지지도 = ${nY} ÷ ${n} = ${f3(supY)}\n`;if(!nY)t+=`향상도 = ${by} 지지도가 0이라 계산 불가`;else{const lift=conf/supY;t+=`향상도 = 신뢰도 ÷ ${by} 지지도 = ${f3(conf)} ÷ ${f3(supY)} = <b>${f3(lift)}</b>\n\n→ ${Math.abs(lift-1)<1e-9?`독립: ${bx}를 사든 말든 ${by} 살 확률은 그대로`:lift>1?`${bx}를 사면 ${by}를 평소의 ${f2(lift)}배로 삼 (양의 관계)`:`${bx}를 사면 ${by}를 오히려 덜 삼 (평소의 ${f2(lift)}배, 음의 관계)`}`}}
+ $('bCalc').innerHTML=t}
+$('pickX').addEventListener('click',e=>{const v=e.target.dataset.v;if(v&&v!==by){bx=v;drawBasket()}});
+$('pickY').addEventListener('click',e=>{const v=e.target.dataset.v;if(v&&v!==bx){by=v;drawBasket()}});
+$('rcpts').addEventListener('click',e=>{const r=e.target.dataset.r,it=e.target.dataset.it;if(r===undefined)return;const b=BK[+r];const k=b.indexOf(it);if(k>=0)b.splice(k,1);else b.push(it);drawBasket()});
+$('bReset').onclick=()=>{BK=B0.map(b=>b.slice());drawBasket()};$('bAdd').onclick=()=>{if(BK.length<12){BK.push([]);drawBasket()}};$('bDel').onclick=()=>{BK.pop();drawBasket()};
+drawBasket();
+
+/* ---------- SEARCH SPACE + APRIORI ---------- */
+function drawN(){const N=+$('nS').value;$('nV').textContent=N;const v=(1n<<BigInt(N))-1n;$('nOut').textContent=v.toLocaleString('ko-KR')+'개';const sec=Number(v)/1e6;let t;if(sec<1)t='1초도 안 걸려요';else if(sec<60)t='약 '+f1(sec)+'초';else if(sec<3600)t='약 '+f1(sec/60)+'분';else if(sec<86400)t='약 '+f1(sec/3600)+'시간';else if(sec<31536000)t='약 '+f1(sec/86400)+'일';else t='약 '+Math.round(sec/31536000).toLocaleString('ko-KR')+'년';$('nTime').textContent='1초에 100만 개씩 센다면: '+t+'. 실제 마트 상품은 수천 개예요.'}
+$('nS').addEventListener('input',drawN);drawN();
+const AB=[['우유','빵','계란'],['우유','빵'],['빵','계란'],['우유','계란'],['우유','빵','계란'],['콜라','빵']];const AI=['우유','빵','계란','콜라'];
+function cnt(set){return AB.filter(b=>set.every(i=>b.includes(i))).length}
+function combos(a,k){if(k===0)return[[]];if(a.length<k)return[];const[h,...t]=a;return combos(t,k-1).map(c=>[h,...c]).concat(combos(t,k))}
+function drawLat(){const ms=+$('msS').value;$('msV').textContent=ms;let html='',counted=0,freq=[];let prevF=[];for(let k=1;k<=3;k++){const all=combos(AI,k);const row=all.map(s=>{const key=s.join('');let state,c='';const subsOk=k===1||combos(s,k-1).every(sub=>prevF.some(f=>f.join('')===sub.join('')));if(!subsOk)state='p';else{counted++;const n=cnt(s);c=` ${n}장`;state=n>=ms?'f':'x';if(state==='f')freq.push(s)}return{s,state,c}});prevF=row.filter(r=>r.state==='f').map(r=>r.s);html+=`<div class="lv"><span>${k}개짜리</span>${row.map(r=>`<span class="set ${r.state}">{${r.s.join(',')}}${r.c}</span>`).join('')}</div>`}
+ $('lat').innerHTML=html;$('latOut').innerHTML=`가능한 묶음 14개(1~3개짜리) 중 <b>${counted}개만</b> 세 봤어요. 빈발 항목집합 ${freq.length}개: ${freq.map(s=>'{'+s.join(',')+'}').join(' ')||'없음'}`}
+$('msS').addEventListener('input',drawLat);drawLat();
+
+/* ---------- DIM ---------- */
+const FL=[['집값 예측에 "역까지 거리" 추가','👍 넣자. 집값과 관련된 새 정보예요.'],['"면적(m²)" 있는데 "면적(ft²)" 추가','✋ 이득 적음. 같은 정보에 단위만 바뀐 거라 중복이에요.'],['x 옆에 x² 추가','👍 실험해 볼 만. 선형 모델이 곡선 관계를 표현할 수 있게 돼요(대신 검증 필수).'],['관련 없는 랜덤 숫자 열 추가','👎 빼자. 정보는 없고 계산 부담과 과적합 위험만 늘어요.']];
+$('flips').innerHTML=FL.map(f=>`<button class="card flip"><span class="front"><b>${f[0]}</b><span class="small mute">눌러서 판정 보기</span></span><span class="back"><b>${f[0]}</b>${f[1]}</span></button>`).join('');
+$('flips').addEventListener('click',e=>{const b=e.target.closest('.flip');if(b)b.classList.toggle('open')});
+function drawDim(){const d=+$('dS').value;$('dV').textContent=d;const cells=10**d;const r=rng(5+d);const S=new Set();for(let i=0;i<100;i++){let key='';for(let j=0;j<d;j++)key+=Math.floor(r()*10);S.add(key)}const pct=S.size/cells*100;$('dOut').textContent=cells.toLocaleString('ko-KR')+'칸';$('dBar').style.width=Math.max(pct,.3)+'%';$('dTxt').innerHTML=`점 100개를 무작위로 뿌렸더니 <b>${S.size}칸</b>만 채움 → 채워진 비율 <b>${pct<0.01?pct.toExponential(1):f2(pct)}%</b>. ${d>=3?'공간 대부분이 텅 비어서 "가까운 이웃"이 사실상 멀리 있어요. 거리로 판단하는 모델(KNN, K-means)이 특히 힘들어져요.':'아직은 꽤 촘촘해요. 차원을 더 올려 보세요.'}`}
+$('dS').addEventListener('input',drawDim);drawDim();
+
+/* ---------- PCA ---------- */
+const PR=rng(2024);const PD=[];for(let i=0;i<40;i++){const z=gauss(PR),w=gauss(PR);PD.push([70+12*z+3*w,68+10*z-4*w])}
+const PM=[PD.reduce((a,p)=>a+p[0],0)/40,PD.reduce((a,p)=>a+p[1],0)/40];const PC=PD.map(p=>[p[0]-PM[0],p[1]-PM[1]]);
+const sxx=PC.reduce((a,p)=>a+p[0]*p[0],0)/40,syy=PC.reduce((a,p)=>a+p[1]*p[1],0)/40,sxy=PC.reduce((a,p)=>a+p[0]*p[1],0)/40;const TOT=sxx+syy;
+let pcaFlat=false;const pc1deg=((0.5*Math.atan2(2*sxy,sxx-syy))*180/Math.PI+180)%180;
+function varAt(deg){const t=deg*Math.PI/180,u=[Math.cos(t),Math.sin(t)];return PC.reduce((a,p)=>a+(p[0]*u[0]+p[1]*u[1])**2,0)/40}
+function drawPCA(){const deg=+$('aS').value;$('aV').textContent=deg;const s=$('pcaSvg'),W=s.clientWidth,Hh=s.clientHeight;const sc=Math.min(W,Hh)/2/48;const cx=W/2,cy=Hh/2;const X=v=>cx+v*sc,Y=v=>cy-v*sc;const t=deg*Math.PI/180,u=[Math.cos(t),Math.sin(t)];let h='';
+ h+=`<line x1="0" y1="${cy}" x2="${W}" y2="${cy}" stroke="var(--con)"/><line x1="${cx}" y1="0" x2="${cx}" y2="${Hh}" stroke="var(--con)"/><text x="${W-6}" y="${cy-6}" text-anchor="end" font-size="12" fill="var(--mute)">국어 →</text><text x="${cx+6}" y="14" font-size="12" fill="var(--mute)">↑ 영어</text>`;
+ h+=`<line x1="${X(-60*u[0])}" y1="${Y(-60*u[1])}" x2="${X(60*u[0])}" y2="${Y(60*u[1])}" stroke="var(--line)" stroke-width="3"/>`;
+ PC.forEach(p=>{const k=p[0]*u[0]+p[1]*u[1];const f=[k*u[0],k*u[1]];if(!pcaFlat)h+=`<line x1="${X(p[0])}" y1="${Y(p[1])}" x2="${X(f[0])}" y2="${Y(f[1])}" stroke="var(--mute)" stroke-width="1" opacity=".6"/><circle cx="${X(p[0])}" cy="${Y(p[1])}" r="5" fill="var(--blue)" stroke="var(--line)" stroke-width="1"/>`;h+=`<circle cx="${X(f[0])}" cy="${Y(f[1])}" r="4" fill="#ffe600" stroke="var(--line)" stroke-width="1"/>`});
+ s.innerHTML=h;const v=varAt(deg),pct=v/TOT*100;$('pcaPct').textContent='이 축이 담은 정보 '+f1(pct)+'%';$('pcaBar').style.width=pct+'%';const best=varAt(pc1deg)/TOT*100;$('pcaTxt').textContent=`이 축 위 분산 ${f1(v)} ÷ 전체 분산 ${f1(TOT)}. PC1은 약 ${Math.round(pc1deg)}°에서 ${f1(best)}%, PC2는 나머지 ${f1(100-best)}%.`}
+$('aS').addEventListener('input',drawPCA);$('pc1').onclick=()=>{$('aS').value=Math.round(pc1deg);drawPCA()};$('pc2').onclick=()=>{$('aS').value=Math.round((pc1deg+90)%180);drawPCA()};$('pcFlat').onclick=()=>{pcaFlat=!pcaFlat;$('pcFlat').textContent=pcaFlat?'원래 점 보기':'1차원으로 접기';$('pcFlat').classList.toggle('on',pcaFlat);drawPCA()};
+const pcaRO=new ResizeObserver(drawPCA);pcaRO.observe($('pcaSvg'));
+
+/* ---------- DRILL ---------- */
+const RI=(a,b,r=Math.random)=>a+Math.floor(r()*(b-a+1));
+const GEN={
+ sup(){const items=['우유','빵','계란','버터','콜라'];const n=RI(5,8);let B,X,Y,nX,nY,nXY;do{B=[];for(let i=0;i<n;i++){const b=items.filter(()=>Math.random()<.5);B.push(b.length?b:[items[RI(0,4)]])}X=items[RI(0,4)];do{Y=items[RI(0,4)]}while(Y===X);nX=B.filter(b=>b.includes(X)).length;nY=B.filter(b=>b.includes(Y)).length;nXY=B.filter(b=>b.includes(X)&&b.includes(Y)).length}while(!nX||!nY||!nXY);
+  const which=['지지도','신뢰도','향상도'][RI(0,2)];const list=B.map((b,i)=>`${i+1}: {${b.join(', ')}}`).join('\n');const sup=nXY/n,conf=nXY/nX,supY=nY/n,lift=conf/supY;
+  const both=B.map((b,i)=>b.includes(X)&&b.includes(Y)?i+1:0).filter(Boolean).join(', '),xs=B.map((b,i)=>b.includes(X)?i+1:0).filter(Boolean).join(', '),ys=B.map((b,i)=>b.includes(Y)?i+1:0).filter(Boolean).join(', ');
+  const ans=which==='지지도'?sup:which==='신뢰도'?conf:lift;
+  let st=`둘 다 든 영수증: ${both} → ${nXY}장\n`;if(which==='지지도')st+=`지지도 = ${nXY} ÷ 전체 ${n} = <b>${f3(sup)}</b>`;else if(which==='신뢰도')st+=`${X} 든 영수증: ${xs} → ${nX}장\n신뢰도 = ${nXY} ÷ ${nX} = <b>${f3(conf)}</b>`;else st+=`${X} 든 영수증: ${xs} → ${nX}장\n신뢰도 = ${nXY} ÷ ${nX} = ${f3(conf)}\n${Y} 든 영수증: ${ys} → ${nY}장, ${Y} 지지도 = ${nY} ÷ ${n} = ${f3(supY)}\n향상도 = ${f3(conf)} ÷ ${f3(supY)} = <b>${f3(lift)}</b> ${lift>1?'(>1, 같이 삼)':lift<1?'(<1, 덜 삼)':'(=1, 독립)'}`;
+  return{t:'장바구니 '+which,q:`영수증 ${n}장\n${list}\n\n규칙 ${X} → ${Y}의 ${which}는?`,a:ans,s:st}},
+ big(){const n=[100,200,500,1000][RI(0,3)];const nX=Math.round(n*RI(10,50)/100),nY=Math.round(n*RI(10,60)/100);const nXY=Math.max(1,Math.round(Math.min(nX,nY)*RI(20,90)/100));const conf=nXY/nX,supY=nY/n,lift=conf/supY;const which=RI(0,2);const name=['지지도','신뢰도','향상도'][which];
+  return{t:'큰 숫자 '+name,q:`전체 거래 ${n}건\nX가 든 거래 ${nX}건, Y가 든 거래 ${nY}건\nX와 Y가 같이 든 거래 ${nXY}건\n\nX → Y의 ${name}는?`,a:[nXY/n,conf,lift][which],s:which===0?`지지도 = ${nXY} ÷ ${n} = <b>${f3(nXY/n)}</b>`:which===1?`신뢰도 = ${nXY} ÷ ${nX} = <b>${f3(conf)}</b>`:`신뢰도 = ${nXY} ÷ ${nX} = ${f3(conf)}\nY 지지도 = ${nY} ÷ ${n} = ${f3(supY)}\n향상도 = ${f3(conf)} ÷ ${f3(supY)} = <b>${f3(lift)}</b>`}},
+ cen(){const k=RI(2,4);let P,sx,sy;do{P=[];for(let i=0;i<k;i++)P.push([RI(0,10),RI(0,10)]);sx=P.reduce((a,p)=>a+p[0],0);sy=P.reduce((a,p)=>a+p[1],0)}while(sx%k||sy%k);
+  return{t:'중심점',pair:true,q:`한 팀의 점들: ${P.map(p=>'('+p[0]+', '+p[1]+')').join(', ')}\n\n새 중심점은? (x,y)`,a:[sx/k,sy/k],s:`x 평균 = (${P.map(p=>p[0]).join(' + ')}) ÷ ${k} = ${sx} ÷ ${k} = <b>${sx/k}</b>\ny 평균 = (${P.map(p=>p[1]).join(' + ')}) ÷ ${k} = ${sy} ÷ ${k} = <b>${sy/k}</b>\n→ (${sx/k}, ${sy/k})`}},
+ sil(){if(Math.random()<.5){const a=RI(1,9),b=RI(1,9);const s=(b-a)/Math.max(a,b);return{t:'실루엣 (a, b 주어짐)',q:`어떤 점의 a(우리 반 평균 거리) = ${a}\nb(가장 가까운 옆 반 평균 거리) = ${b}\n\n실루엣 s는?`,a:s,s:`s = (b − a) ÷ max(a, b)\n  = (${b} − ${a}) ÷ ${Math.max(a,b)} = ${b-a} ÷ ${Math.max(a,b)} = <b>${f3(s)}</b> ${s>0.5?'→ 잘 나뉨':s>=0?'→ 경계 근처':'→ 음수, 옆 반이 더 가까움'}`}}
+  const my=[RI(1,6),RI(1,6),RI(1,6)],o1=[RI(3,12),RI(3,12)],o2=[RI(3,12),RI(3,12)];const a=(my[0]+my[1]+my[2])/3,m1=(o1[0]+o1[1])/2,m2=(o2[0]+o2[1])/2,b=Math.min(m1,m2),s=(b-a)/Math.max(a,b);
+  return{t:'실루엣 (거리 목록)',q:`점 ●에서\n우리 반 친구 3명까지 거리: ${my.join(', ')}\n옆 반 A 2명까지 거리: ${o1.join(', ')}\n옆 반 B 2명까지 거리: ${o2.join(', ')}\n\n실루엣 s는?`,a:s,s:`① a = (${my.join(' + ')}) ÷ 3 = ${f3(a)}\n② A 평균 = (${o1.join(' + ')}) ÷ 2 = ${f3(m1)}\n③ B 평균 = (${o2.join(' + ')}) ÷ 2 = ${f3(m2)}\n   b = min(${f3(m1)}, ${f3(m2)}) = ${f3(b)}\n④ s = (${f3(b)} − ${f3(a)}) ÷ ${f3(Math.max(a,b))} = <b>${f3(s)}</b>`}},
+ ine(){const c=RI(2,8);const P=[RI(0,10),RI(0,10),RI(0,10)];const sq=P.map(p=>(p-c)**2);return{t:'이너셔 (1차원)',q:`한 팀의 점: ${P.join(', ')}\n중심점: ${c}\n\n이 팀의 이너셔(거리 제곱 합)는?`,a:sq[0]+sq[1]+sq[2],s:`${P.map(p=>'('+p+' − '+c+')²').join(' + ')}\n= ${P.map(p=>'('+(p-c)+')²').join(' + ')}\n= ${sq.join(' + ')} = <b>${sq[0]+sq[1]+sq[2]}</b>`}},
+ pow(){const N=RI(2,12);return{t:'탐색 공간',q:`상품이 ${N}개일 때 만들 수 있는 묶음(공집합 제외)의 수는?`,a:2**N-1,s:`2^${N} − 1 = ${2**N} − 1 = <b>${2**N-1}</b>\n(상품마다 넣는다/안 넣는다 2가지 → 2^${N}, 빈 묶음 1개 빼기)`}},
+ evr(){const v=[RI(4,12),RI(1,4),RI(1,3)].sort((a,b)=>b-a);const T=v[0]+v[1]+v[2];const cum=Math.random()<.5;return{t:'설명 분산 비율',q:`주성분별 분산: PC1 = ${v[0]}, PC2 = ${v[1]}, PC3 = ${v[2]}\n\n${cum?'PC1과 PC2만 남기면 보존되는 정보 비율은?':'PC1의 설명 분산 비율은?'}`,a:cum?(v[0]+v[1])/T:v[0]/T,s:`전체 분산 = ${v[0]} + ${v[1]} + ${v[2]} = ${T}\n${cum?`(${v[0]} + ${v[1]}) ÷ ${T} = ${v[0]+v[1]} ÷ ${T} = <b>${f3((v[0]+v[1])/T)}</b>`:`${v[0]} ÷ ${T} = <b>${f3(v[0]/T)}</b>`}`}}
+};
+const DNAMES={all:'전부 섞기',sup:'장바구니',big:'큰 숫자 지표',cen:'중심점',sil:'실루엣',ine:'이너셔',pow:'2^N − 1',evr:'설명 분산'};
+let dMode='all',dCur=null,dStreak=0,dOk=0,dN=0,dDone=false;
+$('dChips').innerHTML=Object.keys(DNAMES).map(k=>`<button data-k="${k}" class="${k==='all'?'on':''}">${DNAMES[k]}</button>`).join('');
+$('dChips').addEventListener('click',e=>{const k=e.target.dataset.k;if(!k)return;dMode=k;[...$('dChips').children].forEach(b=>b.classList.toggle('on',b.dataset.k===k));newDrill()});
+function newDrill(){const keys=Object.keys(GEN);const k=dMode==='all'?keys[RI(0,keys.length-1)]:dMode;dCur=GEN[k]();dDone=false;$('dType').textContent=dCur.t;$('dQ').textContent=dCur.q;$('dIn').value='';$('dRes').innerHTML='';$('dIn').placeholder=dCur.pair?'예: 2,4':'답'}
+function parseNum(s){s=s.trim().replace(/\s/g,'');if(/^-?\d+\/\d+$/.test(s)){const[a,b]=s.split('/');return +a/+b}return parseFloat(s)}
+function checkDrill(){if(!dCur||dDone)return;const raw=$('dIn').value;let ok;if(dCur.pair){const m=raw.replace(/[()\s]/g,'').split(',').map(Number);ok=m.length===2&&Math.abs(m[0]-dCur.a[0])<.01&&Math.abs(m[1]-dCur.a[1])<.01}else{const v=parseNum(raw);if(isNaN(v)){$('dRes').innerHTML='<p class="chk bad">숫자를 넣어 주세요</p>';return}ok=Math.abs(v-dCur.a)<=Math.max(.011,Math.abs(dCur.a)*.005)}
+ dDone=true;dN++;if(ok){dOk++;dStreak++}else dStreak=0;$('dStreak').textContent='연속 '+dStreak+'개'+(dStreak>=5?' 🔥':'');$('dTotal').textContent='맞힘 '+dOk+' / 푼 문제 '+dN;
+ $('dRes').innerHTML=`<p class="chk ${ok?'good':'bad'}">${ok?'정답!':'아쉬워요. 정답: '+(dCur.pair?'('+dCur.a.join(', ')+')':f3(dCur.a))}</p><div class="calc">${dCur.s}</div>`}
+$('dChk').onclick=checkDrill;$('dNext').onclick=newDrill;$('dIn').addEventListener('keydown',e=>{if(e.key==='Enter'){dDone?newDrill():checkDrill()}});
+newDrill();
+
+/* ---------- QUIZ ---------- */
+const T={c:'군집 기본',k:'K-means 과정',e:'엘보·실루엣',i:'시작점',u:'결과 활용',a:'연관 규칙',p:'Apriori·탐색공간',d:'차원',pc:'PCA',x:'계산'};
+const Q=[
+['c','군집화(Clustering)는 어떤 종류의 학습일까요?',['비지도 학습','지도 학습','강화 학습','시계열 학습'],'정답(레이블) 없이 비슷한 것끼리 스스로 묶으니까 비지도 학습이에요.'],
+['c','군집화와 분류의 가장 큰 차이는?',['정답 레이블이 있느냐 없느냐','데이터가 크냐 작냐','파이썬을 쓰냐 R을 쓰냐','그래프가 있냐 없냐'],'분류는 정답을 보고 배우고, 군집화는 정답 없이 묶어요.'],
+['c','군집화에서 "비슷하다"를 판단하는 기준은?',['데이터 사이의 거리','데이터가 들어온 순서','행 번호','열 이름의 길이'],'좌표 공간에서 거리(d)가 가까우면 같은 클러스터예요.'],
+['c','거리가 먼 두 데이터는 보통 어떻게 될까요?',['서로 다른 클러스터로 분류','같은 클러스터로 분류','둘 다 삭제','정답 레이블로 사용'],'가까우면 같은 팀, 멀면 다른 팀.'],
+['c','K-means에서 데이터를 2개로 묶을지 3개로 묶을지는 누가 정할까요?',['사람이 K를 정한다','모델이 항상 알아서 정한다','데이터 파일 이름이 정한다','컴퓨터 성능이 정한다'],'K는 사용자가 정하는 값이에요. 그래서 엘보·실루엣으로 고르는 법을 배워요.'],
+['c','다음 중 군집화의 활용 예가 아닌 것은?',['내일 주가를 정확한 숫자로 예측','소비 패턴으로 고객 유형 나누기','비슷한 토픽끼리 뉴스 묶기','게임 유저를 성향별로 나누기'],'정확한 숫자를 맞히는 건 정답이 있는 회귀(지도 학습)예요.'],
+['c','군집 결과로 나온 Cluster_ID 0, 1, 2의 숫자는 무슨 뜻일까요?',['그냥 이름표일 뿐, 순서나 크기 뜻은 없음','0이 가장 좋은 그룹','2가 가장 큰 그룹','정답 레이블'],'번호표예요. 다시 돌리면 0과 2가 바뀌어 나올 수도 있어요.'],
+['c','군집 결과가 나온 뒤 분석가가 꼭 해야 하는 일은?',['클러스터별 특징을 해석(EDA)해서 의미 붙이기','정확도 계산하기','정답과 비교하기','아무것도 안 해도 됨'],'모델은 번호만 줘요. 무슨 그룹인지는 사람이 평균 비교 등으로 찾아야 해요.'],
+['c','군집화에서 정확도(accuracy)를 바로 쓸 수 없는 이유는?',['맞춰볼 정답이 없어서','계산이 너무 느려서','소수점이 나와서','군집화는 숫자를 안 써서'],'정확도 = 맞힌 것 ÷ 전체인데, "맞혔다"를 판단할 정답이 없어요.'],
+['c','이번 강의에 나온 군집화 평가 방법은?',['실루엣 점수','R²','재현율','MSE'],'실루엣 점수와 이너셔(엘보)로 군집 품질을 봐요.'],
+['c','Clustering 2에서 다룰 기법으로 예고된 것은?',['계층적 군집과 DBSCAN','랜덤 포레스트와 SVM','로지스틱과 KNN','PCA와 LDA'],'계층적 군집(Hierarchical)과 밀도 기반 DBSCAN이에요.'],
+['c','K-means의 "means"는 무슨 뜻일까요?',['평균 (중심점을 평균으로 계산)','의미','수단','최솟값'],'중심점 = 팀원들의 평균 위치.'],
+['c','클러스터(cluster)를 우리말로 하면?',['군집, 무리','정답','특성','차원'],'비슷한 것들이 모인 덩어리예요.'],
+['k','K-means 첫 단계 ①은?',['클러스터 개수 K 정하기','중심점 이동','실루엣 계산','데이터 삭제'],'① K 설정 → ② 중심점 K개 → ③ 배정 → ④ 이동 → ⑤ 반복.'],
+['k','②단계 "Centroid 설정"에서 Centroid는?',['클러스터의 중심점','가장 먼 점','이상치','정답 레이블'],'Centroid = 중심점.'],
+['k','③단계에서 각 데이터는 어디로 배정될까요?',['가장 가까운 중심점의 클러스터','가장 먼 중심점의 클러스터','무작위 클러스터','첫 번째 클러스터'],'가장 가까운 ◆의 색이 돼요.'],
+['k','④단계에서 새 중심점은 어떻게 정할까요?',['새로 배정된 데이터들의 평균 위치','가장 많이 등장한 값','가장 먼 데이터 위치','이전 위치 그대로'],'팀원들의 x 평균, y 평균이 새 중심점.'],
+['k','K-means는 언제 멈출까요?',['중심점이 더 이상 갱신되지 않을 때','10번 돌면 무조건','데이터가 다 사라질 때','실루엣이 0일 때'],'⑤ 더 이상 Centroid 갱신이 없을 때까지 ③④ 반복.'],
+['k','K-means에서 반복되는 단계는?',['③ 배정과 ④ 중심점 이동','① K 설정과 ② 초기화','① K 설정만','반복 없음'],'③④를 왔다 갔다 해요.'],
+['k','K = 3이면 중심점은 몇 개?',['3개','1개','6개','데이터 수만큼'],'K = 클러스터 개수 = 중심점 개수.'],
+['k','K-means에서 한 데이터는 몇 개의 클러스터에 속할까요?',['딱 1개','2개 이상 가능','0개일 수도 있음','K개 전부'],'가장 가까운 하나에만 배정돼요.'],
+['k','점 (2, 2)와 (4, 6)으로 이뤄진 클러스터의 중심점은?',['(3, 4)','(6, 8)','(2, 6)','(4, 2)'],'x = (2+4)÷2 = 3, y = (2+6)÷2 = 4.'],
+['k','중심점은 반드시 실제 데이터 위에 있어야 할까요?',['아니요, 평균 위치라 빈 공간일 수도 있어요','네, 항상 데이터 중 하나예요','네, 원점에만 있어요','중심점은 위치가 없어요'],'평균이니까 아무도 없는 자리에 떨어질 수 있어요.'],
+['k','③ 배정 단계에서 계산하는 것은?',['각 중심점까지의 거리','각 데이터의 정답','엔트로피','향상도'],'모든 중심점까지 거리를 재서 가장 가까운 곳으로.'],
+['k','K-means가 특히 잘 못 찾는 군집 모양은?',['초승달이나 고리처럼 휜 모양','동그란 덩어리','크기가 비슷한 덩어리','서로 멀리 떨어진 덩어리'],'중심점 거리로 묶어서 둥근 덩어리를 가정해요. 휜 모양은 DBSCAN이 잘해요.'],
+['k','나이(20~70)와 연소득(만 원 단위)을 그대로 K-means에 넣으면?',['숫자 범위가 큰 소득이 거리를 독차지함','나이가 거리를 독차지함','아무 문제 없음','에러가 남'],'거리 기반이라 스케일링을 먼저 하는 게 보통이에요.'],
+['k','KMeans(n_clusters=3)에서 n_clusters=3은?',['K = 3','반복 3번','중심점 이동 3칸','데이터 3개만 사용'],'클러스터 개수예요.'],
+['k','같은 코드인데 K-means 결과가 실행마다 달라질 수 있는 이유는?',['시작 중심점이 랜덤으로 정해져서','데이터가 바뀌어서','파이썬 버전이 달라서','K가 자동으로 바뀌어서'],'초기 중심점이 랜덤이면 도착 지점도 달라질 수 있어요.'],
+['k','random_state=42의 역할은?',['랜덤을 고정해 매번 같은 결과가 나오게 함','K를 42로 설정','42번 반복','42% 데이터만 사용'],'재현성을 위한 씨앗(seed) 값이에요. 42는 그냥 관습.'],
+['e','이너셔(Inertia)의 정의는?',['각 데이터와 자기 중심점 사이 거리의 제곱 합','클러스터 개수','실루엣 평균','정답 비율'],'거리를 제곱해서 전부 더한 값. 응집도를 나타내요.'],
+['e','이너셔가 작다는 뜻은?',['데이터가 중심점 근처에 촘촘히 모여 있음','클러스터끼리 겹쳐 있음','데이터가 적음','K가 작음'],'작을수록 똘똘 뭉쳤다는 뜻.'],
+['e','K를 늘리면 이너셔는 보통 어떻게 될까요?',['계속 줄어든다(같거나)','계속 늘어난다','항상 같다','0과 1을 오간다'],'중심점이 많아질수록 각 점이 더 가까운 중심점을 갖게 돼요.'],
+['e','K를 데이터 개수와 같게 하면 이너셔는?',['0','1','무한대','데이터 개수'],'모든 점이 자기 혼자 팀이라 거리가 0이에요.'],
+['e','그래서 "이너셔가 가장 작은 K"를 고르면 안 되는 이유는?',['점 하나하나가 군집이 돼서 묶는 의미가 없어서','계산이 안 돼서','이너셔는 클수록 좋아서','K는 항상 3이어야 해서'],'이너셔 최소는 K = n이에요. 묶는 의미가 사라져요.'],
+['e','엘보 방법에서 고르는 K는?',['이너셔 감소 폭이 확 꺾이는 지점','이너셔가 0인 지점','이너셔가 가장 큰 지점','그래프의 맨 끝'],'더 늘려도 별 이득 없는 지점 = 팔꿈치.'],
+['e','엘보(Elbow)는 우리말로?',['팔꿈치','무릎','어깨','손목'],'그래프 모양이 팔을 굽힌 팔꿈치 같아서.'],
+['e','실루엣 ① "속한 클러스터 내 다른 데이터와의 거리 평균"을 보통 뭐라고 부를까요?',['a','b','s','K'],'a = 우리 반 친구들과의 평균 거리.'],
+['e','실루엣에서 b는?',['가장 가까운 다른 클러스터와의 평균 거리','가장 먼 클러스터와의 거리','중심점 좌표','클러스터 개수'],'min(②, ③) = 가장 가까운 옆 반.'],
+['e','실루엣 점수 공식은?',['(b − a) ÷ max(a, b)','(a − b) ÷ min(a, b)','a × b','(a + b) ÷ 2'],'옆 반 거리에서 우리 반 거리를 빼고, 큰 쪽으로 나눠요.'],
+['e','실루엣 점수가 1에 가까우면?',['잘 분리된 클러스터','경계에 걸쳐 있음','잘못 배정됨','계산 오류'],'우리 반엔 딱 붙고 옆 반과는 멀어요.'],
+['e','실루엣 점수가 0에 가까우면?',['두 군집 사이 경계에 걸쳐 잘 구분 안 됨','완벽하게 분리됨','데이터가 없음','K가 0'],'a와 b가 비슷하다는 뜻이에요.'],
+['e','실루엣 점수가 음수라면?',['옆 클러스터가 더 가까움 → 잘못 배정됐을 가능성','아주 잘 분리됨','계산할 수 없음','이너셔가 0'],'b < a 라서 b − a가 음수예요.'],
+['e','실루엣 점수의 범위는?',['−1 ~ 1','0 ~ 100','0 ~ 무한대','−100 ~ 100'],'max(a,b)로 나누니까 −1에서 1 사이로 맞춰져요.'],
+['e','실루엣으로 최적 K를 고르는 기준은?',['모든 데이터 실루엣 평균이 1에 가장 가까운 K','평균이 0에 가장 가까운 K','평균이 음수인 K','가장 큰 K'],'평균이 클수록(1에 가까울수록) 좋아요.'],
+['e','실루엣 점수의 단점으로 강의에 나온 것은?',['데이터가 클수록 계산 시간이 늘어남','음수가 안 나옴','시각화가 안 됨','K-means에만 쓸 수 있음'],'모든 점 쌍의 거리를 재야 해서 느려져요.'],
+['e','실루엣 공식에서 max(a, b)로 나누는 이유는?',['단위를 없애고 −1~1 사이 비율로 맞추려고','계산을 빨리 하려고','항상 양수로 만들려고','K를 구하려고'],'cm든 km든 같은 기준으로 비교할 수 있게 돼요.'],
+['e','엘보 방법과 실루엣 점수의 차이로 맞는 것은?',['엘보는 응집도만, 실루엣은 응집도와 분리도를 함께 봄','엘보는 지도, 실루엣은 비지도','둘은 완전히 같음','실루엣은 이너셔를 그대로 씀'],'실루엣은 옆 반과 얼마나 떨어졌는지(b)도 봐요.'],
+['e','엘보 그래프의 x축과 y축은?',['x: 클러스터 수 K, y: 이너셔','x: 이너셔, y: K','x: 시간, y: 정확도','x: 실루엣, y: 데이터 수'],'K에 따른 이너셔 값.'],
+['e','실루엣 점수의 활용으로 강의에 나온 것이 아닌 것은?',['정답 레이블 예측 정확도 계산','적절한 클러스터 개수 정하기','더 나은 클러스터링 기법 선택','클러스터링 결과 시각화'],'정답이 없으니 정확도는 못 구해요.'],
+['i','시작 중심점 위치를 정하는 두 방법은?',['Random Select와 K-means++','Elbow와 Silhouette','Support와 Lift','PCA와 LDA'],'Elbow·Silhouette는 K를 고르는 방법이에요.'],
+['i','Random Select 초기화의 단점은?',['최종 결과가 불안정할 수 있음','너무 느림','K를 정할 수 없음','데이터를 삭제함'],'운 나쁘면 중심점 두 개가 한 덩어리에 같이 떨어져요.'],
+['i','K-means++의 핵심 아이디어는?',['초기 중심점끼리 서로 멀리 떨어지게 뽑기','중심점을 모두 원점에 두기','중심점을 한 곳에 모으기','K를 자동으로 정하기'],'멀리 퍼뜨려서 시작하면 결과가 더 안정적이에요.'],
+['i','K-means++에서 첫 번째 중심점은?',['무작위로 선택','가장 먼 점','원점','데이터의 평균'],'첫 번째만 랜덤, 그다음부터 먼 점을 우선.'],
+['i','K-means++로 초기화하는 사이킷런 코드는?',["init='k-means++'","init='random'","n_clusters='++'","random_state='++'"],"init 파라미터로 정해요."],
+['i','사이킷런 KMeans의 init 기본값은?',["'k-means++'","'random'","'elbow'","없음"],'따로 안 적어도 k-means++로 돌아가요.'],
+['i','실제 k-means++의 두 번째 이후 중심점 선택 방식으로 가장 정확한 것은?',['기존 중심점에서 멀수록 뽑힐 확률이 커지게 뽑음','항상 정확히 가장 먼 점','항상 가장 가까운 점','순서대로 첫 번째 점'],'거리 제곱에 비례한 확률로 뽑아요. 무조건 가장 먼 점이면 이상치가 뽑히기 쉬워요.'],
+['i','초기 중심점을 멀리 떨어뜨리는 이유는?',['중심점 여러 개가 한 덩어리에 갇히는 걸 막으려고','계산을 일부러 느리게 하려고','이너셔를 키우려고','K를 줄이려고'],'갇히면 다른 덩어리를 끝내 못 찾을 수 있어요.'],
+['i','KMeans의 n_init 같은 "여러 번 돌리기"의 목적은?',['여러 번 실행해서 가장 좋은(이너셔 작은) 결과를 고르기','K를 여러 개 동시에 쓰기','데이터를 여러 번 복사하기','반복 횟수를 줄이기'],'시작점 운을 줄이는 방법이에요.'],
+['u',"iris_df['Cluster_ID'] = y_kmeans 는 무엇을 할까요?",['원래 데이터에 클러스터 번호 열을 붙임','클러스터를 삭제함','정답 레이블을 만듦','K를 바꿈'],'붙여야 클러스터별 특징을 비교할 수 있어요.'],
+['u','클러스터별 평균을 비교하는 판다스 코드로 알맞은 것은?',["df.groupby('Cluster_ID').mean()","df.sort_values('Cluster_ID')","df.drop('Cluster_ID')","df.head()"],'팀별로 묶어서 평균 보기.'],
+['u','Mall_Customers 데이터에 없는 변수는?',['구매한 상품명','Age','Annual Income (k$)','Spending Score (1-100)'],'CustomerID, Gender, Age, 소득, 소비 점수가 있어요.'],
+['u','Spending Score가 높다는 뜻은?',['소비를 많이 하는 경향','소득이 높음','나이가 많음','방문 횟수가 적음'],'1~100 점수, 높을수록 많이 씀.'],
+['u','Annual Income (k$)의 단위는?',['천 달러','달러','만 원','백만 달러'],'k$ = 1,000달러.'],
+['u','CustomerID를 군집 변수로 넣으면 안 되는 이유는?',['그냥 순번이라 의미 없는 거리를 만들어서','너무 중요해서','문자라서','항상 0이라서'],'1번 고객과 2번 고객이 "가깝다"는 건 아무 의미가 없어요.'],
+['u','Gender(Male/Female)를 K-means에 쓰려면?',['숫자로 인코딩하거나 빼야 함','그대로 넣으면 됨','삭제만 가능','정답으로 써야 함'],'K-means는 거리 계산이라 숫자가 필요해요.'],
+['u','"고소득·저소비" 클러스터를 찾았을 때 할 일로 자연스러운 것은?',['왜 안 사는지 분석하고 맞춤 마케팅 기획','그냥 삭제','정확도 계산','K를 1로 바꾸기'],'군집은 행동으로 연결될 때 가치가 있어요.'],
+['u','뉴스 기사를 토픽별로 묶는 것은 어떤 활용일까요?',['군집화','회귀','연관 규칙','차원 확장'],'정답 없이 비슷한 기사끼리 묶어요.'],
+['a','연관 규칙이 찾는 규칙의 모양은?',['If A → B (A가 발생하면 B도 발생)','A = B','A × B','A > B'],'"만약 A면 B도" 형태.'],
+['a','연관 규칙 분석의 다른 이름은?',['장바구니 분석 (Market Basket Analysis)','고객 이탈 분석','시계열 분석','감성 분석'],'같이 장바구니에 담기는 상품을 찾아서.'],
+['a','연관 규칙 분석은 어떤 학습일까요?',['비지도 학습','지도 학습','강화 학습','회귀'],'정답 없이 숨은 관계를 찾아요.'],
+['a','지지도 Support(X→Y) 공식은?',['X와 Y가 함께 든 거래 수 ÷ 전체 거래 수','X와 Y가 함께 든 거래 수 ÷ X가 든 거래 수','신뢰도 ÷ Y 지지도','X 거래 수 ÷ Y 거래 수'],'분모 = 전체.'],
+['a','신뢰도 Confidence(X→Y) 공식은?',['X와 Y가 함께 든 거래 수 ÷ X가 든 거래 수','X와 Y가 함께 든 거래 수 ÷ 전체','X 거래 수 ÷ 전체','Y 거래 수 ÷ X 거래 수'],'분모 = X를 산 거래만.'],
+['a','향상도 Lift(X→Y) 공식은?',['Confidence(X→Y) ÷ Support(Y)','Support(X) ÷ Support(Y)','Confidence × Support','Support(Y) ÷ Confidence'],'신뢰도를 Y의 평소 확률로 나눠요.'],
+['a','신뢰도의 분모가 "X가 든 거래 수"인 이유는?',['X를 산 사람들 중에서 Y도 산 비율을 보고 싶어서','계산이 쉬워서','항상 전체와 같아서','Y가 없어서'],'"X를 산 사람 중에서?"라는 질문이니까 분모가 X.'],
+['a','향상도 > 1의 의미는?',['X가 발생하면 Y가 발생할 가능성이 더 높음(양의 관계)','X와 Y는 독립','X가 발생하면 Y가 덜 발생','계산 오류'],'평소보다 더 같이 산다는 뜻.'],
+['a','향상도 = 1의 의미는?',['X와 Y는 독립 (서로 영향 없음)','강한 양의 관계','강한 음의 관계','항상 같이 삼'],'X를 사든 말든 Y 살 확률이 그대로.'],
+['a','향상도 < 1의 의미는?',['X가 발생하면 Y가 발생할 가능성이 낮음(음의 관계)','양의 관계','독립','항상 같이 삼'],'오히려 덜 사요.'],
+['a','슬라이드 실습의 우유 → 빵 향상도 0.9375를 해석하면?',['우유를 사면 빵을 평소보다 살짝 덜 삼','우유를 사면 빵을 2배 삼','완전히 독립','우유와 빵은 절대 같이 안 삼'],'1보다 살짝 작아요. 신뢰도 75%가 높아 보여도 빵 자체가 80%라서.'],
+['a','신뢰도가 높은데 향상도가 1보다 작을 수 있을까요?',['가능, Y가 원래 워낙 잘 팔리면','불가능','신뢰도와 향상도는 항상 같다','향상도는 항상 1보다 크다'],'신뢰도 0.75라도 Y 지지도가 0.8이면 향상도는 0.9375.'],
+['a','지지도가 높다는 뜻은?',['그 아이템 조합이 자주 등장함','규칙을 믿을 만함','음의 관계','독립'],'자주 = 지지도.'],
+['a','신뢰도가 높다는 뜻은?',['그 규칙을 신뢰할 수 있음(X 산 사람 중 Y 산 비율이 높음)','조합이 드묾','반드시 향상도도 높음','X가 인기 없음'],'강의 표현: 신뢰도가 높음 = 규칙을 신뢰할 수 있음.'],
+['a','Confidence(X→Y)와 Confidence(Y→X)는 항상 같을까요?',['다를 수 있다 (분모가 다름)','항상 같다','항상 1이다','항상 0이다'],'하나는 X로, 하나는 Y로 나눠요.'],
+['a','Support(X→Y)와 Support(Y→X)는?',['항상 같다','항상 다르다','항상 0이다','방향에 따라 반대'],'둘 다 "X와 Y가 함께 ÷ 전체"예요.'],
+['a','Lift(X→Y)와 Lift(Y→X)는?',['같다','항상 다르다','합하면 1','곱하면 0'],'향상도 = 함께 확률 ÷ (X 확률 × Y 확률)이라 대칭이에요.'],
+['a','기저귀와 맥주가 같이 팔린다는 결과로 할 수 있는 일은?',['가깝게 진열해서 매출 올리기','둘 다 판매 중단','가격을 똑같이 맞추기','기저귀를 맥주로 바꾸기'],'슬라이드의 진열 사례.'],
+['a','규칙 X → Y에서 X를 뭐라고 부를까요?',['조건 상품','결과 상품','중심점','주성분'],'X = 조건(앞), Y = 결과(뒤).'],
+['a','텍스트 연관 분석에서 "거래 1건"에 해당하는 것은?',['텍스트 한 줄','단어 하나','책 한 권','글자 하나'],'한 줄 = 단어들의 집합 = 영수증 한 장.'],
+['a','바이그램(Bigram)이란?',['바로 연이어 등장하는 두 단어','같은 문장의 모든 단어','두 번 등장하는 단어','두 글자 단어'],'"푸른 요정"처럼 붙어 나오는 두 단어 쌍.'],
+['a','"피노키오" 텍스트 연관 분석의 목적이 아닌 것은?',['다음 문장을 정확히 생성하기','함께 언급되는 인물·대상 찾기','반복되는 표현이나 고유명사 찾기','반복적으로 연결되는 단어 파악'],'생성이 아니라 관계 찾기예요.'],
+['p','상품 10개로 만들 수 있는 묶음(공집합 제외)은 몇 개?',['1,023개','1,024개','100개','10개'],'2^10 − 1 = 1023.'],
+['p','2^N − 1에서 −1을 하는 이유는?',['아무것도 없는 빈 묶음(공집합)을 빼려고','계산 오차 보정','첫 번째 상품 제외','항상 1개는 불량이라서'],'빈 장바구니는 규칙이 될 수 없으니까.'],
+['p','상품 20개면 묶음 수는?',['1,048,575개','400개','2,000개','1,023개'],'2^20 − 1 = 1,048,575.'],
+['p','상품이 하나 늘면 묶음 수는 대략?',['2배가 된다','1개 늘어난다','10배가 된다','그대로다'],'새 상품을 넣는 버전/안 넣는 버전으로 두 배.'],
+['p','Apriori 알고리즘의 핵심 원리는?',['부분집합이 자주 등장하지 않으면 더 큰 집합도 무시','큰 집합부터 먼저 센다','모든 조합을 전부 센다','신뢰도가 낮으면 지지도도 낮다'],'작은 게 드물면 큰 것도 드물어요.'],
+['p','Apriori 원리가 성립하는 이유는?',['큰 묶음이 든 영수증은 그 안의 작은 묶음도 반드시 포함하니까','큰 묶음이 항상 더 인기라서','작은 묶음은 계산을 안 해서','우연히'],'그래서 큰 묶음 횟수 ≤ 작은 묶음 횟수.'],
+['p','Apriori는 항목집합 크기를 어떤 순서로 키울까요?',['1개 → 2개 → 3개','3개 → 2개 → 1개','무작위','전부 한 번에'],'작은 것부터 키우며 가지치기.'],
+['p','Apriori에서 최소 지지도(min support)의 역할은?',['이 기준을 못 넘는 항목집합을 버림','신뢰도를 계산함','K를 정함','데이터를 늘림'],'자주 나오는 것만 남기는 문지기.'],
+['p','최소 지지도를 높이면?',['남는 규칙이 줄고 계산이 빨라짐','규칙이 늘어남','계산이 느려짐','향상도가 항상 1이 됨'],'문턱이 높아지면 통과하는 게 줄어요.'],
+['p','빈발 항목집합(frequent itemset)이란?',['최소 지지도를 넘는, 자주 등장하는 항목 묶음','한 번만 나온 묶음','가장 비싼 상품','정답 레이블'],'frequent = 자주.'],
+['p','Apriori 과정 마지막에 규칙을 만들며 계산하는 것은?',['신뢰도','실루엣','이너셔','분산'],'5. 빈발 항목집합으로 규칙 생성, 신뢰도 계산.'],
+['p','콜라가 영수증 1장에만 있으면 {콜라, 빵}은 최대 몇 장에 있을까요?',['1장','2장','전체 장수','알 수 없음'],'콜라가 없는 영수증엔 {콜라, 빵}도 없어요.'],
+['p','탐색 공간(Search Space)이란?',['문제를 풀기 위해 고려하는 모든 후보 조합의 집합','데이터를 저장하는 하드디스크','그래프의 빈 공간','클러스터 사이 거리'],'너무 크면 다 못 세니까 줄이는 전략이 필요해요.'],
+['d','ML에서 "차원"이란?',['데이터 하나를 표현하는 입력 특성의 개수','데이터 행의 개수','클러스터 개수','그래프의 축 길이'],'열(특성) 개수.'],
+['d','1,000행 × 10열(입력 특성) 데이터의 샘플 수와 차원은?',['샘플 1,000개, 차원 10','샘플 10개, 차원 1,000','샘플 10,000개, 차원 1','샘플 1,000개, 차원 1,000'],'행 = 샘플, 열 = 차원.'],
+['d','데이터에 행(고객)을 더 추가하면 차원은?',['그대로 (샘플 수만 증가)','1 증가','2배','0이 됨'],'샘플 증가 ≠ 차원 증가.'],
+['d','차원이 늘어나는 경우가 아닌 것은?',['같은 형식의 고객 데이터 행 추가','"역까지 거리" 열 추가','x에 x² 파생변수 추가','범주형 변수 원핫 인코딩'],'행 추가는 샘플만 늘어요.'],
+['d','원핫 인코딩을 하면 차원은?',['늘어난다','줄어든다','그대로','0이 된다'],'범주 하나가 여러 열로 펼쳐져요.'],
+['d','"면적(m²)"이 있는데 "면적(ft²)"을 추가하면?',['같은 정보라 이득이 적음','정보가 2배','반드시 성능 향상','차원이 줄어듦'],'단위만 바뀐 중복 정보예요.'],
+['d','x에 x²를 추가하면 기대할 수 있는 것은?',['선형 모델이 곡선 관계를 표현할 수 있음','차원이 줄어듦','과적합이 무조건 사라짐','데이터 행이 늘어남'],'ML2에서도 나온 이야기예요.'],
+['d','관련 없는 랜덤 숫자 열을 추가하면?',['정보 없이 계산과 과적합 부담만 늘 수 있음','성능이 크게 오름','차원이 줄어듦','실루엣이 오름'],'노이즈를 외우게 돼요.'],
+['d','차원의 저주(Curse of Dimensionality)를 가장 잘 설명한 것은?',['차원이 늘수록 공간이 폭발적으로 커져 데이터가 희박해지고 계산 부담이 커짐','차원이 늘면 무조건 성능이 좋아짐','차원이 1이면 안 됨','차원은 3을 넘을 수 없음'],'칸이 10배씩 늘어나는데 점은 그대로라 텅텅 비어요.'],
+['d','변수를 추가할 때 고려할 3가지는?',['효과, 안정성, 비용','색깔, 이름, 길이','평균, 중앙값, 최빈값','지지도, 신뢰도, 향상도'],'검증 성능 개선? 훈련에서만 좋아지는 거 아님? 시간·메모리는?'],
+['d','최종 모델에 남길 변수의 조건으로 강의에 나온 것은?',['실제 예측 시점에도 사용할 수 있는 변수','가장 이름이 긴 변수','가장 최근에 만든 변수','결측치가 많은 변수'],'예측할 때 구할 수 없는 변수는 쓸 수 없어요.'],
+['d','특성 선택과 특성 추출(PCA)의 차이는?',['선택은 기존 열 중 고르기, 추출은 열을 섞어 새 열 만들기','둘은 완전히 같음','선택은 열을 늘림, 추출은 행을 늘림','추출은 정답을 만듦'],'PCA는 기존 열 조합으로 새 주성분을 만들어요.'],
+['d','"파생변수 생성 범위 제한"의 예는?',['모든 제곱 항 대신 필요한 항만 추가','모든 조합을 다 만들기','변수 이름 짧게 바꾸기','행을 줄이기'],'조합을 다 만들면 차원이 폭발해요.'],
+['d','변수 개수에 대한 강의의 결론은?',['개수 최대/최소가 목표가 아니라 유용한 정보를 적절한 비용으로 활용','무조건 많을수록 좋음','무조건 적을수록 좋음','항상 10개'],'균형이 핵심.'],
+['pc','PCA의 풀네임은?',['Principal Component Analysis (주성분 분석)','Primary Cluster Algorithm','Probability Classification Analysis','Partial Correlation Average'],'주성분 분석.'],
+['pc','PCA의 목적은?',['핵심 정보(분산)를 최대한 유지하며 차원 수 줄이기','차원을 늘리기','정답 레이블 만들기','데이터 행 늘리기'],'정보는 남기고 열은 줄이고.'],
+['pc','PCA에서 "정보"로 보는 것은?',['분산(데이터가 퍼진 정도)','평균','중앙값','행 번호'],'퍼져 있어야 서로 구별이 돼요.'],
+['pc','분산이 큰 변수는?',['정보량이 많아 모델 성능에 기여할 가능성 UP','정보가 없음','항상 삭제','이상치'],'다 똑같은 값(분산 0)이면 구별에 쓸모없어요.'],
+['pc','첫 번째 주성분(PC1)은?',['데이터의 분산이 가장 큰 방향','분산이 가장 작은 방향','원래 첫 번째 열','무작위 방향'],'가장 넓게 퍼진 방향.'],
+['pc','두 번째 주성분(PC2)은?',['PC1과 직각이면서 남은 분산이 가장 큰 방향','PC1과 같은 방향','분산이 가장 큰 방향','두 번째 열 그대로'],'PC1이 못 담은 것 중 가장 많이 담는 방향.'],
+['pc','국어·영어 점수가 같이 오르내릴 때 PCA를 하면?',['두 점수를 조합한 한 축으로 전반적 실력 차이를 대부분 표현','국어만 남김','영어만 남김','두 점수를 모두 버림'],'2차원 → 1차원.'],
+['pc','슬라이드의 "V1, V2 → PCA1"은 무슨 뜻일까요?',['변수 2개를 주성분 1개로 줄임','변수 1개를 2개로 늘림','클러스터 2개를 1개로 합침','정답 2개를 1개로'],'2차원 → 1차원 차원 축소.'],
+['pc','iris 결과 Explained variance ratio = [0.7296, 0.2285]. PC1과 PC2를 함께 남기면 보존되는 정보는?',['약 96%','약 73%','약 23%','약 50%'],'0.7296 + 0.2285 = 0.9581.'],
+['pc','같은 결과에서 PC1 하나만 남기면?',['약 73%','약 96%','약 23%','100%'],'첫 번째 값이 PC1의 몫.'],
+['pc','"용수철 움직임을 가장 잘 찍는 카메라 배치" 비유가 뜻하는 것은?',['움직임(분산)이 가장 크게 보이는 방향 찾기','카메라를 최대한 많이 두기','정지 화면만 찍기','가장 가까이서 찍기'],'분산이 가장 큰 방향 = PC1.'],
+['pc','주성분은 원래 변수와 어떤 관계일까요?',['기존 변수들을 섞어(조합해) 만든 새 변수','기존 변수 중 하나를 고른 것','정답 레이블','무작위 숫자'],'그래서 "특성 추출".'],
+['pc','PCA의 단점으로 알맞은 것은?',['주성분의 의미를 해석하기 어려움','항상 정보가 늘어남','계산이 불가능','비지도라서 못 씀'],'PC1이 "면적"처럼 이름이 딱 떨어지지 않아요.'],
+['pc','PCA 전에 스케일링을 하는 이유는?',['숫자 단위가 큰 변수가 분산을 독차지하지 않게','차원을 늘리려고','정답을 만들려고','이상치를 늘리려고'],'연봉(원)과 키(cm)를 그대로 넣으면 PC1 = 연봉.'],
+['pc','PCA의 역할이 아닌 것은?',['정답 레이블의 예측 정확도를 직접 계산','정보 압축','중복 완화','시각화'],'PCA는 y를 안 써요.'],
+['pc','고차원 데이터를 시각화하려면 보통 주성분 몇 개를 쓸까요?',['2~3개','100개','0개','전부'],'평면이나 입체로 그릴 수 있는 개수.'],
+['pc','PCA로 잡음이 줄 수 있는 경우는?',['버린 방향(작은 분산 쪽)에 잡음이 많았을 때','항상','PC1을 버렸을 때','데이터가 1개일 때'],'그래서 "잡음 감소 가능성".'],
+['pc','특성 추가와 PCA의 차이는?',['추가는 표현을 풍부하게, PCA는 변동을 적은 축으로 압축','둘은 같다','추가는 줄이고 PCA는 늘린다','PCA는 행을 늘린다'],'방향이 반대예요.'],
+['pc','PCA의 목적을 한마디로?',['정보 손실과 차원 축소 이득 사이 균형','정보 손실 0','차원 최대화','분산 최소화'],'조금 잃고 많이 얻기.'],
+['pc','PCA는 어떤 학습일까요?',['비지도 학습 (정답 y를 쓰지 않음)','지도 학습','강화 학습','회귀'],'X만 보고 축을 찾아요.'],
+['pc','PCA가 특히 잘 압축하는 특성들은?',['서로 함께 움직이는(상관 높은) 특성들','완전히 무관한 특성들','값이 전부 같은 특성','문자형 특성'],'같이 움직이면 하나로 묶기 쉬워요.'],
+['pc','PCA를 이상치 탐지에 쓰는 아이디어는?',['압축했다 되돌렸을 때 잘 복원되지 않는 점을 이상치 후보로','PC1 값이 0인 점을 이상치로','모든 점을 이상치로','분산이 큰 열을 삭제'],'다른 점들과 패턴이 달라서 주성분으로 설명이 안 돼요.'],
+['x','영수증 5장 중 우유·빵이 함께 든 것이 3장. 지지도는?',['0.6','0.75','0.8','0.3'],'3 ÷ 5 = 0.6.'],
+['x','우유가 든 영수증 4장 중 빵도 든 것이 3장. 우유→빵 신뢰도는?',['0.75','0.6','0.8','1.33'],'3 ÷ 4 = 0.75.'],
+['x','영수증 5장 중 빵이 든 것이 4장. 빵의 지지도는?',['0.8','0.75','0.6','0.4'],'4 ÷ 5 = 0.8.'],
+['x','신뢰도 0.75, Y 지지도 0.8. 향상도는?',['0.9375','1.067','0.6','1.55'],'0.75 ÷ 0.8 = 0.9375.'],
+['x','전체 100건, X 40건, Y 50건, 둘 다 30건. X→Y 향상도는?',['1.5','0.75','0.3','0.6'],'신뢰도 30÷40 = 0.75, Y 지지도 0.5 → 0.75 ÷ 0.5 = 1.5.'],
+['x','a = 2, b = 6일 때 실루엣 점수는?',['0.67','0.33','−0.67','4'],'(6 − 2) ÷ 6 = 0.667.'],
+['x','a = 4, b = 2일 때 실루엣 점수는?',['−0.5','0.5','−2','1'],'(2 − 4) ÷ 4 = −0.5. 옆 반이 더 가까워요.'],
+['x','a = 3, b = 3일 때 실루엣 점수는?',['0','1','−1','3'],'(3 − 3) ÷ 3 = 0. 경계에 걸침.'],
+['x','점 (1,1), (3,1), (2,4)의 중심점은?',['(2, 2)','(3, 3)','(2, 1)','(6, 6)'],'x = 6÷3 = 2, y = 6÷3 = 2.'],
+['x','1차원 점 2, 4, 6과 중심점 4. 이너셔는?',['8','4','0','12'],'(−2)² + 0² + 2² = 4 + 0 + 4 = 8.'],
+['x','상품 5개의 묶음 수(공집합 제외)는?',['31','32','25','10'],'2^5 − 1 = 31.'],
+['x','주성분 분산이 6, 3, 1이면 PC1의 설명 분산 비율은?',['0.6','0.3','0.9','6'],'6 ÷ (6+3+1) = 0.6.'],
+['x','같은 예에서 PC1+PC2를 남기면 보존 비율은?',['0.9','0.6','0.1','1'],'(6+3) ÷ 10 = 0.9.']
+];
+const OX=[
+['군집화는 정답 레이블이 필요하다.',0,'필요 없어요. 비지도 학습이에요.'],
+['K-means의 K는 사람이 정한다.',1,'사용자가 설정해요.'],
+['K-means의 새 중심점은 팀원들의 평균 위치다.',1,'means = 평균.'],
+['K를 늘리면 이너셔는 커진다.',0,'줄어들어요(또는 같아요).'],
+['이너셔가 가장 작은 K가 최적의 K다.',0,'K = n이면 0이에요. 팔꿈치를 찾아요.'],
+['실루엣 점수는 −1에서 1 사이다.',1,'max(a,b)로 나눠서.'],
+['실루엣 점수가 음수면 잘 분리된 것이다.',0,'옆 반이 더 가깝다는 뜻이에요.'],
+['실루엣 점수는 데이터가 커질수록 계산이 오래 걸린다.',1,'모든 쌍의 거리를 재요.'],
+['k-means++는 초기 중심점을 서로 멀리 떨어지게 뽑는다.',1,'그래서 더 안정적이에요.'],
+['k-means++는 첫 중심점도 가장 먼 점으로 고른다.',0,'첫 번째는 무작위예요.'],
+['random_state를 고정하면 결과를 재현할 수 있다.',1,'랜덤 씨앗 고정.'],
+['K-means는 초승달 모양 군집을 잘 찾는다.',0,'둥근 덩어리를 가정해요.'],
+['Cluster_ID 0은 가장 중요한 그룹이라는 뜻이다.',0,'그냥 번호표예요.'],
+['연관 규칙은 If A → B 형태다.',1,'A면 B도.'],
+['지지도의 분모는 X가 든 거래 수다.',0,'전체 거래 수예요. X가 분모인 건 신뢰도.'],
+['신뢰도의 분모는 X가 든 거래 수다.',1,'X를 산 사람 중에서.'],
+['향상도 = 1이면 X와 Y는 독립이다.',1,'영향 없음.'],
+['신뢰도가 0.75면 향상도도 반드시 1보다 크다.',0,'Y가 원래 0.8이면 0.9375예요.'],
+['Support(X→Y)와 Support(Y→X)는 같다.',1,'둘 다 함께 ÷ 전체.'],
+['Confidence(X→Y)와 Confidence(Y→X)는 항상 같다.',0,'분모가 달라요.'],
+['상품 10개의 묶음 수는 1,023개다.',1,'2^10 − 1.'],
+['Apriori는 큰 항목집합부터 센다.',0,'1개 → 2개 → 3개, 작은 것부터.'],
+['어떤 묶음이 드물면, 그걸 품은 더 큰 묶음도 드물다.',1,'Apriori의 핵심.'],
+['텍스트 연관 분석에서 한 줄은 거래 1건이다.',1,'줄 = 영수증, 단어 = 상품.'],
+['데이터 행을 늘리면 차원이 늘어난다.',0,'샘플 수가 늘어요.'],
+['원핫 인코딩은 차원을 늘린다.',1,'범주가 열 여러 개로.'],
+['PCA의 PC1은 분산이 가장 작은 방향이다.',0,'가장 큰 방향이에요.'],
+['주성분은 기존 변수를 섞어 만든 새 변수다.',1,'특성 추출.'],
+['PCA는 정답 y를 사용한다.',0,'비지도예요.'],
+['PCA 전에는 스케일링을 하는 게 보통이다.',1,'단위 큰 변수가 분산을 독차지하지 않게.']
+];
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+let qTopic='all',qList=[],qi=0,qScore=0,qWrong=[],qAns=false;
+const counts={};Q.forEach(q=>counts[q[0]]=(counts[q[0]]||0)+1);
+$('qChips').innerHTML=`<button data-t="all" class="on">전체 ${Q.length}</button>`+Object.keys(T).map(k=>`<button data-t="${k}">${T[k]} ${counts[k]||0}</button>`).join('');
+$('qChips').addEventListener('click',e=>{const t=e.target.dataset.t;if(!t)return;qTopic=t;[...$('qChips').children].forEach(b=>b.classList.toggle('on',b.dataset.t===t));startQuiz()});
+function startQuiz(list){qList=shuffle(list||(qTopic==='all'?Q:Q.filter(q=>q[0]===qTopic))).map(q=>({q,o:shuffle(q[2].map((t,i)=>({t,c:i===0})))}));qi=0;qScore=0;qWrong=[];renderQ()}
+function renderQ(){const box=$('qBox');if(qi>=qList.length){const pct=Math.round(qScore/qList.length*100);box.innerHTML=`<div class="score">${qScore} / ${qList.length}</div><p>${pct===100?'만점! 오늘 내용 완전 정복 🎉':pct>=80?'거의 다 왔어요. 틀린 것만 한 번 더!':'틀린 문제를 다시 풀면서 위 섹션을 같이 보면 금방 올라요.'}</p>${qWrong.length?`<h3>틀린 문제</h3><ol class="review">${qWrong.map(w=>`<li><b>${w.q[1]}</b><br>정답: ${w.q[2][0]}<br><span class="small mute">${w.q[3]}</span></li>`).join('')}</ol>`:''}<div class="qnav">${qWrong.length?'<button class="yel" id="qRetry">틀린 것만 다시</button>':''}<button class="pri" id="qAgain">처음부터 다시</button></div>`;if($('qRetry'))$('qRetry').onclick=()=>startQuiz(qWrong.map(w=>w.q));$('qAgain').onclick=()=>startQuiz();return}
+ const it=qList[qi];qAns=false;box.innerHTML=`<div class="qhead"><span>${T[it.q[0]]}</span><span>${qi+1} / ${qList.length} · 맞힘 ${qScore}</span></div><div class="prog"><i style="width:${qi/qList.length*100}%"></i></div><p class="qq">${it.q[1]}</p><div class="opts">${it.o.map((o,i)=>`<button class="opt" data-i="${i}">${o.t}</button>`).join('')}</div><div class="expl" id="qEx"></div><div class="qnav"><button class="pri" id="qNext" style="display:none">다음 →</button></div>`;
+ box.querySelector('.opts').addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b||qAns)return;qAns=true;const o=it.o[+b.dataset.i];[...box.querySelectorAll('.opt')].forEach((x,i)=>{if(it.o[i].c)x.classList.add('right')});if(o.c)qScore++;else{b.classList.add('wrong');qWrong.push(it)}$('qEx').innerHTML=`<b>${o.c?'정답!':'아쉬워요.'}</b> ${it.q[3]}`;$('qEx').classList.add('show');$('qNext').style.display='';$('qNext').focus({preventScroll:true})});
+ $('qNext').onclick=()=>{qi++;renderQ()}}
+startQuiz();
+let ox=[],oi=0,os=0,oW=[],oDone=false;
+function startOX(list){ox=shuffle(list||OX);oi=0;os=0;oW=[];renderOX()}
+function renderOX(){const box=$('oxBox');if(oi>=ox.length){box.innerHTML=`<div class="score">${os} / ${ox.length}</div>${oW.length?`<ol class="review">${oW.map(w=>`<li><b>${w[0]}</b> → ${w[1]?'O':'X'}<br><span class="small mute">${w[2]}</span></li>`).join('')}</ol>`:'<p>OX 만점!</p>'}<div class="qnav">${oW.length?'<button class="yel" id="oRetry">틀린 것만 다시</button>':''}<button class="pri" id="oAgain">다시 하기</button></div>`;if($('oRetry'))$('oRetry').onclick=()=>startOX(oW.slice());$('oAgain').onclick=()=>startOX();return}
+ const it=ox[oi];oDone=false;box.innerHTML=`<div class="qhead"><span>OX</span><span>${oi+1} / ${ox.length} · 맞힘 ${os}</span></div><div class="prog"><i style="width:${oi/ox.length*100}%"></i></div><div class="flash">${it[0]}</div><div class="speed"><button data-v="1">O 맞다</button><button data-v="0">X 틀리다</button></div><div class="expl" id="oEx"></div>`;
+ box.querySelector('.speed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||oDone)return;oDone=true;const ok=+b.dataset.v===it[1];if(ok)os++;else oW.push(it);b.classList.add(ok?'opt':'opt');b.style.background=ok?'var(--ok)':'var(--bad)';b.style.color='#fff';$('oEx').innerHTML=`<b>${ok?'정답!':'땡!'} 정답은 ${it[1]?'O':'X'}.</b> ${it[2]}`;$('oEx').classList.add('show');setTimeout(()=>{oi++;renderOX()},ok?900:2200)})}
+startOX();
+
+newData(true);
+}
+</script>
+</body>
+</html>
