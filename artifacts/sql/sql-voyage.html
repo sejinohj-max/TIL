@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>타이타닉 SQL 항해</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* VOICE: 수다스럽고 다정한 승무원 — 중학생도 웃으며 따라오는 말투
+   IDEA: 타이타닉호 승선권 + 항해 지도. 9개 항구(스테이지)를 돌며 도장을 모은다
+   PICTURE: 굴뚝 네 개짜리 배 + 항구 지도, 실습실은 진짜 SQL 엔진이 도는 조타실
+   COLOUR and TYPE: 바다색 주조, 굴뚝 빨강 포인트, 물보라 하늘색 보조 / Jua 제목 + Noto Sans KR 본문 + JetBrains Mono 코드
+   LAYOUT: 상단 탭(배우기·보스전·세뇌방·실습실) → 각 탭 한 화면 한 흐름, 600px 아래 한 줄로 쌓기 */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#07141b);--ink:light-dark(#10222b,#e6f1f5);--soft:light-dark(#4b6470,#9fb8c3);
+--sea:light-dark(#0d5c7a,#4fb4dc);--sea2:light-dark(#0a4660,#2b86ab);--foam:light-dark(#e8f4f8,#0e2530);--foam2:light-dark(#d3e9f1,#14313e);
+--red:light-dark(#d1253a,#ff5a6c);--ok:light-dark(#11815a,#4fd39d);--okbg:light-dark(#e5f6ee,#0d2a20);--nobg:light-dark(#fdeaec,#331418);
+--line:light-dark(#cfe0e7,#1f3a47);--card:light-dark(#ffffff,#0b1d26);--code:light-dark(#0f2731,#04101a);--codeink:#d8f1fb}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.jua{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400;line-height:1.15;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px);margin:0}h2{font-size:clamp(26px,3.4vw,34px);margin:0 0 6px}h3{font-size:21px;margin:0 0 6px}
+a{color:var(--sea)}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+code{background:var(--foam);padding:1px 5px;border-radius:5px;font-size:.92em;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--code);color:var(--codeink);padding:12px 14px;border-radius:10px;font-size:14px;line-height:1.55;margin:10px 0}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,16px)}
+.hero{background:var(--sea);color:#fff;padding:28px 0 0;position:relative;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:end}
+.hero p{margin:8px 0 18px;color:#d9eef6;max-width:46ch}
+.ship{width:100%;height:auto;display:block}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;padding-bottom:0}
+.tabs a{flex:none;text-decoration:none;color:#fff;font-family:Jua,sans-serif;font-size:19px;padding:10px 18px 12px;border-radius:12px 12px 0 0;background:rgba(255,255,255,.14);min-height:44px}
+.tabs a[aria-current=page]{background:var(--bg);color:var(--sea)}
+.tabs a:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.band{padding:clamp(22px,3.4vw,46px) 0}
+.view{display:none}.view.on{display:block}
+button{font:inherit;cursor:pointer;border-radius:12px;border:2px solid var(--sea);background:var(--card);color:var(--sea);padding:9px 16px;min-height:44px;font-weight:700}
+button.pri{background:var(--sea);color:#fff}button.red{border-color:var(--red);background:var(--red);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+.small{font-size:14px;color:var(--soft)}
+/* route map */
+.route{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;margin:4px 0 22px;position:relative}
+.route::before{content:"";position:absolute;left:5%;right:5%;top:26px;border-top:3px dashed var(--line)}
+.port{position:relative;background:none;border:0;padding:0;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:500;font-size:13px;min-height:0}
+.port .dot{width:52px;height:52px;border-radius:50%;background:var(--foam);border:3px solid var(--line);display:grid;place-items:center;font-family:Jua;font-size:20px;color:var(--sea)}
+.port.cur .dot{border-color:var(--sea);background:var(--sea);color:#fff}
+.port.done .dot{border-color:var(--red);background:var(--card);color:var(--red);transform:rotate(-8deg)}
+.port.done .dot::after{content:"✓";position:absolute;margin:30px 0 0 34px;font-size:15px;background:var(--red);color:#fff;border-radius:50%;width:20px;height:20px;display:grid;place-items:center}
+.port span{text-align:center;line-height:1.25}
+.stagehead{display:flex;gap:14px;align-items:baseline;flex-wrap:wrap;margin-bottom:14px}
+.stagehead .no{font-family:Jua;color:var(--red);font-size:20px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:16px 18px}
+.card h3{color:var(--sea)}
+.card p{margin:6px 0}.card ul{margin:6px 0;padding-left:20px}
+.card.wide{grid-column:1/-1}
+.tip{background:var(--foam);border-radius:10px;padding:8px 12px;margin:8px 0;font-size:15px}
+.tip b{color:var(--red)}
+.mini{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0}
+.mini th,.mini td{border:1px solid var(--line);padding:5px 7px;text-align:left;vertical-align:top}
+.mini th{background:var(--foam);font-weight:700}
+.mini td.n{text-align:right;font-variant-numeric:tabular-nums}
+.mini .null{color:var(--red);font-style:italic}
+.scroll{overflow-x:auto}
+/* quiz */
+.quiz{margin-top:26px;background:var(--foam);border-radius:20px;padding:clamp(16px,3vw,28px)}
+.qtop{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.bar{height:10px;background:var(--card);border-radius:9px;overflow:hidden;margin:10px 0 16px}
+.bar i{display:block;height:100%;background:var(--red);width:0;transition:width .3s}
+.qq{font-size:19px;font-weight:700;margin:0 0 14px}
+.opts{display:grid;gap:9px}
+.opt{text-align:left;border:2px solid var(--line);color:var(--ink);font-weight:500;background:var(--card)}
+.opt:hover:not(:disabled){border-color:var(--sea)}
+.opt.right{border-color:var(--ok);background:var(--okbg)}.opt.wrong{border-color:var(--red);background:var(--nobg)}
+.opt:disabled{opacity:1;cursor:default}
+.exp{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--card);border-left:6px solid var(--ok)}
+.exp.bad{border-left-color:var(--red)}
+.exp b.v{font-family:Jua;font-size:19px;font-weight:400}
+.qnav{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}
+.done-box{text-align:center;padding:10px}
+.done-box .big{font-family:Jua;font-size:clamp(44px,8vw,72px);color:var(--red);line-height:1}
+/* brain */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.chip{font-family:"JetBrains Mono",monospace;font-weight:600;font-size:15px}
+.chip.used{opacity:.25}
+.slots{display:flex;flex-wrap:wrap;gap:6px;min-height:52px;padding:8px;border:2px dashed var(--line);border-radius:12px;background:var(--card);align-items:center}
+.slot{background:var(--sea);color:#fff;border-radius:8px;padding:5px 10px;font-family:"JetBrains Mono";font-size:14px}
+.slot.bad{background:var(--red)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.ox{display:flex;gap:10px}.ox button{flex:1;font-size:26px;font-family:Jua}
+.streak{font-family:Jua;font-size:28px;color:var(--red)}
+/* lab */
+.lab{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;align-items:start}
+.side{background:var(--foam);border-radius:16px;padding:14px;position:sticky;top:10px;max-height:calc(100vh - 20px);overflow:auto}
+.side h3{font-size:18px}
+.tbl{margin:0 0 10px}
+.tbl button{width:100%;text-align:left;padding:6px 10px;min-height:38px;font-family:"JetBrains Mono";font-size:14px}
+.tbl div{font-size:12.5px;color:var(--soft);padding:3px 4px 0;font-family:"JetBrains Mono";line-height:1.45}
+textarea{width:100%;min-height:170px;font:15px/1.55 "JetBrains Mono",monospace;background:var(--code);color:var(--codeink);border:0;border-radius:12px;padding:14px;resize:vertical;tab-size:2}
+.runrow{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+.result{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px;min-height:80px}
+.result .err{color:var(--red);font-weight:700}
+.result .msg{color:var(--ok);font-weight:700}
+.status{font-size:14px;color:var(--soft)}
+.missions{display:grid;gap:8px;margin-top:6px}
+.mis{border:2px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card)}
+.mis.cur{border-color:var(--sea)}
+.mis.ok{border-color:var(--ok)}
+.mis summary{cursor:pointer;font-weight:700;list-style:none;display:flex;gap:8px;align-items:center}
+.mis summary::-webkit-details-marker{display:none}
+.mis .tag{font-family:Jua;font-weight:400;color:var(--red);flex:none}
+.mis.ok .tag{color:var(--ok)}
+.mis .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.mis .acts button{min-height:38px;padding:5px 12px;font-size:14px}
+.judge{margin-top:10px;padding:10px 14px;border-radius:12px;font-weight:700}
+.judge.ok{background:var(--okbg);color:var(--ok)}.judge.no{background:var(--nobg);color:var(--red)}
+select{font:inherit;min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:6px 10px;max-width:100%}
+@media(max-width:900px){.lab{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none}}
+@media(max-width:700px){.route{grid-template-columns:repeat(5,minmax(0,1fr));row-gap:12px}.route::before{display:none}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.ship{max-width:340px}.tabs a{font-size:16px;padding:9px 12px}.mini{font-size:13px}}
+@media(prefers-reduced-motion:no-preference){.ship .smoke{animation:puff 3.5s ease-in-out infinite}.ship .wave{animation:bob 4s ease-in-out infinite}}
+@keyframes puff{0%,100%{transform:translateY(0);opacity:.75}50%{transform:translateY(-6px);opacity:.35}}
+@keyframes bob{0%,100%{transform:translateX(0)}50%{transform:translateX(-14px)}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <h1>타이타닉 SQL 항해</h1>
+      <p>승객 10명을 태운 배를 타고 9개 항구를 돌아요. 개념 카드 → 퀴즈(틀린 건 맞힐 때까지 다시!) → 진짜 SQL 직접 실행까지. 수업 슬라이드 <b>Data Science Lv1 · SQL &amp; Database</b> 전부 담았어요.</p>
+      <nav class="tabs" aria-label="메뉴">
+        <a href="#learn" data-v="learn">배우기</a>
+        <a href="#boss" data-v="boss">보스전</a>
+        <a href="#brain" data-v="brain">세뇌방</a>
+        <a href="#lab" data-v="lab">SQL 실습실</a>
+      </nav>
+    </div>
+    <svg class="ship" viewBox="0 0 520 230" role="img" aria-label="굴뚝 네 개짜리 여객선 그림">
+      <g class="smoke" fill="#ffffff" opacity=".7"><circle cx="190" cy="34" r="11"/><circle cx="204" cy="24" r="8"/><circle cx="252" cy="30" r="10"/><circle cx="314" cy="32" r="11"/><circle cx="328" cy="22" r="7"/></g>
+      <defs><g id="fun"><rect x="0" y="0" width="30" height="62" rx="3" fill="#f2ead8"/><rect x="0" y="0" width="30" height="16" fill="#1a1a1a"/></g></defs>
+      <use href="#fun" x="176" y="48"/><use href="#fun" x="238" y="48"/><use href="#fun" x="300" y="48"/><use href="#fun" x="362" y="48"/>
+      <rect x="120" y="108" width="300" height="34" fill="#ffffff"/>
+      <rect x="120" y="108" width="300" height="6" fill="#e3edf2"/>
+      <g fill="#0d5c7a"><circle cx="146" cy="126" r="5"/><circle cx="170" cy="126" r="5"/><circle cx="194" cy="126" r="5"/><circle cx="218" cy="126" r="5"/><circle cx="242" cy="126" r="5"/><circle cx="266" cy="126" r="5"/><circle cx="290" cy="126" r="5"/><circle cx="314" cy="126" r="5"/><circle cx="338" cy="126" r="5"/><circle cx="362" cy="126" r="5"/></g>
+      <path d="M60 142 H470 L440 196 H96 Z" fill="#14161a"/>
+      <path d="M60 142 H470 L466 150 H64 Z" fill="#d1253a"/>
+      <g fill="#ffd166" font-family="JetBrains Mono" font-size="11" font-weight="600"><text x="140" y="174">SELECT * FROM titanic;</text></g>
+      <g class="wave" fill="#ffffff" opacity=".25"><path d="M-20 205 q30 -12 60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 V240 H-20Z"/></g>
+      <path d="M0 214 q30 -10 60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 V240 H0Z" fill="#0a4660"/>
+    </svg>
+  </div>
+</header>
+
+<main>
+<section class="view band" id="v-learn"><div class="wrap">
+  <div class="route" id="route"></div>
+  <div id="stage"></div>
+</div></section>
+
+<section class="view band" id="v-boss"><div class="wrap">
+  <h2>보스전: 빙산을 피하라</h2>
+  <p class="small">9개 스테이지에서 15문제를 무작위로 뽑아요. 틀린 문제는 맨 뒤로 다시 와요 — 전부 맞혀야 빙산을 통과!</p>
+  <div class="quiz" id="bossq"></div>
+</div></section>
+
+<section class="view band" id="v-brain"><div class="wrap">
+  <h2>세뇌방</h2>
+  <p class="small">시험에 꼭 나오는 것들을 손이 기억할 때까지 반복해요. 연속 정답 기록에 도전!</p>
+  <div class="two">
+    <div class="card">
+      <h3>순서 쌓기</h3>
+      <p class="small" id="ordHelp"></p>
+      <div class="runrow"><button id="ordMode1" class="pri">작성 순서</button><button id="ordMode2">논리(이해) 순서</button></div>
+      <div class="slots" id="ordSlots" aria-live="polite"></div>
+      <div class="chips" id="ordChips"></div>
+      <div class="runrow"><button id="ordReset">다시</button><span class="streak" id="ordStreak">0연속</span></div>
+      <div id="ordMsg"></div>
+    </div>
+    <div class="card">
+      <h3>O / X 스피드</h3>
+      <p class="small">문장이 맞으면 O, 틀리면 X. 키보드 <code>O</code> / <code>X</code> 키도 돼요.</p>
+      <p class="qq" id="oxQ" style="min-height:3.2em"></p>
+      <div class="ox"><button id="oxO" class="pri">O</button><button id="oxX" class="red">X</button></div>
+      <div id="oxMsg" style="min-height:3em;margin-top:10px"></div>
+      <p><span class="streak" id="oxStreak">0연속</span> <span class="small" id="oxBest"></span></p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>기억 주문 (이것만은 외우자)</h3>
+    <ul>
+      <li><b>작성 순서</b>: <code>SELECT → FROM → WHERE → GROUP BY → HAVING → ORDER BY → LIMIT</code> — "셀프 웨이터가 그룹 해서 오리 잡는다" (셀·프·웨·그·해·오·리)</li>
+      <li><b>논리 순서</b>: <code>FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT</code> — "어디서(FROM) 거르고 묶고 또 거르고, 그다음에야 고른다(SELECT)"</li>
+      <li><b>NULL</b>은 <code>= NULL</code> ❌ → <code>IS NULL</code> ⭕</li>
+      <li><b>WHERE</b>는 묶기 전 '사람' 거르기, <b>HAVING</b>은 묶은 뒤 '바구니' 거르기</li>
+      <li><b>COUNT(*)</b>는 사람 수, <b>COUNT(열)</b>은 그 칸이 채워진 사람 수</li>
+      <li><b>JOIN</b>은 옆으로 붙이기, <b>UNION</b>은 위아래로 쌓기</li>
+      <li><b>UPDATE·DELETE</b> 앞엔 똑같은 WHERE로 <b>SELECT 먼저</b></li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="view band" id="v-lab"><div class="wrap">
+  <h2>SQL 실습실 (조타실)</h2>
+  <p class="small">이 페이지 안에서 진짜 SQL 엔진(SQLite)이 돌아가요. 수업 데이터(타이타닉 10명, 항구, 데모 테이블, 회원·주문, 호텔 예약)가 미리 실려 있어요. <code>Ctrl</code>+<code>Enter</code>로 실행. 망가져도 <b>DB 초기화</b> 한 번이면 원상복구!</p>
+  <div class="lab">
+    <aside class="side">
+      <h3>테이블 목록</h3>
+      <p class="small" style="margin-top:0">누르면 <code>SELECT *</code>가 입력돼요</p>
+      <div id="schema"><p class="small">엔진 싣는 중…</p></div>
+    </aside>
+    <div>
+      <div class="runrow">
+        <select id="ex" aria-label="슬라이드 예제 불러오기"><option value="">슬라이드 예제 불러오기…</option></select>
+      </div>
+      <textarea id="sql" spellcheck="false" aria-label="SQL 입력">-- 생존한 승객의 이름과 나이를 조회
+SELECT passenger_name, age
+FROM titanic
+WHERE survived = 1;</textarea>
+      <div class="runrow">
+        <button class="pri" id="run" disabled>▶ 실행</button>
+        <button id="check" disabled>미션 채점</button>
+        <button id="reset" disabled>DB 초기화</button>
+        <span class="status" id="status">SQL 엔진 싣는 중…</span>
+      </div>
+      <div class="result" id="out" aria-live="polite"><span class="small">여기에 결과가 나와요.</span></div>
+      <div id="judge"></div>
+      <h3 style="margin-top:22px">미션 <span class="small" id="misCount"></span></h3>
+      <p class="small" style="margin-top:0">미션을 펼치고 → 직접 쿼리 작성 → <b>미션 채점</b>. 막히면 힌트, 그래도 막히면 정답 보기.</p>
+      <div class="missions" id="missions"></div>
+      <p class="small">이 실습실은 SQLite라서 MariaDB와 살짝 달라요: <code>START TRANSACTION</code>·<code>DESCRIBE</code>·<code>ENGINE=InnoDB</code>·<code>CREATE DATABASE</code>/<code>USE</code>는 자동으로 바꿔서 실행해 주고, 53.10 같은 숫자는 53.1로 보여요. <code>LIKE</code>는 영어 대소문자를 구분하지 않아요.</p>
+    </div>
+  </div>
+</div></section>
+</main>
+
+<script>
+{
+/* ---------- 공용 ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const store={get(k,d){try{const v=localStorage.getItem('sqlv_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('sqlv_'+k,JSON.stringify(v))}catch(e){}}};
+
+const PAX=[[1,0,3,'Braund','male',22,7.25,'S'],[2,1,1,'Cumings','female',38,71.28,'C'],[3,1,3,'Heikkinen','female',26,7.93,'S'],[4,1,1,'Futrelle','female',35,53.10,'S'],[5,0,3,'Allen','male',35,8.05,'S'],[6,0,3,'Moran','male',null,8.46,'Q'],[7,0,1,'McCarthy','male',54,51.86,'S'],[8,0,3,'Palsson','male',2,21.08,'S'],[9,1,3,'Johnson','female',27,11.13,'S'],[10,1,2,'Nasser','female',14,30.07,null]];
+function table(cols,rows,num){return '<div class="scroll"><table class="mini"><thead><tr>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((v,i)=>v===null?'<td class="null">NULL</td>':'<td'+((num||[]).includes(i)?' class="n"':'')+'>'+esc(typeof v==='number'&&i===6?v.toFixed(2):v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
+const BLOCKS={
+PAX:table(['passenger_id','survived','pclass','passenger_name','sex','age','fare','embarked'],PAX,[0,1,2,5,6]),
+USERS:table(['user_id (PK)','name','email'],[[1,'김민수','minsu@example.com'],[2,'이지현','jihyun@example.com'],[3,'박서준','seojun@example.com']])+table(['order_id (PK)','user_id (FK)','product_name','order_date'],[[101,1,'노트북','2026-06-01'],[102,2,'키보드','2026-06-02'],[103,1,'마우스','2026-06-03']]),
+DEMO:table(['passenger_id','passenger_name','embarked'],[[1,'Anna','S'],[2,'James','S'],[3,'Maria','C'],[4,'Nasser',null]])+table(['port_code','port_name'],[['S','Southampton'],['C','Cherbourg'],['Q','Queenstown']]),
+DEPT:table(['학생 ID','학생 이름','학과 코드','학과명','학과 전화번호'],[[1,'김민수','D01','컴퓨터공학과','02-111-1111'],[2,'이서연','D01','컴퓨터공학과','02-111-1111'],[3,'박지훈','D02','경영학과','02-222-2222']]),
+CROW:`<svg viewBox="0 0 330 150" width="100%" role="img" aria-label="까마귀발 표기법: 막대는 하나, 세 갈래 발은 여럿">
+<g font-family="Noto Sans KR" font-size="13" fill="currentColor"><rect x="4" y="12" width="90" height="36" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="49" y="35" text-anchor="middle">고객</text>
+<rect x="236" y="12" width="90" height="36" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="281" y="35" text-anchor="middle">주문</text>
+<line x1="94" y1="30" x2="236" y2="30" stroke="currentColor" stroke-width="2"/><line x1="108" y1="20" x2="108" y2="40" stroke="#d1253a" stroke-width="3"/>
+<path d="M216 30 L236 18 M216 30 L236 30 M216 30 L236 42" stroke="#d1253a" stroke-width="3" fill="none"/>
+<text x="112" y="64">막대 | = "딱 하나"</text><text x="170" y="84">까마귀발 = "여러 개"</text>
+<text x="4" y="118">→ 고객 1명 : 주문 여러 건 (1:N)</text><text x="4" y="140" font-size="12" opacity=".75">까마귀발이 붙은 쪽이 'N(많은 쪽)'이에요</text></g></svg>`,
+VENN:`<svg viewBox="0 0 330 120" width="100%" role="img" aria-label="JOIN 종류를 원 두 개로 표현">
+<g font-family="Noto Sans KR" font-size="12" fill="currentColor">
+<circle cx="50" cy="50" r="38" fill="none" stroke="currentColor"/><circle cx="90" cy="50" r="38" fill="none" stroke="currentColor"/>
+<path d="M70 18.2 A38 38 0 0 1 70 81.8 A38 38 0 0 1 70 18.2Z" fill="#d1253a" opacity=".7"/><text x="70" y="108" text-anchor="middle">INNER</text>
+<circle cx="200" cy="50" r="38" fill="#0d5c7a" opacity=".55"/><circle cx="240" cy="50" r="38" fill="none" stroke="currentColor"/><path d="M220 18.2 A38 38 0 0 1 220 81.8 A38 38 0 0 1 220 18.2Z" fill="#0d5c7a" opacity=".55"/><text x="220" y="108" text-anchor="middle">LEFT (왼쪽 전부)</text>
+<text x="20" y="54" text-anchor="middle">A</text><text x="118" y="54" text-anchor="middle">B</text><text x="170" y="54" text-anchor="middle" fill="#fff">A</text><text x="268" y="54" text-anchor="middle">B</text></g></svg>`,
+DOTS:`<div class="tip" style="font-size:15px">3등급 승객 6명의 survived 값: <b class="mono">0 · 1 · 0 · 0 · 0 · 1</b><br>더하면 1의 개수 = 생존자 <b>2명</b> → 평균 = 2 ÷ 6 = 0.3333 → ×100 = <b>33.33%</b><br>0과 1만 있으면 <b>"평균 = 1의 비율"</b>이 돼요. 시험지 10장 중 O가 몇 장인지 세서 10으로 나누는 것과 똑같아요.</div>`
+};
+const fill=h=>h.replace(/\[\[(\w+)\]\]/g,(m,k)=>BLOCKS[k]||m);
+
+/* ---------- 스테이지 데이터: 카드 + 퀴즈 (o[0]이 정답, 화면에선 섞어요) ---------- */
+const S=[
+{n:'출항 준비',sub:'DB 기초',cards:[
+{t:'데이터 (Data)',b:'<p>사실을 나타내는 <b>날것의 값(raw value)</b>. 이름, 나이, 구매 금액, 날짜 같은 것.</p><div class="tip">비유: 바닥에 흩어진 <b>레고 블록 낱개</b></div>'},
+{t:'데이터베이스 (DB, Database)',b:'<p><b>체계적으로 정리된 데이터 모음</b>. 빨리 저장하고 빨리 찾게 구조를 잡아둔 저장 공간.</p><div class="tip">비유: <b>도서관 서가</b> — 어떤 책이 어디 있는지 규칙대로 꽂혀 있어요</div>'},
+{t:'쿼리 (Query) · SQL',b:'<p><b>쿼리</b> = DB에 보내는 <b>질문 또는 명령</b>.</p><p><b>SQL</b> = <b>S</b>tructured <b>Q</b>uery <b>L</b>anguage (구조화된 질의 언어). 쿼리를 쓰는 <b>표준 언어</b>예요.</p><div class="tip">"2024년에 가입한 회원 보여줘" → SQL로 바꿔서 말하면 DB가 알아듣고 답해요</div>'},
+{t:'DBMS (Database Management System, 데이터베이스 관리 시스템)',b:'<p>SQL을 해석해서 데이터를 <b>저장·조회·수정·삭제</b>하고 DB를 관리하는 <b>소프트웨어</b>.</p><div class="tip">도서관으로 치면: DB = 서가, <b>DBMS = 사서</b>, SQL = 사서에게 하는 말</div><p>DBMS마다 세부 문법은 조금씩 달라도 <b>핵심 개념과 기본 구조는 비슷</b>해요.</p>'},
+{t:'DB 모델 3형제',b:'<table class="mini"><tr><th>모델</th><th>구조</th><th>특징</th><th>예</th></tr><tr><td>계층형 (HDBMS)</td><td>트리 (부모-자식)</td><td>상하 관계 명확, <b>유연성 낮음</b></td><td>IBM IMS</td></tr><tr><td>관계형 (RDBMS)</td><td><b>표 (행·열)</b></td><td>유연성 높고 <b>SQL로 조회</b></td><td>MySQL, PostgreSQL</td></tr><tr><td>망형 (NDBMS)</td><td>네트워크 (다대다)</td><td>복잡한 관계 OK, <b>구현 어려움</b></td><td>IDS</td></tr></table><div class="tip">H = Hierarchical(계층), R = Relational(관계), N = Network(망)</div>'},
+{t:'주요 DBMS 명단',b:'<table class="mini"><tr><th>DBMS</th><th>특징</th><th>주로 쓰는 곳</th></tr><tr><td>MySQL</td><td>오픈소스, 가볍고 빠름</td><td>웹, 스타트업</td></tr><tr><td>PostgreSQL</td><td>오픈소스, 기능 풍부·안정적</td><td>데이터 분석, 대기업</td></tr><tr><td>Oracle</td><td>상용(유료), 대용량에 강함</td><td>금융, 공공기관</td></tr><tr><td>SQL Server</td><td>마이크로소프트, Windows 최적화</td><td>기업</td></tr><tr><td>SQLite</td><td>초경량, 파일 하나</td><td>모바일, 임베디드</td></tr><tr><td>MariaDB</td><td>MySQL에서 갈라져 나온 오픈소스</td><td>웹, 스타트업</td></tr></table><div class="tip">수업 실습은 <b>MariaDB</b>, 이 페이지 실습실은 <b>SQLite</b>로 돌아가요</div>',w:1}
+],q:[
+{q:'데이터베이스에 보내는 "질문 또는 명령"을 뭐라고 할까요?',o:['쿼리 (Query)','스키마 (Schema)','레코드 (Record)','엔진 (Engine)'],e:'쿼리 = DB에게 묻는 말. SQL은 그 쿼리를 쓰는 언어예요.'},
+{q:'SQL은 무엇의 줄임말?',o:['Structured Query Language','Simple Question Language','Standard Quick List','Server Query Logic'],e:'Structured(구조화된) Query(질의) Language(언어).'},
+{q:'도서관 비유에서 DBMS는 누구?',o:['사서','서가','책','도서관 회원'],e:'서가(DB)를 관리하고, 우리 말(SQL)을 알아듣고 책을 찾아다 주는 사람 = 사서 = DBMS.'},
+{q:'데이터를 "표(행·열)"로 저장하고 SQL로 조회하는 모델은?',o:['관계형 (RDBMS)','계층형 (HDBMS)','망형 (NDBMS)','트리형'],e:'R = Relational(관계형). 오늘 수업의 주인공!'},
+{q:'트리 구조(부모-자식), 상하 관계는 분명하지만 유연성이 낮은 모델은?',o:['계층형','관계형','망형','파일형'],e:'회사 조직도처럼 위아래만 있는 구조 = 계층형(Hierarchical).'},
+{q:'다대다(네트워크) 구조라 복잡한 관계도 표현하지만 구현이 어려운 모델은?',o:['망형','계층형','관계형','표형'],e:'거미줄처럼 얽힌 구조 = 망형(Network). 예: IDS.'},
+{q:'금융·공공기관에서 대용량 처리에 강한 상용 DBMS는?',o:['Oracle','SQLite','MariaDB','MySQL'],e:'Oracle = 상용(돈 내고 쓰는), 대용량에 강함.'},
+{q:'초경량·파일 기반이라 모바일·임베디드에 쓰이는 DBMS는?',o:['SQLite','Oracle','SQL Server','PostgreSQL'],e:'SQLite는 DB 전체가 파일 하나. 휴대폰 앱 안에 많이 들어가요.'},
+{q:'"MySQL에서 파생된 오픈소스"이자 수업 실습에서 쓰는 DBMS는?',o:['MariaDB','PostgreSQL','Oracle','IMS'],e:'MariaDB는 MySQL에서 갈라져 나왔어요. 그래서 문법이 거의 같아요.'},
+{q:'"DBMS마다 SQL 문법이 완전히 달라서 매번 처음부터 배워야 한다" — 맞을까요?',o:['틀림: 세부만 다르고 핵심 구조는 비슷하다','맞음: 완전히 다른 언어다','맞음: SQL은 Oracle에서만 쓴다','틀림: 모든 DBMS의 문법이 100% 똑같다'],e:'세부 문법은 조금 달라도 SELECT·FROM·WHERE 같은 뼈대는 같아요.'}
+]},
+{n:'선원 명부',sub:'관계형 DB와 키',cards:[
+{t:'테이블 · 행 · 열',b:'<p><b>테이블(Table)</b> = 행과 열로 된 표 (엑셀 시트 같은 것)</p><ul><li><b>행 (Row / Record)</b> = 데이터 <b>한 건</b> → 승객 한 명</li><li><b>열 (Column / Field)</b> = 데이터의 <b>속성</b> → 나이, 성별, 운임</li></ul><div class="tip">외우기: <b>행은 가로로 한 사람</b>, <b>열은 세로로 한 항목</b></div>'},
+{t:'RDBMS가 표준이 된 이유',b:'<ul><li>표라서 <b>직관적</b>으로 이해 쉬움</li><li>여러 테이블을 <b>연결</b>해 복잡한 관계 표현</li><li><b>SQL</b>이라는 표준 언어 사용</li><li><b>무결성</b>(자료형·키 제약으로 중복·누락·잘못된 참조 방지)</li><li><b>트랜잭션</b>(여러 작업을 한 묶음으로 → 전부 완료 or 전부 취소)</li><li><b>동시 접근·권한 관리</b>(여러 사람이 안전하게 공유)</li></ul><div class="tip">트랜잭션 비유: 계좌이체. 내 돈은 빠졌는데 친구한테 안 들어가면? → 둘 다 없던 일로!</div>'},
+{t:'기본키 PK (Primary Key)',b:'<p>테이블에서 <b>각 행을 딱 하나로 구별</b>하는 열. 사람의 <b>주민등록번호</b> 같은 것.</p><div class="tip"><b>규칙 1</b>: 중복 ❌ &nbsp; <b>규칙 2</b>: NULL(빈칸) ❌</div><p>예: titanic의 <code>passenger_id</code></p>'},
+{t:'외래키 FK (Foreign Key)',b:'<p><b>다른 테이블의 PK를 가리키는</b> 열. 두 테이블을 잇는 <b>다리</b>.</p><div class="tip"><b>규칙</b>: 가리키는 대상이 실제로 존재해야 해요 (없는 회원의 주문 ❌)</div><p>예: <code>orders.user_id</code> → <code>users.user_id</code>를 참조 → "이 주문은 누구 거?"를 알 수 있음</p><p>가리킴을 <b>받는</b> 쪽(회원) = 부모 테이블, <b>가리키는</b> 쪽(주문) = 자식 테이블</p>'},
+{t:'회원·주문 예시로 확인',b:'[[USERS]]<p>주문 101과 103의 user_id는 1 → 둘 다 <b>김민수</b>의 주문. 한 회원이 주문 여러 건 = <b>1:N</b>.</p><table class="mini"><tr><th>열</th><th>역할</th></tr><tr><td>users.user_id</td><td>회원을 구별하는 PK</td></tr><tr><td>orders.order_id</td><td>주문을 구별하는 PK</td></tr><tr><td>orders.user_id</td><td>users.user_id를 참조하는 FK</td></tr></table>',w:1},
+{t:'Relation vs Relationship (헷갈림 주의!)',b:'<table class="mini"><tr><th>용어</th><th>뜻</th></tr><tr><td><b>Relation</b></td><td>행과 열로 된 데이터 집합 = <b>테이블 그 자체</b></td></tr><tr><td><b>Relationship</b></td><td>고객–예약처럼 <b>테이블 사이의 연관</b> (PK·FK로 표현)</td></tr></table><div class="tip">수학에서 Relation = "서로 연결되는 값들의 조합을 모은 것" → 그걸 표로 정리한 게 테이블. 그래서 "관계형 DB"의 관계는 원래 <b>표</b>를 뜻해요!</div>'}
+],q:[
+{q:'테이블에서 "데이터 한 건"(승객 한 명)을 뭐라고 할까요?',o:['행 (Row / Record)','열 (Column)','스키마','키'],e:'가로 한 줄 = 한 사람 = 행.'},
+{q:'"나이, 성별, 운임" 같은 속성은?',o:['열 (Column / Field)','행 (Row)','레코드','트랜잭션'],e:'세로 한 칸 = 한 항목 = 열.'},
+{q:'기본키(PK)의 두 가지 규칙은?',o:['중복 불가 + NULL 불가','중복 가능 + NULL 불가','중복 불가 + NULL 가능','숫자만 + 1부터 시작'],e:'주민번호처럼 겹치면 안 되고, 비어 있어도 안 돼요.'},
+{q:'다른 테이블의 PK를 참조하는 열은?',o:['외래키 (FK)','기본키 (PK)','별칭 (AS)','인덱스'],e:'Foreign = 바깥의. 바깥 테이블의 PK를 가리키는 키.'},
+{q:'orders 표에서 user_id가 1인 주문은 몇 건? (카드의 표 참고)',o:['2건 (101, 103)','1건','3건','0건'],e:'101 노트북, 103 마우스 — 둘 다 김민수 주문이에요.'},
+{q:'외래키(FK)의 규칙은?',o:['참조 대상이 실제로 존재해야 한다','절대 중복되면 안 된다','반드시 문자열이어야 한다','테이블마다 하나만 있어야 한다'],e:'FK는 중복 OK(김민수 주문이 2건!). 대신 가리키는 회원이 실제로 있어야 해요.'},
+{q:'고객 테이블과 주문 테이블 중 "부모 테이블"은?',o:['고객 테이블','주문 테이블','둘 다','둘 다 아님'],e:'주문이 고객을 가리켜요(FK). 가리킴을 받는 고객 = 부모.'},
+{q:'관계형 DB에서 Relation이 뜻하는 것은?',o:['테이블(표) 그 자체','테이블 사이의 연결선','외래키','SQL 문장'],e:'Relation = 표. 연결선은 Relationship.'},
+{q:'"고객–예약처럼 테이블 사이의 연관 관계"는?',o:['Relationship','Relation','Record','Row'],e:'Relation-ship, ship이 붙으면 "사이의 관계".'},
+{q:'"출금은 됐는데 입금이 실패하면 둘 다 취소" — RDBMS의 어떤 기능?',o:['트랜잭션','정규화','DISTINCT','UNION'],e:'여러 작업을 한 묶음으로 → 전부 성공 아니면 전부 취소 = 트랜잭션 → 데이터 일관성 유지.'}
+]},
+{n:'설계도',sub:'ERD · 스키마 · 정규화',cards:[
+{t:'DB 설계 4단계',b:'<ol style="padding-left:20px;margin:6px 0"><li><b>요구사항 파악</b>: 뭘 저장하고 어떤 규칙?</li><li><b>ERD 작성</b>: 대상·속성·관계를 그림으로</li><li><b>스키마 구체화</b>: 테이블·열·자료형·키·제약조건 결정</li><li><b>SQL로 구현</b>: CREATE TABLE 실행</li></ol><div class="tip">호텔 예: "고객 1명은 예약 여러 건" → ERD로 1:N 그림 → customers, bookings 테이블 정의 → CREATE TABLE</div>'},
+{t:'ERD (Entity Relationship Diagram, 개체-관계 다이어그램)',b:'<p>DB의 데이터와 그 관계를 <b>한눈에 보이게 그린 설계도</b>.</p><ul><li><b>개체 (Entity)</b> = 저장할 가치가 있는 덩어리 → 실제로는 <b>테이블</b> (회원, 주문, 상품)</li><li><b>속성 (Attribute)</b> = 개체의 항목 → <b>컬럼</b> (PK·FK 포함)</li><li><b>관계 (Relationship)</b> = 개체 사이 연관 → <b>선</b>으로 연결</li></ul>'},
+{t:'관계의 개수 (Cardinality, 카디널리티)',b:'<table class="mini"><tr><th>유형</th><th>뜻</th><th>예</th></tr><tr><td>1 : 1</td><td>하나 ↔ 딱 하나</td><td>사용자 – 상세 프로필</td></tr><tr><td>1 : N</td><td>하나 ↔ 여러 개</td><td>고객 – 주문</td></tr><tr><td>N : M</td><td>여러 개 ↔ 여러 개</td><td>학생 – 수강 과목</td></tr></table><div class="tip">N:M 확인법: 학생 1명이 과목 여러 개? O. 과목 1개에 학생 여러 명? O → 양쪽 다 "여러" = N:M</div>'},
+{t:'까마귀발 표기법 (Crow\'s Foot)',b:'[[CROW]]'},
+{t:'N:M은 중간 테이블로 푼다',b:'<p>슬라이드 TASK: <b>GROUPS</b> – <b>GROUPS_ROLES</b> – <b>ROLES</b></p><ul><li>GROUPS 1 : N GROUPS_ROLES (GROUPS_ROLES.GROUP_ID → GROUPS)</li><li>ROLES 1 : N GROUPS_ROLES (GROUPS_ROLES.ROLE_ID → ROLES)</li></ul><div class="tip">1:N 두 개를 합치면 → GROUPS와 ROLES는 <b>N:M</b>. 학생–과목 사이에 "수강신청 내역"표가 끼는 것과 같아요.</div><p>GROUPS–USERS: 그룹 하나에 사용자 여럿(1:N), USERS.GROUP_ID가 GROUPS를 참조.</p>'},
+{t:'스키마 (Schema)',b:'<p>DB에 저장될 데이터의 <b>구조·관계·표현 방식·제약조건을 정의한 설계도</b> = <b>메타데이터</b>(데이터에 대한 데이터).</p><table class="mini"><tr><th>표현</th><th>내용</th></tr><tr><td>ERD</td><td>테이블·키·관계를 <b>그림</b>으로</td></tr><tr><td>테이블 정의서</td><td>열마다 자료형·길이·필수 여부·기본값·제약조건·설명을 <b>문서</b>로</td></tr><tr><td>DDL SQL</td><td>DBMS에 실제로 만드는 <b>실행 명령문</b> (CREATE TABLE, ALTER TABLE)</td></tr></table>'},
+{t:'신용카드사 설계 예',b:'<p>신청서 → 심사 → 승인되면 <b>고객 원장 + 카드 원장</b> → 결제 시 <b>카드 승인</b> → 미납 시 <b>연체</b> → 마케팅은 <b>캠페인 이력</b> → 추가 발급은 카드 원장에 한 줄 추가</p><ul><li>고객 원장 <b>1 : m</b> 카드 원장 (한 고객이 카드 여러 장: 김연우 PK2030459 → 카드 3장)</li><li>카드 원장 <b>1 : m</b> 카드 승인 (한 카드로 결제 여러 번)</li><li>카드 승인 <b>m : 1</b> 가맹점 정보</li></ul>'},
+{t:'정규화 (Normalization)',b:'<p>중복과 이상 현상을 줄이려고 <b>테이블을 쪼개는</b> 설계 과정.</p>[[DEPT]]<p>학과명·전화번호가 반복! 전화번호가 바뀌었는데 1번 행만 고치면 → 같은 컴퓨터공학과인데 번호가 둘 = <b>갱신(수정) 이상</b>.</p><div class="tip">해결: <b>학생</b>(학생 ID, 이름, 학과 코드 FK) + <b>학과</b>(학과 코드 PK, 학과명, 전화번호)로 나누면 전화번호는 딱 한 곳에만!</div><p class="small">이상 현상은 삽입·수정(갱신)·삭제 세 종류.</p>',w:1}
+],q:[
+{q:'DB 설계 순서로 맞는 것은?',o:['요구사항 → ERD → 스키마 → SQL 구현','ERD → SQL 구현 → 요구사항 → 스키마','SQL 구현 → 스키마 → ERD → 요구사항','스키마 → 요구사항 → SQL 구현 → ERD'],e:'뭘 저장할지 알아야(요구사항) 그림(ERD)을 그리고, 상세 설계(스키마) 후 만든다(SQL).'},
+{q:'ERD의 개체(Entity)는 실제 DB에서 무엇이 될까요?',o:['테이블','컬럼','행','SQL 문장'],e:'개체 = 회원, 주문 같은 덩어리 = 테이블.'},
+{q:'ERD의 속성(Attribute)은?',o:['컬럼(열)','테이블','관계선','DBMS'],e:'회원의 이름·이메일 같은 항목 = 컬럼.'},
+{q:'"한 명의 고객이 여러 번 주문"은 어떤 관계?',o:['1 : N','1 : 1','N : M','0 : 0'],e:'고객 하나 ↔ 주문 여러 개.'},
+{q:'"학생 – 수강 과목"은 어떤 관계?',o:['N : M','1 : 1','1 : N','관계 없음'],e:'학생은 과목 여러 개, 과목엔 학생 여러 명 → 양쪽 다 여럿.'},
+{q:'"사용자 – 사용자 상세 프로필"은?',o:['1 : 1','1 : N','N : M','N : 1'],e:'한 사람에게 상세 프로필은 딱 하나.'},
+{q:'까마귀발(세 갈래)이 붙은 쪽은 무슨 뜻?',o:['여러 개 (N)','딱 하나 (1)','없어도 됨','기본키'],e:'발가락이 여러 개 = 여러 개. 막대(|)는 하나.'},
+{q:'GROUPS와 ROLES의 N:M 관계는 어떻게 구현했나요?',o:['중간 테이블 GROUPS_ROLES로 1:N 두 개를 만들어서','두 테이블을 하나로 합쳐서','ROLES에 GROUPS의 모든 열을 복사해서','관계형 DB에선 N:M을 표현할 수 없다'],e:'GROUPS 1:N GROUPS_ROLES N:1 ROLES → 합치면 N:M.'},
+{q:'스키마에 대한 설명으로 틀린 것은?',o:['스키마는 테이블에 실제로 저장된 데이터 값 그 자체다','구조·관계·제약조건을 정의한 설계도다','메타데이터(데이터에 대한 데이터)다','테이블·열·자료형·제약조건 정보를 담는다'],e:'스키마는 "그릇의 설계도". 그릇 안에 담긴 값(김민수, 22…)은 데이터예요.'},
+{q:'CREATE TABLE, ALTER TABLE처럼 실행 가능한 명령문으로 된 스키마 표현은?',o:['DDL SQL','ERD','테이블 정의서','DML SQL'],e:'DDL = Data Definition Language. 구조를 정의하는 SQL.'},
+{q:'학과 전화번호가 여러 행에 반복돼서, 일부 행만 고쳤더니 같은 학과 번호가 둘이 됐다. 이것은?',o:['갱신(수정) 이상','삽입 이상','정규화','트랜잭션'],e:'고칠 때(갱신) 생기는 이상 현상.'},
+{q:'정규화의 목적은?',o:['불필요한 중복과 이상 현상을 줄이기','테이블을 하나로 합쳐 조회를 쉽게 하기','데이터를 암호화하기','열 이름을 짧게 하기'],e:'중복을 없애려고 쪼개요. 그다음 FK로 다시 이어 붙이죠.'},
+{q:'신용카드사 예에서 고객 원장 : 카드 원장 관계는?',o:['1 : m (한 고객이 카드 여러 장)','1 : 1','m : 1','N : M'],e:'김연우(PK2030459) 한 명에게 매일할인·메가적립·프리미엄 카드 3장.'}
+]},
+{n:'화물 규칙',sub:'자료형 · 제약조건 · DDL/DML',cards:[
+{t:'자료형 (Data Type)은 왜 정해요?',b:'<p>열마다 <b>들어올 수 있는 값의 종류</b>를 정해요.</p><ul><li>나이 칸에 "스물둘" 같은 글자가 들어오려 하면 → <b>오류</b>로 막아줌</li><li>저장 공간도 아낌</li></ul><div class="tip"><b>눈썰미 포인트</b>: 슬라이드 INSERT 예시는 <code>user_id INT</code>인데 값이 <code>\'회원A\'</code>(글자)예요. 자료형이 안 맞으니 오류가 나거나(엄격 모드) 엉뚱한 값이 들어가요!</div>'},
+{t:'자료형 명단',b:'<table class="mini"><tr><th>자료형</th><th>뜻</th><th>예</th></tr><tr><td>INT</td><td>정수</td><td>나이 25, 승객 ID</td></tr><tr><td>TINYINT</td><td>작은 범위 정수</td><td>survived, pclass</td></tr><tr><td>FLOAT</td><td>실수(근삿값)</td><td>환율 1385.50</td></tr><tr><td>DECIMAL(p, s)</td><td><b>정확한</b> 십진수</td><td>나이, 운임, 포인트</td></tr><tr><td>VARCHAR(n)</td><td>가변 길이, 최대 n자</td><td>이름, 이메일</td></tr><tr><td>CHAR(n)</td><td>고정 길이 n자</td><td>항구 코드 \'S\'</td></tr><tr><td>DATE</td><td>날짜 YYYY-MM-DD</td><td>2024-01-01</td></tr><tr><td>BOOLEAN</td><td>참/거짓</td><td>true / false</td></tr><tr><td>TEXT</td><td>긴 글</td><td>게시글 내용</td></tr></table><div class="tip">VARCHAR = 늘었다 줄었다 <b>고무줄 가방</b>, CHAR = 크기 고정 <b>딱 맞는 상자</b><br>TINYINT 자체가 0·1만 받는 건 아님! 실습에서 0·1만 넣기로 <b>약속</b>한 것</div>',w:1},
+{t:'DECIMAL(p, s) 읽는 법',b:'<p><b>p</b> = 전체 자릿수(precision), <b>s</b> = 그중 소수 자릿수(scale)</p><div class="tip"><b>DECIMAL(8, 2)</b> → 전체 8자리 중 소수 2자리 → 정수 부분은 8 − 2 = <b>6자리</b> → 최대 <b>999999.99</b><br>소수점(.)과 부호(−)는 자릿수에 <b>안 셈</b></div><p><code>age DECIMAL(4,1)</code> → 최대 999.9</p><p>돈처럼 <b>1원도 틀리면 안 되는</b> 값은 FLOAT(근삿값) 말고 DECIMAL!</p>'},
+{t:'제약조건 (Constraint)',b:'<table class="mini"><tr><th>제약조건</th><th>뜻</th></tr><tr><td>PRIMARY KEY</td><td>행을 고유하게 구별, 중복·NULL ❌</td></tr><tr><td>NOT NULL</td><td>빈칸(NULL) ❌ = 필수 입력</td></tr><tr><td>FOREIGN KEY</td><td>다른 테이블 키와 연결, 참조 관계 관리</td></tr><tr><td>DEFAULT</td><td>값을 안 넣으면 쓸 <b>기본값</b></td></tr></table><p>자료형과 제약조건은 <b>CREATE TABLE</b>에서 정해요.</p>'},
+{t:'SQL 두 가족: DDL vs DML',b:'<table class="mini"><tr><th>가족</th><th>하는 일</th><th>명령</th></tr><tr><td><b>DDL</b><br>Data Definition Language<br>데이터 정의어</td><td>구조(테이블·스키마) 만들기·바꾸기·지우기</td><td>CREATE, ALTER, DROP</td></tr><tr><td><b>DML</b><br>Data Manipulation Language<br>데이터 조작어</td><td>안의 데이터 조회·넣기·고치기·지우기</td><td>SELECT, INSERT, UPDATE, DELETE</td></tr></table><div class="tip">DDL = <b>집(구조)을 짓는</b> 공사, DML = 집 안 <b>물건을 넣고 빼는</b> 일</div>'},
+{t:'DB 만들고 고르기',c:"CREATE DATABASE IF NOT EXISTS sql_class\nCHARACTER SET utf8mb4;\nUSE sql_class;\nSELECT DATABASE();  -- 지금 고른 DB 확인",b:'<ul><li><b>IF NOT EXISTS</b>: 같은 이름이 없을 때만 생성</li><li><b>utf8mb4</b>: 한글(이모지까지) 저장 가능한 문자 집합</li><li><b>USE</b>: 앞으로 작업할 DB 선택</li></ul>'},
+{t:'CREATE TABLE (실습 테이블)',c:"CREATE TABLE ports (\n  port_code CHAR(1) PRIMARY KEY,\n  port_name VARCHAR(30) NOT NULL\n) ENGINE = InnoDB;\n\nCREATE TABLE titanic (\n  passenger_id INT PRIMARY KEY,\n  survived TINYINT NOT NULL,\n  pclass TINYINT NOT NULL,\n  passenger_name VARCHAR(50) NOT NULL,\n  sex VARCHAR(10) NOT NULL,\n  age DECIMAL(4, 1),\n  fare DECIMAL(8, 2) NOT NULL,\n  embarked CHAR(1),\n  FOREIGN KEY (embarked) REFERENCES ports(port_code)\n) ENGINE = InnoDB;\n\nDESCRIBE titanic;  -- 구조 확인",b:'<ul><li><b>age, embarked</b>엔 NOT NULL이 없음 → <b>결측값 허용</b></li><li>embarked 값은 ports.port_code에 있는 코드여야 함 → 그래서 <b>ports를 먼저</b> 만들어요</li><li><b>InnoDB</b> = 외래키·트랜잭션을 지원하는 저장 엔진</li></ul>',w:1}
+],q:[
+{q:'승객 이름처럼 길이가 제각각인 문자열에 알맞은 자료형은?',o:['VARCHAR(n)','CHAR(n)','INT','DATE'],e:'가변 길이 = VARCHAR (고무줄 가방).'},
+{q:"항구 코드 'S'처럼 항상 정확히 1글자인 값은?",o:['CHAR(1)','TEXT','FLOAT','BOOLEAN'],e:'고정 길이 = CHAR. 딱 맞는 상자.'},
+{q:'DECIMAL(8, 2)에 저장할 수 있는 가장 큰 수는?',o:['999999.99','99999999.99','99999.999','8.2'],e:'전체 8자리 중 소수 2자리 → 정수부 6자리 → 999999.99.'},
+{q:'운임·돈처럼 정확해야 하는 수에 알맞은 자료형은?',o:['DECIMAL','FLOAT','VARCHAR','TEXT'],e:'FLOAT은 근삿값이라 아주 작은 오차가 생길 수 있어요. 돈은 DECIMAL.'},
+{q:'"TINYINT는 0과 1만 저장할 수 있다" — 맞을까요?',o:['틀림: 작은 범위 정수면 다 됨, 0/1은 실습 약속','맞음: TINYINT = BOOLEAN','맞음: 0과 1 외엔 오류','틀림: TINYINT는 문자열 자료형'],e:'pclass(1·2·3)도 TINYINT잖아요!'},
+{q:'값을 생략했을 때 자동으로 들어갈 값을 정하는 제약조건은?',o:['DEFAULT','NOT NULL','PRIMARY KEY','FOREIGN KEY'],e:'DEFAULT = 기본값.'},
+{q:'NOT NULL의 뜻은?',o:['그 열에 빈칸(NULL)을 넣을 수 없다','그 열은 0이 될 수 없다','그 열은 중복될 수 없다','그 열은 숫자만 가능하다'],e:'NULL 금지 = 필수 입력. 중복 금지는 PRIMARY KEY 쪽 이야기.'},
+{q:'DDL에 속하지 않는 것은?',o:['SELECT','CREATE','ALTER','DROP'],e:'SELECT는 데이터를 다루는 DML. DDL은 CREATE·ALTER·DROP(구조 공사).'},
+{q:'DML에 속하는 것은?',o:['UPDATE','CREATE','ALTER','DROP'],e:'DML = SELECT, INSERT, UPDATE, DELETE.'},
+{q:'titanic보다 ports 테이블을 먼저 만드는 이유는?',o:['titanic의 FK(embarked)가 ports를 참조하니까','ports가 행이 더 적어서','알파벳 순서라서','ports에 PRIMARY KEY가 없어서'],e:'가리킬 대상이 먼저 있어야 다리를 놓을 수 있어요.'},
+{q:'CHARACTER SET utf8mb4의 역할은?',o:['한글 등을 저장할 수 있는 문자 집합 지정','DB 용량을 4MB로 제한','비밀번호 암호화','테이블 정렬 순서 지정'],e:'utf8mb4 = 한글·이모지까지 다 되는 문자 집합.'},
+{q:'titanic 테이블의 구조(열·자료형)를 확인하는 명령은?',o:['DESCRIBE titanic;','SHOW titanic;','SELECT STRUCTURE titanic;','USE titanic;'],e:'DESCRIBE(설명하다) 테이블명.'},
+{q:'titanic에서 결측값(NULL)을 허용하는 열은?',o:['age, embarked','passenger_id, fare','survived, pclass','passenger_name, sex'],e:'이 둘만 NOT NULL이 없어요. 그래서 Moran 나이, Nasser 항구가 NULL.'}
+]},
+{n:'승객 찾기',sub:'SELECT · WHERE · 정렬',cards:[
+{t:'오늘의 승객 10명 (titanic)',b:'[[PAX]]<p class="small">타이타닉 원본 앞 10명을 수업용으로 가공(성만 남김, 운임 반올림, ID 6 나이 결측 유지, ID 10 항구는 일부러 NULL). 10명 비율을 전체 타이타닉 특성으로 해석하면 안 돼요!</p>',w:1},
+{t:'SQL 작성 기본 규칙',c:"-- 생존한 승객의 이름과 나이를 조회\nSELECT passenger_name, age\nFROM titanic\nWHERE survived = 1;",b:'<ul><li>키워드(SELECT, FROM…)는 <b>대문자</b>로 쓰면 읽기 쉬움 (대소문자 구분은 안 함)</li><li>여러 열은 <b>쉼표</b>, 문장 끝엔 <b>세미콜론 ;</b></li><li>문자열은 <b>작은따옴표</b> <code>\'female\'</code>, 숫자엔 따옴표 ❌</li><li>주석: <code>--</code> , <code>#</code> , <code>/* */</code> (MariaDB)</li></ul>'},
+{t:'SELECT · FROM · *',c:"SELECT passenger_name, age FROM titanic;\nSELECT * FROM titanic;",b:'<p><b>SELECT</b> = 어떤 열? &nbsp; <b>FROM</b> = 어느 테이블?</p><p><b>*</b> = 모든 열. 처음 구경할 땐 편하지만, 필요한 열이 정해지면 <b>열 이름을 쓰는 습관</b>!</p>'},
+{t:'AS — 별칭 (임시 이름)',c:"SELECT\n  passenger_name AS name,\n  fare AS original_fare,\n  ROUND(fare * 1.1, 2) AS increased_fare\nFROM titanic;",b:'<p>결과에 보이는 이름만 바꿔요. <b>원본은 그대로!</b></p><div class="tip">Q. 이걸 실행하면 원본 fare가 10% 오를까? → <b>아니요!</b> 결과 화면에서만 계산해서 보여줄 뿐. 원본을 바꾸는 건 UPDATE예요.</div><p><code>ROUND(값, 2)</code> = 소수 둘째 자리로 반올림</p>'},
+{t:'WHERE — 조건으로 거르기',c:"SELECT passenger_id, passenger_name\nFROM titanic\nWHERE survived = 1\nORDER BY passenger_id;   -- 결과: 2, 3, 4, 9, 10",b:'<table class="mini"><tr><th>연산자</th><th>뜻</th></tr><tr><td>=</td><td>같다 (파이썬 <code>==</code> 아님!)</td></tr><tr><td>&lt;&gt; 또는 !=</td><td>같지 않다</td></tr><tr><td>&gt; / &lt;</td><td>크다 / 작다</td></tr><tr><td>&gt;= / &lt;=</td><td>크거나 같다 / 작거나 같다</td></tr></table>'},
+{t:'AND · OR · 괄호',c:"-- 여성이면서 30세 이상 → 2, 4\nWHERE sex = 'female' AND age >= 30\n-- 1등급 또는 2등급 → 2, 4, 7, 10\nWHERE pclass = 1 OR pclass = 2\n-- 여성 중 1·2등급 → 괄호 필수!\nWHERE sex = 'female' AND (pclass = 1 OR pclass = 2)",b:'<p><b>AND</b> = 둘 다 &nbsp; <b>OR</b> = 하나 이상</p><div class="tip"><b>AND가 OR보다 먼저</b> 계산돼요 (곱셈이 덧셈보다 먼저인 것처럼). 섞이면 괄호로 의도를 확실히!</div>'},
+{t:'IN · BETWEEN',c:"WHERE pclass IN (1, 2)          -- = pclass=1 OR pclass=2\nWHERE age BETWEEN 20 AND 35      -- = age>=20 AND age<=35\n                                 -- 결과: 1, 3, 4, 5, 9",b:'<p><b>IN</b> = 목록 중 하나에 해당? &nbsp; <b>BETWEEN</b> = 범위 안? (<b>양 끝 포함</b>)</p>'},
+{t:'LIKE — 글자 패턴 찾기',c:"WHERE passenger_name LIKE 'M%'     -- Moran, McCarthy\nWHERE passenger_name LIKE '%son%'  -- Palsson, Johnson",b:'<table class="mini"><tr><th>와일드카드</th><th>뜻</th></tr><tr><td>%</td><td>0개 이상 아무 글자 ("뭐든 몇 글자든")</td></tr><tr><td>_</td><td><b>정확히 1개</b> 아무 글자</td></tr></table><div class="tip"><code>\'_a%\'</code> = 두 번째 글자가 a → Palsson, Nasser<br>대소문자 구분은 Collation(문자 비교 규칙)에 따라 달라요</div>'},
+{t:'NULL — 값이 없음/모름',c:"WHERE age IS NULL       -- 결과: 6 Moran\nWHERE age IS NOT NULL   -- 결과: 9명\nWHERE age = NULL        -- ❌ 아무것도 안 나옴",b:'<p>NULL은 <b>0도 아니고 빈 문자열 \'\'도 아닌</b> "모름".</p><div class="tip"><b>WHERE age &gt;= 20</b> 하면 Moran은? 나이를 모르니 "20 이상인지" 판단 불가 → 참이 아니라서 <b>빠져요</b>. WHERE는 <b>참인 행만</b> 통과!</div>'},
+{t:'DISTINCT — 결과 중복 제거',c:"SELECT DISTINCT pclass FROM titanic;        -- 1, 2, 3\nSELECT DISTINCT pclass, sex FROM titanic;   -- 5개 조합",b:'<p>원본을 지우는 게 아니라 <b>결과에서만</b> 중복 제거.</p><p>열이 여러 개면 <b>조합 전체</b>가 기준: (1,female) (1,male) (2,female) (3,female) (3,male) → <b>5행</b></p>'},
+{t:'ORDER BY · LIMIT',c:"SELECT passenger_id, passenger_name, fare\nFROM titanic\nORDER BY fare DESC, passenger_id ASC\nLIMIT 3;    -- Cumings 71.28, Futrelle 53.10, McCarthy 51.86",b:'<ul><li><b>ASC</b> 오름차순(기본값), <b>DESC</b> 내림차순</li><li>ORDER BY가 없으면 순서 <b>보장 안 됨</b></li><li>두 번째 기준 = 동점일 때 줄 세우는 법</li><li><b>LIMIT n</b> = n행만. "상위 n명"은 반드시 ORDER BY와 같이!</li></ul>'}
+],q:[
+{q:'SQL에서 "같다"를 나타내는 연산자는?',o:['=','==','===',':='],e:'SQL은 = 하나. 파이썬의 ==와 헷갈리지 말기!'},
+{q:"문자열 female은 어떻게 써야 할까요?",o:["'female' (작은따옴표)",'female (따옴표 없이)','`female` (백틱)','[female]'],e:'문자열 = 작은따옴표. 숫자엔 따옴표 없음.'},
+{q:'WHERE survived = 1 결과 승객 ID는?',o:['2, 3, 4, 9, 10','1, 5, 6, 7, 8','2, 4, 7, 10','1, 3, 4, 5, 9'],e:'생존(1)한 사람: Cumings, Heikkinen, Futrelle, Johnson, Nasser.'},
+{q:"WHERE sex = 'female' AND age >= 30 결과 ID는?",o:['2, 4','2, 3, 4, 9, 10','2, 4, 7','4'],e:'여성 중 30세 이상: Cumings(38), Futrelle(35).'},
+{q:'WHERE pclass IN (1, 2)와 같은 뜻은?',o:['pclass = 1 OR pclass = 2','pclass = 1 AND pclass = 2','pclass BETWEEN 1 AND 3','pclass <> 3 AND pclass IS NULL'],e:'IN = 목록 중 하나라도 → OR로 이은 것.'},
+{q:'age BETWEEN 20 AND 35는 20과 35를 포함할까요?',o:['둘 다 포함','둘 다 제외','20만 포함','35만 포함'],e:'BETWEEN은 양 끝 포함 = age >= 20 AND age <= 35. 그래서 Futrelle·Allen(35세)도 들어가요.'},
+{q:"LIKE 'M%' 결과는?",o:['Moran, McCarthy','McCarthy','Moran, McCarthy, Palsson','없음'],e:'M으로 시작 + 뒤는 아무거나.'},
+{q:"LIKE '_a%'의 뜻은?",o:['두 번째 글자가 a','a로 시작','a로 끝남','a가 정확히 1개'],e:'_ 는 정확히 한 글자 → 첫 글자 아무거나, 두 번째가 a.'},
+{q:'나이를 모르는 승객을 찾는 올바른 조건은?',o:['WHERE age IS NULL',"WHERE age = NULL","WHERE age = 'NULL'",'WHERE age = 0'],e:'NULL은 = 로 비교 불가. 반드시 IS NULL.'},
+{q:'WHERE age >= 20을 실행하면 Moran(나이 NULL)은?',o:['결과에서 빠진다','결과에 포함된다','오류가 난다','나이가 0으로 바뀐다'],e:'모르는 나이는 "20 이상"이 참인지 알 수 없음 → 참인 행만 통과 → 탈락.'},
+{q:'ROUND(fare * 1.1, 2) AS increased_fare를 SELECT하면 원본 fare는?',o:['그대로다 (결과에서만 계산)','10% 오른다','소수 둘째 자리로 바뀐다','열 이름이 increased_fare로 바뀐다'],e:'SELECT와 AS는 원본을 건드리지 않아요.'},
+{q:'SELECT DISTINCT pclass, sex의 결과는 몇 행?',o:['5행','3행','2행','10행'],e:'(pclass, sex) 조합 기준: 1F, 1M, 2F, 3F, 3M.'},
+{q:'운임이 가장 비싼 3명을 구하는 방법은?',o:['ORDER BY fare DESC LIMIT 3','ORDER BY fare ASC LIMIT 3','LIMIT 3 만 쓴다','WHERE fare TOP 3'],e:'비싼 순(DESC)으로 줄 세우고 3명만.'},
+{q:'AND와 OR가 섞이면 무엇이 먼저 계산될까요?',o:['AND','OR','왼쪽부터 순서대로','오른쪽부터'],e:'AND 먼저. 그래서 괄호로 의도를 분명히!'},
+{q:'ORDER BY에서 ASC/DESC를 안 쓰면?',o:['ASC (오름차순)','DESC (내림차순)','무작위','오류'],e:'기본값은 ASC.'}
+]},
+{n:'통계실',sub:'집계 · GROUP BY · HAVING',cards:[
+{t:'집계 함수 — 여러 행을 값 하나로',c:"SELECT\n  COUNT(*)           AS total_count,      -- 10\n  COUNT(age)         AS known_age_count,  -- 9\n  ROUND(AVG(age), 2) AS avg_age,\n  MIN(age) AS min_age, MAX(age) AS max_age\nFROM titanic;",b:'<table class="mini"><tr><th>함수</th><th>뜻</th></tr><tr><td>COUNT(*)</td><td>전체 <b>행</b> 수</td></tr><tr><td>COUNT(열)</td><td>그 열이 <b>NULL이 아닌</b> 행 수</td></tr><tr><td>SUM · AVG</td><td>합계 · 평균</td></tr><tr><td>MIN · MAX</td><td>최솟값 · 최댓값</td></tr></table>'},
+{t:'NULL은 집계에서 빠진다',b:'<ul><li><b>COUNT(*)</b>: 나이 몰라도 승객 1명 → <b>10</b></li><li><b>COUNT(age)</b>: 나이 있는 사람만 → <b>9</b></li><li><b>AVG(age)</b>: NULL 빼고 <b>9명</b>의 평균 (모른다고 0세 취급 ❌)</li></ul><div class="tip">비유: 출석부(COUNT(*))는 10명, 몸무게 적어낸 사람(COUNT(age))은 9명. 평균은 적어낸 9명으로만!</div>'},
+{t:'GROUP BY — 바구니에 나눠 담기',c:"SELECT pclass, COUNT(*) AS passenger_count\nFROM titanic\nGROUP BY pclass\nORDER BY pclass;   -- 1→3명, 2→1명, 3→6명\n\nSELECT sex, COUNT(*) AS passenger_count,\n       ROUND(AVG(age), 2) AS avg_age\nFROM titanic\nGROUP BY sex;      -- female 5명 28.00 / male 5명 28.25",b:'<p>같은 값끼리 바구니에 담고 <b>바구니마다</b> 집계.</p><p>결과엔 <b>"바구니 이름 열" + "집계값"</b>만 써요.</p><div class="tip">male 5명인데 평균이 113 ÷ <b>4</b> = 28.25인 이유? Moran 나이가 NULL이라 빠져서!</div>'},
+{t:'AVG(survived)가 생존율인 이유',c:"SELECT pclass, COUNT(*) AS passenger_count,\n  SUM(survived) AS survivor_count,\n  ROUND(AVG(survived) * 100, 2) AS survival_rate\nFROM titanic\nGROUP BY pclass;\n-- 1등급 3명 중 2 → 66.67 / 2등급 100.00 / 3등급 33.33",b:'[[DOTS]]<p>평균 = 값의 합 ÷ 사람 수 = <b>생존자 수 ÷ 승객 수</b> (survived가 0/1뿐이고 결측이 없어서 성립)</p>',w:1},
+{t:'WHERE vs HAVING',c:"SELECT pclass, COUNT(*) AS adult_count\nFROM titanic\nWHERE age >= 18          -- ① 18세 이상 '사람'만\nGROUP BY pclass          -- ② 등급별 바구니\nHAVING COUNT(*) >= 3     -- ③ 3명 이상 '바구니'만\nORDER BY pclass;         -- 결과: 1등급 3명, 3등급 4명",b:'<div class="tip"><b>WHERE</b> = 반 편성 <b>전</b>, 교문에서 학생 한 명씩 거르기<br><b>HAVING</b> = 반 편성 <b>후</b>, "인원 3명 이상인 반만"</div><p>그래서 COUNT·AVG 같은 <b>집계 조건은 HAVING</b>에만 써요. WHERE 시점엔 아직 바구니가 없거든요.</p>'},
+{t:'작성 순서 vs 논리 순서',b:'<table class="mini"><tr><th>#</th><th>작성 순서 (이렇게 씀)</th><th>논리 순서 (이렇게 이해)</th></tr><tr><td>1</td><td>SELECT</td><td>FROM</td></tr><tr><td>2</td><td>FROM</td><td>WHERE</td></tr><tr><td>3</td><td>WHERE</td><td>GROUP BY</td></tr><tr><td>4</td><td>GROUP BY</td><td>HAVING</td></tr><tr><td>5</td><td>HAVING</td><td><b>SELECT</b></td></tr><tr><td>6</td><td>ORDER BY</td><td>ORDER BY</td></tr><tr><td>7</td><td>LIMIT</td><td>LIMIT</td></tr></table><div class="tip">논리 순서는 결과를 <b>이해하기 위한</b> 개념적 순서예요. DBMS가 실제로 그 순서로 돌린다는 뜻은 아님!<br>SELECT가 5번째라서 → SELECT에서 붙인 별칭을 <b>ORDER BY에선 쓸 수 있어요</b></div>'}
+],q:[
+{q:'10명 중 1명이 나이 NULL. COUNT(*)와 COUNT(age)는?',o:['10, 9','9, 9','10, 10','9, 10'],e:'COUNT(*)는 행 수, COUNT(age)는 나이가 채워진 행 수.'},
+{q:'AVG(age)를 계산할 때 Moran(나이 NULL)은?',o:['빼고 9명의 평균을 낸다','0세로 계산한다','오류가 나서 계산 불가','평균 나이로 채운다'],e:'숫자 집계 함수는 NULL을 제외해요.'},
+{q:'GROUP BY pclass 결과에서 3등급 승객 수는?',o:['6명','3명','1명','4명'],e:'1등급 3, 2등급 1, 3등급 6.'},
+{q:'ROUND(AVG(survived)*100, 2)가 생존율이 되는 이유는?',o:['0/1 값의 평균 = 생존자 수 ÷ 승객 수라서','AVG가 원래 백분율 함수라서','survived가 퍼센트로 저장돼서','ROUND가 비율로 바꿔줘서'],e:'1의 합 = 생존자 수 → 나누기 사람 수 = 비율 → ×100.'},
+{q:'1등급 생존율은? (1등급: Cumings 생존, Futrelle 생존, McCarthy 사망)',o:['66.67','33.33','100.00','50.00'],e:'2 ÷ 3 = 0.6667 → 66.67%.'},
+{q:'"그룹을 만든 뒤" 그룹에 조건을 거는 절은?',o:['HAVING','WHERE','ORDER BY','LIMIT'],e:'WHERE는 묶기 전, HAVING은 묶은 후.'},
+{q:'WHERE COUNT(*) >= 3 처럼 쓰면?',o:['오류 — WHERE 시점엔 아직 그룹이 없어 집계 조건 불가','잘 된다','HAVING과 결과가 같다','COUNT가 0이 된다'],e:'집계 조건은 HAVING으로!'},
+{q:'SELECT 문의 작성 순서로 맞는 것은?',o:['SELECT → FROM → WHERE → GROUP BY → HAVING → ORDER BY → LIMIT','FROM → SELECT → WHERE → HAVING → GROUP BY → LIMIT → ORDER BY','SELECT → WHERE → FROM → GROUP BY → ORDER BY → HAVING → LIMIT','SELECT → FROM → GROUP BY → WHERE → HAVING → LIMIT → ORDER BY'],e:'"셀·프·웨·그·해·오·리"!'},
+{q:'논리(이해) 순서에서 SELECT는 몇 번째?',o:['HAVING 다음, 5번째','맨 처음','FROM 다음','맨 마지막'],e:'FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT.'},
+{q:'WHERE age >= 18 GROUP BY pclass HAVING COUNT(*) >= 3 결과는?',o:['1등급 3명, 3등급 4명','1등급 3명, 3등급 6명','3등급 6명','1·2·3등급 모두'],e:'18세 이상만 남기면 3등급은 Palsson(2), Moran(NULL)이 빠져 4명. 2등급 Nasser(14)는 빠져서 2등급 바구니 자체가 없음.'},
+{q:'다음 중 집계 함수가 아닌 것은?',o:['ROUND','COUNT','AVG','MAX'],e:'ROUND는 값 하나를 반올림하는 일반 함수. 여러 행을 요약하지 않아요.'},
+{q:'"논리 순서"에 대한 설명으로 맞는 것은?',o:['결과를 이해하기 위한 개념적 순서다','DBMS의 실제 물리적 실행 순서다','SQL을 작성할 때 반드시 이 순서로 써야 한다','MariaDB에서만 존재한다'],e:'이해용 순서! 실제 물리적 실행 순서는 아니에요.'}
+]},
+{n:'항구 연결',sub:'JOIN · UNION',cards:[
+{t:'문제: 항구 이름이 다른 표에 있다',b:'<p>titanic엔 항구 <b>코드</b>(S, C, Q)만, 항구 <b>이름</b>은 ports에 있어요. 둘을 같이 보려면? → <b>JOIN</b></p><p><b>JOIN</b> = 공통 열을 기준으로 두 테이블을 <b>옆으로</b> 이어 붙여 하나의 결과로.</p>[[VENN]]'},
+{t:'INNER JOIN — 양쪽 다 짝이 있을 때만',c:"SELECT t.passenger_id, t.passenger_name,\n       t.embarked, p.port_name\nFROM titanic AS t\nINNER JOIN ports AS p\n  ON t.embarked = p.port_code\nORDER BY t.passenger_id;   -- 9행",b:'<ul><li><code>titanic AS t</code>: 쿼리 안에서 t라고 부름 (테이블 별칭)</li><li><b>ON</b>: 두 테이블 행을 잇는 조건</li><li>항구가 NULL인 <b>ID 10 Nasser는 짝이 없어서 빠짐</b> → 9행</li><li>그냥 "조인"이라고 하면 보통 INNER JOIN</li></ul>'},
+{t:'LEFT JOIN — 왼쪽은 전부 살린다',c:"SELECT t.passenger_id, t.passenger_name,\n       t.embarked, p.port_name\nFROM titanic AS t\nLEFT JOIN ports AS p\n  ON t.embarked = p.port_code;   -- 10행\n\n-- 짝 없는 승객만 → ID 10 Nasser\n... WHERE p.port_code IS NULL;",b:'<ul><li>왼쪽(titanic) 승객 <b>10명 전부</b> 유지</li><li>짝이 있으면 항구 이름을 붙이고, <b>없으면 오른쪽 열은 NULL</b></li></ul><div class="tip">오른쪽에 같은 코드가 여러 번 있으면 결과 행이 늘어날 수 있어요. 여기선 port_code가 PK라 승객당 항구는 최대 1개.</div>'},
+{t:'RIGHT JOIN — 오른쪽을 전부 살린다',b:'<p>데모 테이블 (Queenstown엔 탄 사람이 없어요):</p>[[DEMO]]<pre>SELECT p.port_code, p.port_name,\n       t.passenger_id, t.passenger_name\nFROM titanic_demo AS t\nRIGHT JOIN ports_demo AS p\n  ON t.embarked = p.port_code\nORDER BY p.port_code, t.passenger_id;</pre><ul><li>C Cherbourg – 3 Maria</li><li>Q Queenstown – <span style="color:var(--red)">NULL, NULL</span></li><li>S Southampton – 1 Anna / S Southampton – 2 James (<b>2행</b>)</li><li><b>Nasser는 없음</b> (오른쪽에 짝이 없어서)</li></ul>',w:1},
+{t:'짝 없는 쪽만 골라내기',c:"-- 승객 없는 항구 (RIGHT JOIN 버전)\nSELECT p.port_code, p.port_name\nFROM titanic_demo AS t\nRIGHT JOIN ports_demo AS p ON t.embarked = p.port_code\nWHERE t.passenger_id IS NULL;     -- Q Queenstown\n\n-- 똑같은 결과 (좌우 바꿔 LEFT JOIN)\nSELECT p.port_code, p.port_name\nFROM ports_demo AS p\nLEFT JOIN titanic_demo AS t ON p.port_code = t.embarked\nWHERE t.passenger_id IS NULL;",b:'<div class="tip">passenger_id는 PK라 원래 NULL일 수 없어요. 그런데 결과에서 NULL? → <b>"짝이 없었다"</b>는 신호!</div><p>테이블 좌우를 바꾸면 RIGHT JOIN ↔ LEFT JOIN 같은 결과.</p>'},
+{t:'OUTER JOIN 정리',b:'<table class="mini"><tr><th>종류</th><th>남는 것</th></tr><tr><td>INNER JOIN</td><td>양쪽에 다 있는 것만</td></tr><tr><td>LEFT (OUTER) JOIN</td><td>왼쪽 전부</td></tr><tr><td>RIGHT (OUTER) JOIN</td><td>오른쪽 전부</td></tr><tr><td>FULL OUTER JOIN</td><td>양쪽 전부 (LEFT + RIGHT)</td></tr></table><p class="small">MySQL·MariaDB엔 FULL OUTER JOIN 문법이 따로 없어서 LEFT와 RIGHT 결과를 UNION으로 합쳐 흉내 내요.</p>'},
+{t:'UNION · UNION ALL — 위아래로 쌓기',c:"SELECT passenger_id, passenger_name\nFROM titanic_demo WHERE embarked = 'S'    -- Anna, James\nUNION                                      -- (ALL 붙이면 중복 유지)\nSELECT passenger_id, passenger_name\nFROM titanic_demo WHERE passenger_id >= 2  -- James, Maria, Nasser\nORDER BY passenger_id;",b:'<table class="mini"><tr><th></th><th>UNION</th><th>UNION ALL</th></tr><tr><td>방식</td><td>합치고 <b>중복 제거</b></td><td><b>그대로</b> 다 합침</td></tr><tr><td>James</td><td>1번</td><td>2번</td></tr><tr><td>결과</td><td>4행</td><td>5행</td></tr><tr><td>쓰는 곳</td><td>중복 없는 대상 명단</td><td>월별 거래·로그를 누락 없이</td></tr></table><div class="tip"><b>조건</b>: 열 개수 같게, 같은 위치 자료형 호환, 열 <b>이름이 아니라 순서</b>대로 합침, 중복은 <b>모든 열 값</b>이 같은지로 판단</div>'},
+{t:'JOIN vs UNION 한 장 정리',b:'<table class="mini"><tr><th></th><th>JOIN</th><th>UNION</th></tr><tr><td>방향</td><td><b>옆으로</b> 붙임</td><td><b>위아래로</b> 이어 붙임</td></tr><tr><td>예</td><td>승객 + 항구 이름</td><td>명단 A + 명단 B</td></tr><tr><td>기준</td><td>보통 ON 조건</td><td>조건 없이 결과를 합침</td></tr><tr><td>열 구성</td><td>달라도 OK</td><td>개수·자료형 맞아야</td></tr><tr><td>중복</td><td>자동 제거 안 함</td><td>UNION 제거 / ALL 유지</td></tr></table>',w:1}
+],q:[
+{q:'titanic INNER JOIN ports 결과는 몇 행?',o:['9행','10행','3행','13행'],e:'항구가 NULL인 Nasser는 짝이 없어 빠져요.'},
+{q:'titanic LEFT JOIN ports 결과는 몇 행?',o:['10행','9행','3행','30행'],e:'왼쪽 승객 10명 전부 유지.'},
+{q:'LEFT JOIN 결과에서 Nasser의 port_name은?',o:['NULL','Southampton','빈 문자열','결과에 없음'],e:'짝이 없으면 오른쪽 열은 NULL로 채워요.'},
+{q:'항구 정보가 없는 승객만 찾는 방법은?',o:['LEFT JOIN 후 WHERE p.port_code IS NULL','INNER JOIN 후 WHERE p.port_code IS NULL','UNION 후 DISTINCT','RIGHT JOIN 후 WHERE t.passenger_id IS NULL'],e:'왼쪽 다 살리고 → 오른쪽이 NULL인 것 = 짝 없는 승객.'},
+{q:'승객이 없는 항구까지 포함해서 보려면?',o:['항구 테이블을 오른쪽에 두고 RIGHT JOIN','INNER JOIN','UNION ALL','항구 테이블을 오른쪽에 두고 LEFT JOIN'],e:'살리고 싶은 쪽이 오른쪽이면 RIGHT JOIN (또는 항구를 왼쪽에 두고 LEFT JOIN).'},
+{q:'데모 RIGHT JOIN 결과에서 Southampton은 몇 행?',o:['2행','1행','0행','3행'],e:'Anna, James 둘 다 S → 항구가 2번 나타나요.'},
+{q:'데모 RIGHT JOIN 결과에 Nasser가 있을까요?',o:['없다','있다 (port 열이 NULL)','있다 (Queenstown과 연결)','오류가 난다'],e:'RIGHT JOIN은 오른쪽(항구)을 살려요. 왼쪽의 짝 없는 Nasser는 탈락.'},
+{q:'명단 A(Anna, James) UNION 명단 B(James, Maria, Nasser) 결과는?',o:['4행','5행','2행','3행'],e:'James 중복 제거 → Anna, James, Maria, Nasser.'},
+{q:'같은 두 명단을 UNION ALL 하면?',o:['5행','4행','3행','6행'],e:'중복 그대로 → James가 2번.'},
+{q:'UNION의 조건이 아닌 것은?',o:['두 SELECT의 열 이름이 같아야 한다','열 개수가 같아야 한다','같은 위치 열의 자료형이 호환돼야 한다','열 순서대로 합쳐진다'],e:'이름이 아니라 순서대로 합쳐요. 이름이 달라도 OK.'},
+{q:'JOIN은 __, UNION은 __',o:['옆으로 붙임 / 위아래로 쌓음','위아래로 쌓음 / 옆으로 붙임','중복 제거 / 중복 유지','DDL / DML'],e:'JOIN = 열이 늘어남, UNION = 행이 늘어남.'},
+{q:'월별 거래 로그를 하나도 빠짐없이 합치고 싶다면?',o:['UNION ALL','UNION','INNER JOIN','DISTINCT'],e:'중복처럼 보여도 실제 발생한 기록이면 지우면 안 되니까 ALL.'},
+{q:'그냥 "조인"이라고 하면 보통 무엇?',o:['INNER JOIN','LEFT JOIN','FULL OUTER JOIN','UNION'],e:'통상 조인 = 내부 조인(INNER).'}
+]},
+{n:'쿼리 속 쿼리',sub:'서브쿼리',cards:[
+{t:'서브쿼리 (Subquery)',b:'<p><b>SQL 문 안에 들어간 또 하나의 SELECT</b> (괄호로 감쌈). 안쪽 결과를 바깥 쿼리가 써요.</p><div class="tip">비유: <b>마트료시카 인형</b> — 안쪽 인형(서브쿼리)부터 열어서 그 결과를 바깥에서 사용</div><table class="mini"><tr><th>위치</th><th>역할</th><th>외우기</th></tr><tr><td>WHERE절</td><td>행을 고를 때 비교 대상</td><td>조건에 사용</td></tr><tr><td>FROM절</td><td>바깥 쿼리가 조회할 중간 결과 테이블</td><td>조회 대상으로 사용</td></tr><tr><td>SELECT절</td><td>결과에 보여줄 <b>값 하나</b></td><td>출력할 값으로 사용</td></tr></table>'},
+{t:'WHERE절: 평균보다 비싼 승객',c:"SELECT passenger_id, passenger_name, fare\nFROM titanic\nWHERE fare > (\n  SELECT AVG(fare) FROM titanic   -- 27.021\n)\nORDER BY fare DESC;\n-- Cumings 71.28, Futrelle 53.10, McCarthy 51.86, Nasser 30.07",b:'<ol style="padding-left:20px"><li>안쪽: 평균 운임 = <b>27.021</b></li><li>바깥: fare &gt; 27.021인 승객 → <b>4명</b></li></ol><div class="tip">장점: 평균을 사람이 계산해서 숫자로 박아 넣지 않아요 → 데이터가 바뀌면 기준도 <b>자동으로</b> 바뀜!</div>'},
+{t:'FROM절: 파생 테이블 (Derived Table)',c:"SELECT port_summary.embarked, port_summary.avg_fare\nFROM (\n  SELECT embarked, AVG(fare) AS avg_fare\n  FROM titanic\n  WHERE embarked IS NOT NULL\n  GROUP BY embarked\n) AS port_summary\nWHERE port_summary.avg_fare > 30\nORDER BY port_summary.avg_fare DESC;   -- C 71.28",b:'<ol style="padding-left:20px"><li>안쪽: 항구별 평균 운임 (S 22.91, C 71.28, Q 8.46)</li><li>그 결과를 <b>port_summary</b>라는 이름의 중간 표로 사용</li><li>바깥: 평균 30 초과만 → <b>C (Cherbourg)</b></li></ol><div class="tip">파생 테이블은 여러 행·열 OK, 별칭 붙이기. <b>실제 테이블로 저장되는 건 아님!</b></div>'},
+{t:'SELECT절: 옆에 값 하나 붙이기',c:"SELECT passenger_name, fare,\n  (SELECT ROUND(AVG(fare), 2) FROM titanic) AS avg_fare\nFROM titanic;",b:'<p>각 승객 운임 옆에 전체 평균(27.02)을 나란히 보여줘요. SELECT절 서브쿼리는 <b>값 하나</b>를 돌려줘야 해요.</p>'}
+],q:[
+{q:'서브쿼리란?',o:['다른 SQL 문 안에 포함된 쿼리','테이블을 복사하는 명령','두 결과를 위아래로 합치는 것','쿼리를 저장하는 파일'],e:'쿼리 속 쿼리. 괄호로 감싸요.'},
+{q:'"전체 평균 운임(27.021)보다 비싼 승객"은 몇 명?',o:['4명','3명','5명','2명'],e:'Cumings, Futrelle, McCarthy, Nasser.'},
+{q:'WHERE fare > (SELECT AVG(fare) ...)의 장점은?',o:['평균을 직접 계산해 넣지 않아도 되고, 데이터가 바뀌면 기준도 자동으로 바뀐다','실행 속도가 무조건 빨라진다','원본 fare가 평균으로 바뀐다','NULL이 자동으로 채워진다'],e:'27.021을 손으로 적어두면 데이터가 바뀔 때마다 틀려요.'},
+{q:'FROM절 서브쿼리 결과를 부르는 이름은?',o:['파생 테이블 (Derived Table)','외래 테이블','임시 PK','뷰 인덱스'],e:'Derived = 끌어낸. 쿼리 결과에서 끌어낸 표.'},
+{q:'파생 테이블은 DB에 실제 테이블로 저장될까요?',o:['아니요, 저장되지 않는다','네, 자동으로 저장된다','COMMIT하면 저장된다','별칭을 붙이면 저장된다'],e:'쿼리가 도는 동안만 쓰는 중간 결과예요.'},
+{q:'SELECT절 서브쿼리가 돌려줘야 하는 것은?',o:['값 하나','여러 행 여러 열','테이블 이름','조건식'],e:'각 행 옆에 붙일 값이니까 딱 하나.'},
+{q:'항구별 평균 운임이 30을 넘는 항구는? (S 22.91, C 71.28, Q 8.46)',o:['C (Cherbourg)','S (Southampton)','C와 S','없음'],e:'30 넘는 건 Cherbourg뿐.'},
+{q:'WHERE절은 "조건에 사용", FROM절은 __, SELECT절은 __',o:['조회 대상으로 사용 / 출력할 값으로 사용','정렬에 사용 / 삭제에 사용','출력할 값 / 조건에 사용','그룹에 사용 / 조인에 사용'],e:'위치가 곧 역할!'}
+]},
+{n:'항해일지 수정',sub:'INSERT · UPDATE · DELETE · 트랜잭션',cards:[
+{t:'INSERT INTO — 새 행 넣기',c:"INSERT INTO ports (port_code, port_name)\nVALUES ('S', 'Southampton'),\n       ('C', 'Cherbourg'),\n       ('Q', 'Queenstown');",b:'<ul><li>열과 값의 <b>개수·순서가 일치</b>해야 해요</li><li>여러 행은 쉼표로 이어서 한 번에</li><li><b>NULL엔 따옴표 ❌</b> — <code>\'NULL\'</code>은 결측이 아니라 "NULL"이라는 <b>글자</b>!</li><li>같은 INSERT를 또 실행하면 → <b>기본키 중복 오류</b></li></ul>'},
+{t:'UPDATE — 값 고치기',c:"START TRANSACTION;\nSELECT passenger_id, age FROM titanic WHERE passenger_id = 6;  -- 먼저 확인\nUPDATE titanic\nSET age = 30\nWHERE passenger_id = 6;\nROLLBACK;   -- 취소 → 다시 NULL",b:'<div class="tip" style="background:var(--nobg)"><b>WHERE를 빼먹으면 전체 행</b>이 30세가 돼요!</div><p class="small">30은 확인된 나이가 아니라 문법 연습용 값이에요.</p>'},
+{t:'DELETE — 행 지우기',c:"START TRANSACTION;\nSELECT * FROM titanic WHERE passenger_id = 10;  -- 대상 확인\nDELETE FROM titanic WHERE passenger_id = 10;\nSELECT COUNT(*) FROM titanic;   -- 9\nROLLBACK;\nSELECT COUNT(*) FROM titanic;   -- 다시 10",b:'<p>행은 지워져도 <b>테이블 구조는 남아요</b>.</p><div class="tip" style="background:var(--nobg)"><code>DELETE FROM titanic;</code> ← WHERE 없으면 <b>전원 삭제</b>!<br>안전수칙: 고치거나 지우기 전에 <b>같은 WHERE로 SELECT 먼저</b></div>'},
+{t:'트랜잭션 — 게임 세이브처럼',b:'<table class="mini"><tr><th>구문</th><th>뜻</th><th>게임 비유</th></tr><tr><td>START TRANSACTION</td><td>트랜잭션 시작</td><td>세이브 포인트 찍기</td></tr><tr><td>COMMIT</td><td>변경 <b>확정</b></td><td>덮어쓰기 저장</td></tr><tr><td>ROLLBACK</td><td>변경 <b>취소</b></td><td>세이브 불러오기</td></tr></table><div class="tip">되돌리려면 <b>변경 전에</b> 트랜잭션을 시작해야 해요. <b>COMMIT한 뒤엔 ROLLBACK 불가!</b></div>'},
+{t:'ALTER TABLE · DROP TABLE',c:"ALTER TABLE titanic ADD COLUMN note VARCHAR(100);  -- 열 추가\nDESCRIBE titanic;\nALTER TABLE titanic DROP COLUMN note;              -- 열 제거\n\n-- 실습 끝나고 테이블 통째로 지울 때\nDROP TABLE titanic;   -- FK로 참조하는 쪽 먼저\nDROP TABLE ports;     -- 참조 대상은 나중에",b:'<p><b>ALTER</b> = 구조 변경(열 추가·제거), <b>DROP TABLE</b> = 테이블과 데이터 <b>전부</b> 삭제</p>'},
+{t:'뭘 바꾸는지 한 장 정리',b:'<table class="mini"><tr><th>구문</th><th>바꾸는 대상</th></tr><tr><td>UPDATE</td><td>행 안의 <b>값</b></td></tr><tr><td>DELETE</td><td><b>행</b></td></tr><tr><td>ALTER TABLE</td><td>테이블 <b>구조</b></td></tr><tr><td>DROP TABLE</td><td>테이블 <b>전체</b></td></tr></table><div class="tip">MariaDB에서 CREATE·ALTER·DROP TABLE(DDL)은 <b>암묵적 커밋</b>을 일으켜서 UPDATE·DELETE처럼 ROLLBACK할 수 <b>없어요</b>.</div>'}
+],q:[
+{q:"INSERT에서 결측값을 넣는 올바른 방법은?",o:["NULL (따옴표 없이)","'NULL' (따옴표로)","0","'' (빈 문자열)"],e:"'NULL'은 N-U-L-L 네 글자짜리 문자열이 돼요."},
+{q:'같은 INSERT 문(같은 passenger_id)을 한 번 더 실행하면?',o:['기본키 중복 오류','같은 행이 2개 생긴다','기존 행이 덮어써진다','아무 일도 없다'],e:'PK는 중복 불가!'},
+{q:'UPDATE titanic SET age = 30; 처럼 WHERE를 빼면?',o:['모든 승객의 나이가 30이 된다','오류가 난다','첫 번째 승객만 바뀐다','NULL인 사람만 바뀐다'],e:'WHERE 없음 = 전체 행이 대상. 제일 무서운 실수!'},
+{q:'DELETE FROM titanic WHERE passenger_id = 10; 후 테이블 구조는?',o:['그대로 남는다','테이블이 사라진다','passenger_id 열이 사라진다','모든 행이 사라진다'],e:'DELETE는 행만 지워요. 구조까지 지우는 건 DROP TABLE.'},
+{q:'UPDATE·DELETE 전에 하면 좋은 안전 습관은?',o:['같은 WHERE 조건으로 SELECT를 먼저 실행해 대상 확인','DROP TABLE로 백업','COMMIT을 먼저 실행','WHERE를 빼고 실행'],e:'누가 바뀔지 먼저 눈으로 확인!'},
+{q:'변경을 확정하는 명령은?',o:['COMMIT','ROLLBACK','START TRANSACTION','SAVE'],e:'COMMIT = 덮어쓰기 저장.'},
+{q:'이미 COMMIT한 변경을 ROLLBACK하면?',o:['되돌릴 수 없다','되돌려진다','마지막 행만 되돌려진다','테이블이 삭제된다'],e:'확정 후엔 끝! 그래서 확인 후 COMMIT.'},
+{q:'테이블에 새 열(note)을 추가하는 명령은?',o:['ALTER TABLE titanic ADD COLUMN note VARCHAR(100);','UPDATE titanic ADD note;','INSERT COLUMN note INTO titanic;','CREATE COLUMN note ON titanic;'],e:'구조 변경 = ALTER TABLE.'},
+{q:'titanic과 ports를 둘 다 DROP할 때 순서는?',o:['titanic 먼저, ports 나중','ports 먼저, titanic 나중','순서 상관없음','동시에만 가능'],e:'titanic이 ports를 FK로 가리키고 있어요. 가리키는 쪽부터 치워야 해요.'},
+{q:'"테이블 구조"를 바꾸는 구문은?',o:['ALTER TABLE','UPDATE','DELETE','SELECT'],e:'UPDATE = 값, DELETE = 행, ALTER = 구조, DROP = 전체.'},
+{q:'MariaDB에서 DROP TABLE 후 ROLLBACK하면?',o:['되돌릴 수 없다 (DDL은 암묵적 커밋)','테이블이 복구된다','데이터만 복구된다','오류 없이 테이블이 비워진다'],e:'CREATE·ALTER·DROP 같은 DDL은 자동으로 커밋돼 버려요.'}
+]}
+];
+
+/* ---------- 탭 라우팅 ---------- */
+const views=['learn','boss','brain','lab'];
+function route(){const h=(location.hash||'#learn').slice(1);const v=views.includes(h)?h:'learn';
+  views.forEach(x=>$('#v-'+x).classList.toggle('on',x===v));
+  document.querySelectorAll('.tabs a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.v===v)&&a.setAttribute('aria-current','page'));
+  if(v==='boss'&&!bossStarted)startBoss(); if(v==='lab')initLab();}
+addEventListener('hashchange',route);
+
+/* ---------- 퀴즈 엔진 (틀리면 뒤로 다시) ---------- */
+const PRAISE=['정답!','바로 그거예요!','완벽해요!','선장님 감!','명중!','훌륭해요!'];
+const OOPS=['아깝다!','다시 올 거예요!','괜찮아요, 세뇌 들어갑니다','한 번 더 보면 기억나요'];
+function runQuiz(el,qs,{title,onDone}){
+  let queue=qs.map((q,i)=>({...q,id:i})),firstTry=new Set(),wrongOnce=new Set(),total=qs.length,cleared=0,answered=false;
+  function draw(){
+    if(!queue.length){const score=total-wrongOnce.size;
+      el.innerHTML=`<div class="done-box"><div class="big">${score} / ${total}</div><p class="jua" style="font-size:22px">${title} 통과! 한 번에 맞힌 문제 ${score}개</p><p class="small">틀렸던 문제는 전부 다시 풀어서 맞혔어요 — 이게 세뇌의 힘!</p><div class="qnav" style="justify-content:center"><button class="pri" data-a="again">처음부터 다시</button></div></div>`;
+      el.querySelector('[data-a=again]').onclick=()=>runQuiz(el,qs,{title,onDone});onDone&&onDone(score,total);return}
+    const q=queue[0],opts=shuffle(q.o);answered=false;
+    el.innerHTML=`<div class="qtop"><span class="jua" style="font-size:20px">${esc(title)}</span><span class="small">통과 ${cleared}/${total} · 남은 문제 ${queue.length}${wrongOnce.has(q.id)?' · <b style="color:var(--red)">재도전!</b>':''}</span></div>
+    <div class="bar"><i style="width:${cleared/total*100}%"></i></div>
+    <p class="qq">${esc(q.q)}</p><div class="opts">${opts.map(o=>`<button class="opt">${esc(o)}</button>`).join('')}</div><div class="fb"></div>`;
+    el.querySelectorAll('.opt').forEach((b,i)=>b.onclick=()=>{
+      if(answered)return;answered=true;const ok=opts[i]===q.o[0];
+      el.querySelectorAll('.opt').forEach((x,j)=>{x.disabled=true;if(opts[j]===q.o[0])x.classList.add('right')});
+      if(!ok){b.classList.add('wrong');wrongOnce.add(q.id)}
+      el.querySelector('.fb').innerHTML=`<div class="exp ${ok?'':'bad'}"><b class="v" style="color:var(--${ok?'ok':'red'})">${ok?PRAISE[Math.random()*PRAISE.length|0]:OOPS[Math.random()*OOPS.length|0]}</b><br>${ok?'':'정답: <b>'+esc(q.o[0])+'</b><br>'}${esc(q.e)}</div><div class="qnav"><button class="pri nx">${ok?'다음 문제 →':'알겠어요, 뒤에서 다시 →'}</button></div>`;
+      const nx=el.querySelector('.nx');nx.focus({preventScroll:true});
+      nx.onclick=()=>{const cur=queue.shift();if(ok)cleared++;else queue.push(cur);draw()}
+    })}
+  draw();
+}
+
+/* ---------- 배우기 ---------- */
+let curStage=store.get('stage',0);const done=new Set(store.get('done',[]));
+function drawRoute(){$('#route').innerHTML=S.map((s,i)=>`<button class="port ${i===curStage?'cur':''} ${done.has(i)?'done':''}" data-i="${i}" aria-label="${i+1}번 항구 ${esc(s.n)}"><span class="dot">${i+1}</span><span>${esc(s.n)}</span></button>`).join('');
+  $('#route').querySelectorAll('.port').forEach(b=>b.onclick=()=>{curStage=+b.dataset.i;store.set('stage',curStage);drawStage();$('#stage').scrollIntoView({behavior:'smooth',block:'start'})})}
+function drawStage(){drawRoute();const s=S[curStage];
+  $('#stage').innerHTML=`<div class="stagehead"><span class="no">항구 ${curStage+1}</span><h2>${esc(s.n)}</h2><span class="small">${esc(s.sub)} · 카드 ${s.cards.length}장 · 퀴즈 ${s.q.length}문제</span></div>
+  <div class="cards">${s.cards.map(c=>`<article class="card ${c.w?'wide':''}"><h3>${esc(c.t)}</h3>${c.c?'<pre>'+esc(c.c)+'</pre>':''}${fill(c.b)}</article>`).join('')}</div>
+  <div class="quiz" id="sq"></div>
+  <div class="qnav" style="justify-content:space-between;margin-top:16px">${curStage>0?'<button data-m="-1">← 이전 항구</button>':'<span></span>'}${curStage<S.length-1?'<button class="pri" data-m="1">다음 항구 →</button>':'<a class="jua" href="#boss" style="font-size:20px">보스전으로 →</a>'}</div>`;
+  $('#stage').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{curStage+=+b.dataset.m;store.set('stage',curStage);drawStage();scrollTo({top:$('#route').offsetTop-10,behavior:'smooth'})});
+  runQuiz($('#sq'),s.q,{title:`항구 ${curStage+1} 퀴즈`,onDone:()=>{done.add(curStage);store.set('done',[...done]);drawRoute()}});
+}
+
+/* ---------- 보스전 ---------- */
+let bossStarted=false;
+function startBoss(){bossStarted=true;const all=S.flatMap((s,i)=>s.q.map(q=>({...q,q:`[${s.n}] `+q.q})));
+  runQuiz($('#bossq'),shuffle(all).slice(0,15),{title:'빙산 보스전',onDone:()=>{const b=$('#bossq').querySelector('.qnav');if(b){const n=document.createElement('button');n.textContent='새 15문제 뽑기';n.onclick=startBoss;b.appendChild(n)}}})}
+
+/* ---------- 세뇌방: 순서 쌓기 ---------- */
+const ORD={1:['SELECT','FROM','WHERE','GROUP BY','HAVING','ORDER BY','LIMIT'],2:['FROM','WHERE','GROUP BY','HAVING','SELECT','ORDER BY','LIMIT']};
+let ordMode=1,ordPicked=[],ordStreak=0;
+function ordDraw(){const ans=ORD[ordMode];
+  $('#ordHelp').textContent=ordMode===1?'SQL을 "쓸 때" 순서대로 눌러요.':'결과를 "이해할 때"(논리) 순서대로 눌러요.';
+  $('#ordMode1').classList.toggle('pri',ordMode===1);$('#ordMode2').classList.toggle('pri',ordMode===2);
+  $('#ordSlots').innerHTML=ordPicked.length?ordPicked.map((w,i)=>`<span class="slot ${w!==ans[i]?'bad':''}">${i+1}. ${w}</span>`).join(''):'<span class="small">여기에 쌓여요</span>';
+  $('#ordStreak').textContent=ordStreak+'연속'}
+let ordChipsOrder=[];
+function ordNew(){ordPicked=[];ordChipsOrder=shuffle(ORD[ordMode]);$('#ordMsg').innerHTML='';
+  $('#ordChips').innerHTML=ordChipsOrder.map(w=>`<button class="chip">${w}</button>`).join('');
+  $('#ordChips').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{if(b.classList.contains('used'))return;const ans=ORD[ordMode];const w=b.textContent;
+    ordPicked.push(w);b.classList.add('used');
+    if(w!==ans[ordPicked.length-1]){ordStreak=0;ordDraw();$('#ordMsg').innerHTML=`<div class="exp bad">${ordPicked.length}번째는 <b>${ans[ordPicked.length-1]}</b>예요. 처음부터 다시!</div>`;
+      $('#ordChips').querySelectorAll('.chip').forEach(c=>c.disabled=true);setTimeout(ordNew,1600);return}
+    if(ordPicked.length===ans.length){ordStreak++;ordDraw();$('#ordMsg').innerHTML=`<div class="exp"><b class="v" style="color:var(--ok)">완성!</b> 한 번 더 가요 →</div>`;setTimeout(ordNew,1100);return}
+    ordDraw()});
+  ordDraw()}
+$('#ordMode1').onclick=()=>{ordMode=1;ordStreak=0;ordNew()};$('#ordMode2').onclick=()=>{ordMode=2;ordStreak=0;ordNew()};$('#ordReset').onclick=ordNew;
+
+/* ---------- 세뇌방: O/X ---------- */
+const OX=[
+['WHERE age = NULL 로 나이 모르는 승객을 찾을 수 있다',0,'IS NULL로만 찾을 수 있어요.'],
+['COUNT(*)는 NULL이 있는 행도 센다',1,'행 자체를 세니까 10명 전부.'],
+['COUNT(age)는 나이가 NULL인 행도 센다',0,'NULL이 아닌 행만 → 9.'],
+['AVG(age)는 NULL을 0으로 계산한다',0,'NULL은 빼고 평균.'],
+['HAVING은 그룹을 만든 뒤 조건을 건다',1,'WHERE는 그 전, HAVING은 그 후.'],
+['WHERE에 COUNT(*) >= 3을 쓸 수 있다',0,'집계 조건은 HAVING.'],
+['BETWEEN 20 AND 35는 20과 35를 포함한다',1,'양 끝 포함.'],
+["LIKE '_a%'는 두 번째 글자가 a인 값을 찾는다",1,'_ 는 정확히 한 글자.'],
+['%는 정확히 한 글자를 뜻한다',0,'%는 0개 이상, _ 가 한 글자.'],
+['AND가 OR보다 먼저 계산된다',1,'그래서 괄호가 중요!'],
+['ORDER BY의 기본값은 DESC다',0,'기본값은 ASC(오름차순).'],
+['ORDER BY가 없으면 결과 순서가 보장되지 않는다',1,'순서가 필요하면 꼭 ORDER BY.'],
+['AS로 별칭을 붙이면 원본 열 이름도 바뀐다',0,'결과에서만 임시 이름.'],
+['DISTINCT는 원본 테이블의 중복 행을 삭제한다',0,'조회 결과에서만 제거.'],
+['기본키(PK)는 NULL을 가질 수 없다',1,'중복 ❌, NULL ❌.'],
+['외래키(FK)는 중복될 수 있다',1,'김민수의 주문이 2건 → user_id 1이 2번.'],
+['INNER JOIN은 양쪽에 짝이 있는 행만 남긴다',1,'그래서 Nasser가 빠져 9행.'],
+['LEFT JOIN은 오른쪽 테이블의 모든 행을 유지한다',0,'왼쪽 전부. 오른쪽 전부는 RIGHT JOIN.'],
+['UNION은 중복을 제거하고, UNION ALL은 유지한다',1,'4행 vs 5행.'],
+['UNION은 열 이름이 같아야 합쳐진다',0,'이름 말고 순서대로 합쳐요.'],
+['JOIN은 결과를 위아래로 이어 붙인다',0,'JOIN은 옆으로, UNION이 위아래.'],
+['파생 테이블은 DB에 실제로 저장된다',0,'쿼리 동안만 쓰는 중간 결과.'],
+['SELECT절 서브쿼리는 값 하나를 돌려줘야 한다',1,'각 행 옆에 붙일 값이라서.'],
+['UPDATE에서 WHERE를 빼면 전체 행이 수정된다',1,'제일 위험한 실수!'],
+['DELETE는 테이블 구조까지 삭제한다',0,'행만. 구조까지는 DROP TABLE.'],
+['COMMIT한 변경도 ROLLBACK으로 되돌릴 수 있다',0,'확정 후엔 불가.'],
+['MariaDB에서 DROP TABLE은 ROLLBACK할 수 없다',1,'DDL은 암묵적 커밋.'],
+['SELECT는 DDL이다',0,'SELECT는 DML.'],
+['CREATE, ALTER, DROP은 DDL이다',1,'구조를 정의하는 공사.'],
+["'NULL'(따옴표)은 결측값과 같다",0,'N-U-L-L 글자 문자열.'],
+['TINYINT는 0과 1만 저장할 수 있다',0,'작은 범위 정수. 0/1은 실습 약속.'],
+['DECIMAL(8,2)의 최댓값은 999999.99다',1,'정수부 6자리 + 소수 2자리.'],
+['돈 계산에는 FLOAT가 DECIMAL보다 정확하다',0,'정확한 건 DECIMAL.'],
+['CHAR는 고정 길이, VARCHAR는 가변 길이 문자열이다',1,'상자 vs 고무줄 가방.'],
+['ERD의 개체(Entity)는 실제 DB에서 테이블이 된다',1,'속성은 컬럼, 관계는 선.'],
+['학생–수강 과목은 1:N 관계다',0,'양쪽 다 여럿 → N:M.'],
+['N:M 관계는 중간 테이블로 구현한다',1,'GROUPS_ROLES처럼.'],
+['정규화는 테이블을 합쳐서 중복을 늘리는 과정이다',0,'쪼개서 중복을 줄여요.'],
+['RDB에서 Relation은 테이블 자체를 뜻한다',1,'연결선은 Relationship.'],
+['논리 순서에서 SELECT는 FROM보다 먼저다',0,'FROM → WHERE → GROUP BY → HAVING → SELECT.'],
+['AVG(survived)*100은 생존율이다',1,'0/1 평균 = 생존자 ÷ 승객.'],
+['SQL에서 같다는 == 로 쓴다',0,'= 하나.'],
+['titanic을 만들기 전에 ports를 먼저 만들어야 한다',1,'FK가 ports를 참조하니까.']
+];
+let oxCur=null,oxStreak=0,oxBest=store.get('oxbest',0),oxLock=false,oxBag=[];
+function oxNext(){if(!oxBag.length)oxBag=shuffle(OX);oxCur=oxBag.pop();oxLock=false;$('#oxQ').textContent=oxCur[0];$('#oxMsg').innerHTML='';$('#oxStreak').textContent=oxStreak+'연속';$('#oxBest').textContent='최고 '+oxBest+'연속'}
+function oxAns(v){if(oxLock)return;oxLock=true;const ok=v===oxCur[1];
+  if(ok){oxStreak++;if(oxStreak>oxBest){oxBest=oxStreak;store.set('oxbest',oxBest)}}else oxStreak=0;
+  $('#oxMsg').innerHTML=`<div class="exp ${ok?'':'bad'}"><b class="v" style="color:var(--${ok?'ok':'red'})">${ok?'정답':'땡'} — ${oxCur[1]?'O':'X'}</b> ${esc(oxCur[2])}</div>`;
+  $('#oxStreak').textContent=oxStreak+'연속';setTimeout(oxNext,ok?900:2200)}
+$('#oxO').onclick=()=>oxAns(1);$('#oxX').onclick=()=>oxAns(0);
+addEventListener('keydown',e=>{if(!$('#v-brain').classList.contains('on')||e.target.tagName==='TEXTAREA')return;const k=e.key.toLowerCase();if(k==='o')oxAns(1);if(k==='x')oxAns(0)});
+
+/* ---------- SQL 실습실 ---------- */
+const SEED=`CREATE TABLE ports (port_code CHAR(1) PRIMARY KEY, port_name VARCHAR(30) NOT NULL);
+CREATE TABLE titanic (passenger_id INT PRIMARY KEY, survived TINYINT NOT NULL, pclass TINYINT NOT NULL, passenger_name VARCHAR(50) NOT NULL, sex VARCHAR(10) NOT NULL, age DECIMAL(4,1), fare DECIMAL(8,2) NOT NULL, embarked CHAR(1), FOREIGN KEY (embarked) REFERENCES ports(port_code));
+INSERT INTO ports (port_code, port_name) VALUES ('S','Southampton'),('C','Cherbourg'),('Q','Queenstown');
+INSERT INTO titanic VALUES (1,0,3,'Braund','male',22,7.25,'S'),(2,1,1,'Cumings','female',38,71.28,'C'),(3,1,3,'Heikkinen','female',26,7.93,'S'),(4,1,1,'Futrelle','female',35,53.10,'S'),(5,0,3,'Allen','male',35,8.05,'S'),(6,0,3,'Moran','male',NULL,8.46,'Q'),(7,0,1,'McCarthy','male',54,51.86,'S'),(8,0,3,'Palsson','male',2,21.08,'S'),(9,1,3,'Johnson','female',27,11.13,'S'),(10,1,2,'Nasser','female',14,30.07,NULL);
+CREATE TABLE titanic_demo (passenger_id INTEGER PRIMARY KEY, passenger_name VARCHAR(50) NOT NULL, embarked VARCHAR(1));
+CREATE TABLE ports_demo (port_code VARCHAR(1) PRIMARY KEY, port_name VARCHAR(50) NOT NULL);
+INSERT INTO titanic_demo VALUES (1,'Anna','S'),(2,'James','S'),(3,'Maria','C'),(4,'Nasser',NULL);
+INSERT INTO ports_demo VALUES ('S','Southampton'),('C','Cherbourg'),('Q','Queenstown');
+CREATE TABLE users (user_id INT PRIMARY KEY, name VARCHAR(50) NOT NULL, email VARCHAR(100));
+CREATE TABLE orders (order_id INT PRIMARY KEY, user_id INT, product_name VARCHAR(50), order_date DATE, FOREIGN KEY (user_id) REFERENCES users(user_id));
+INSERT INTO users VALUES (1,'김민수','minsu@example.com'),(2,'이지현','jihyun@example.com'),(3,'박서준','seojun@example.com');
+INSERT INTO orders VALUES (101,1,'노트북','2026-06-01'),(102,2,'키보드','2026-06-02'),(103,1,'마우스','2026-06-03');
+CREATE TABLE bookings (booking_id INT PRIMARY KEY, hotel_name VARCHAR(50), nights INT, daily_rate INT);
+INSERT INTO bookings VALUES (1,'Ocean Hotel',3,100000),(2,'City Hotel',1,150000),(3,'Ocean Hotel',2,120000);`;
+
+const EX=[
+['SELECT 기본','SELECT passenger_name, age\nFROM titanic;'],
+['AS와 계산','SELECT\n  passenger_name AS name,\n  fare AS original_fare,\n  ROUND(fare * 1.1, 2) AS increased_fare\nFROM titanic;'],
+['WHERE 30세 이상','SELECT passenger_id, passenger_name, age\nFROM titanic\nWHERE age >= 30\nORDER BY passenger_id;'],
+['AND + 괄호 OR',"SELECT passenger_id, passenger_name\nFROM titanic\nWHERE sex = 'female'\n  AND (pclass = 1 OR pclass = 2)\nORDER BY passenger_id;"],
+['IN / BETWEEN','SELECT passenger_id, passenger_name, age\nFROM titanic\nWHERE age BETWEEN 20 AND 35\nORDER BY passenger_id;'],
+['LIKE',"SELECT passenger_id, passenger_name\nFROM titanic\nWHERE passenger_name LIKE '%son%'\nORDER BY passenger_id;"],
+['IS NULL','SELECT passenger_id, passenger_name, age\nFROM titanic\nWHERE age IS NULL;'],
+['DISTINCT 조합','SELECT DISTINCT pclass, sex\nFROM titanic\nORDER BY pclass, sex;'],
+['운임 TOP 3','SELECT passenger_id, passenger_name, fare\nFROM titanic\nORDER BY fare DESC, passenger_id ASC\nLIMIT 3;'],
+['집계 함수','SELECT\n  COUNT(*) AS total_count,\n  COUNT(age) AS known_age_count,\n  ROUND(AVG(age), 2) AS avg_age,\n  MIN(age) AS min_age,\n  MAX(age) AS max_age\nFROM titanic;'],
+['등급별 생존율','SELECT\n  pclass, COUNT(*) AS passenger_count,\n  SUM(survived) AS survivor_count,\n  ROUND(AVG(survived) * 100, 2) AS survival_rate\nFROM titanic\nGROUP BY pclass\nORDER BY pclass;'],
+['WHERE + HAVING','SELECT\n  pclass,\n  COUNT(*) AS adult_count\nFROM titanic\nWHERE age >= 18\nGROUP BY pclass\nHAVING COUNT(*) >= 3\nORDER BY pclass;'],
+['INNER JOIN','SELECT\n  t.passenger_id, t.passenger_name,\n  t.embarked, p.port_name\nFROM titanic AS t\nINNER JOIN ports AS p\n  ON t.embarked = p.port_code\nORDER BY t.passenger_id;'],
+['LEFT JOIN','SELECT\n  t.passenger_id, t.passenger_name,\n  t.embarked, p.port_name\nFROM titanic AS t\nLEFT JOIN ports AS p\n  ON t.embarked = p.port_code\nORDER BY t.passenger_id;'],
+['RIGHT JOIN (데모)','SELECT\n  p.port_code, p.port_name,\n  t.passenger_id, t.passenger_name\nFROM titanic_demo AS t\nRIGHT JOIN ports_demo AS p\n  ON t.embarked = p.port_code\nORDER BY p.port_code, t.passenger_id;'],
+['UNION vs UNION ALL',"SELECT passenger_id, passenger_name\nFROM titanic_demo\nWHERE embarked = 'S'\nUNION ALL   -- ALL을 지우고도 실행해 보세요\nSELECT passenger_id, passenger_name\nFROM titanic_demo\nWHERE passenger_id >= 2\nORDER BY passenger_id;"],
+['서브쿼리 (WHERE)','SELECT passenger_id, passenger_name, fare\nFROM titanic\nWHERE fare > (\n  SELECT AVG(fare)\n  FROM titanic\n)\nORDER BY fare DESC;'],
+['서브쿼리 (FROM)','SELECT port_summary.embarked, port_summary.avg_fare\nFROM (\n  SELECT embarked, AVG(fare) AS avg_fare\n  FROM titanic\n  WHERE embarked IS NOT NULL\n  GROUP BY embarked\n) AS port_summary\nWHERE port_summary.avg_fare > 30\nORDER BY port_summary.avg_fare DESC;'],
+['UPDATE + ROLLBACK','START TRANSACTION;\nUPDATE titanic SET age = 30 WHERE passenger_id = 6;\nSELECT passenger_id, passenger_name, age FROM titanic WHERE passenger_id = 6;\n-- 위 결과 확인 후, 아래 두 줄만 따로 실행해 보세요\n-- ROLLBACK;\n-- SELECT passenger_id, age FROM titanic WHERE passenger_id = 6;'],
+['DELETE + ROLLBACK','START TRANSACTION;\nDELETE FROM titanic WHERE passenger_id = 10;\nSELECT COUNT(*) AS passenger_count FROM titanic;\n-- 이어서: ROLLBACK; 후 다시 COUNT(*)'],
+['ALTER TABLE','ALTER TABLE titanic ADD COLUMN note VARCHAR(100);\nDESCRIBE titanic;'],
+['회원·주문 JOIN','SELECT o.order_id, u.name, o.product_name, o.order_date\nFROM orders AS o\nJOIN users AS u ON o.user_id = u.user_id\nORDER BY o.order_id;'],
+['호텔 예약 (db<>fiddle 예제)','SELECT\n  hotel_name, nights, daily_rate,\n  nights * daily_rate AS total_price\nFROM bookings\nWHERE nights >= 2\nORDER BY total_price DESC;']
+];
+
+/* 미션: a=정답 쿼리(결과 비교), ord=순서까지 비교, st=상태 확인 쿼리, req=꼭 써야 할 단어 */
+const MIS=[
+{t:'전체 승객 구경하기',d:'titanic 테이블의 모든 열, 모든 행을 조회하세요.',h:'모든 열 = *',a:'SELECT * FROM titanic;'},
+{t:'이름과 나이만',d:'모든 승객의 passenger_name, age 두 열만 조회하세요.',h:'SELECT 열1, 열2 FROM 테이블;',a:'SELECT passenger_name, age FROM titanic;'},
+{t:'생존자 명단',d:'생존한(survived = 1) 승객의 이름과 나이를 조회하세요.',h:'WHERE survived = 1',a:'SELECT passenger_name, age FROM titanic WHERE survived = 1;'},
+{t:'30세 이상 여성',d:'여성이면서 30세 이상인 승객의 passenger_id, passenger_name을 조회하세요.',h:"sex = 'female' AND age >= 30",a:"SELECT passenger_id, passenger_name FROM titanic WHERE sex = 'female' AND age >= 30;"},
+{t:'1·2등급 승객 (IN)',d:'1등급 또는 2등급 승객의 passenger_id, passenger_name, pclass를 IN으로 조회하세요.',h:'pclass IN (1, 2)',a:'SELECT passenger_id, passenger_name, pclass FROM titanic WHERE pclass IN (1, 2);',req:['IN']},
+{t:'20~35세 (BETWEEN)',d:'나이가 20 이상 35 이하인 승객의 passenger_id, passenger_name, age를 BETWEEN으로 조회하세요.',h:'age BETWEEN 20 AND 35',a:'SELECT passenger_id, passenger_name, age FROM titanic WHERE age BETWEEN 20 AND 35;',req:['BETWEEN']},
+{t:'M으로 시작하는 이름',d:'이름이 M으로 시작하는 승객의 passenger_id, passenger_name을 조회하세요.',h:"LIKE 'M%'",a:"SELECT passenger_id, passenger_name FROM titanic WHERE passenger_name LIKE 'M%';",req:['LIKE']},
+{t:'나이 미상 승객',d:'나이를 알 수 없는 승객의 passenger_id, passenger_name을 조회하세요.',h:'= NULL은 안 돼요!',a:'SELECT passenger_id, passenger_name FROM titanic WHERE age IS NULL;'},
+{t:'객실 등급 종류',d:'titanic에 어떤 객실 등급(pclass)이 있는지 중복 없이 조회하세요.',h:'SELECT DISTINCT ...',a:'SELECT DISTINCT pclass FROM titanic;'},
+{t:'운임 TOP 3',d:'운임이 가장 높은 3명의 passenger_id, passenger_name, fare를 비싼 순서로 조회하세요.',h:'ORDER BY fare DESC LIMIT 3',a:'SELECT passenger_id, passenger_name, fare FROM titanic ORDER BY fare DESC, passenger_id LIMIT 3;',ord:1},
+{t:'COUNT 두 가지',d:'전체 승객 수와 나이가 기록된 승객 수를 한 줄에 조회하세요. (열 2개)',h:'COUNT(*), COUNT(age)',a:'SELECT COUNT(*), COUNT(age) FROM titanic;'},
+{t:'등급별 승객 수',d:'pclass와 그 등급의 승객 수를 pclass 순서로 조회하세요.',h:'GROUP BY pclass ORDER BY pclass',a:'SELECT pclass, COUNT(*) FROM titanic GROUP BY pclass ORDER BY pclass;',ord:1},
+{t:'등급별 생존율',d:'pclass와 생존율(%, 소수 둘째 자리)을 pclass 순서로 조회하세요.',h:'ROUND(AVG(survived) * 100, 2)',a:'SELECT pclass, ROUND(AVG(survived) * 100, 2) FROM titanic GROUP BY pclass ORDER BY pclass;',ord:1},
+{t:'3명 이상인 등급 (HAVING)',d:'승객이 3명 이상인 객실 등급의 pclass와 승객 수를 조회하세요.',h:'HAVING COUNT(*) >= 3',a:'SELECT pclass, COUNT(*) FROM titanic GROUP BY pclass HAVING COUNT(*) >= 3;',req:['HAVING']},
+{t:'승객 + 항구 이름 (INNER)',d:'승객 이름(passenger_name)과 항구 이름(port_name)을 INNER JOIN으로 조회하세요.',h:'FROM titanic AS t INNER JOIN ports AS p ON t.embarked = p.port_code',a:'SELECT t.passenger_name, p.port_name FROM titanic t INNER JOIN ports p ON t.embarked = p.port_code;',req:['JOIN']},
+{t:'항구 미상 승객만',d:'연결되는 항구 정보가 없는 승객의 passenger_id, passenger_name을 JOIN으로 찾으세요.',h:'LEFT JOIN 후 WHERE p.port_code IS NULL',a:'SELECT t.passenger_id, t.passenger_name FROM titanic t LEFT JOIN ports p ON t.embarked = p.port_code WHERE p.port_code IS NULL;',req:['JOIN']},
+{t:'승객 없는 항구 (데모)',d:'titanic_demo / ports_demo에서 탑승한 승객이 없는 항구의 port_code, port_name을 조회하세요.',h:'RIGHT JOIN ... WHERE t.passenger_id IS NULL',a:'SELECT p.port_code, p.port_name FROM ports_demo p LEFT JOIN titanic_demo t ON p.port_code = t.embarked WHERE t.passenger_id IS NULL;',req:['JOIN']},
+{t:'명단 합치기 (UNION)',d:"titanic_demo에서 [embarked = 'S'인 승객]과 [passenger_id >= 2인 승객]의 passenger_id, passenger_name을 중복 없이 합치세요.",h:'SELECT ... UNION SELECT ...',a:"SELECT passenger_id, passenger_name FROM titanic_demo WHERE embarked = 'S' UNION SELECT passenger_id, passenger_name FROM titanic_demo WHERE passenger_id >= 2;",req:['UNION']},
+{t:'명단 합치기 (UNION ALL)',d:'바로 위 미션을 중복을 유지한 채 합치세요. (5행이 나와야 해요)',h:'UNION ALL',a:"SELECT passenger_id, passenger_name FROM titanic_demo WHERE embarked = 'S' UNION ALL SELECT passenger_id, passenger_name FROM titanic_demo WHERE passenger_id >= 2;",req:['UNION ALL']},
+{t:'평균보다 비싼 운임 (서브쿼리)',d:'전체 평균 운임보다 비싼 운임을 낸 승객의 passenger_name, fare를 서브쿼리로 조회하세요. (평균을 숫자로 직접 쓰지 말기!)',h:'WHERE fare > (SELECT AVG(fare) FROM titanic)',a:'SELECT passenger_name, fare FROM titanic WHERE fare > (SELECT AVG(fare) FROM titanic);',req:['AVG']},
+{t:'종합 ① 30세 미만 생존자',d:'생존자 중 30세 미만인 승객의 이름과 나이를 조회하세요.',h:'survived = 1 AND age < 30',a:'SELECT passenger_name, age FROM titanic WHERE survived = 1 AND age < 30;'},
+{t:'종합 ② 3등급 운임 TOP 2',d:'3등급 승객 중 운임이 높은 2명의 이름과 운임을 비싼 순서로 조회하세요.',h:'WHERE pclass = 3 ORDER BY fare DESC LIMIT 2',a:'SELECT passenger_name, fare FROM titanic WHERE pclass = 3 ORDER BY fare DESC LIMIT 2;',ord:1},
+{t:'종합 ③ 나이 미상 몇 명?',d:'나이를 알 수 없는 승객 수를 세세요. (값 하나)',h:'COUNT(*) + WHERE age IS NULL',a:'SELECT COUNT(*) FROM titanic WHERE age IS NULL;'},
+{t:'종합 ④ 평균 운임 30 이상 등급',d:'객실 등급별 평균 운임을 구하고, 평균이 30 이상인 등급의 pclass와 평균 운임(소수 둘째 자리)을 조회하세요.',h:'GROUP BY pclass HAVING AVG(fare) >= 30',a:'SELECT pclass, ROUND(AVG(fare), 2) FROM titanic GROUP BY pclass HAVING AVG(fare) >= 30;',req:['HAVING']},
+{t:'종합 ⑤ 전원 + 항구 이름',d:'모든 승객의 이름과 항구 이름을 조회하세요. 항구가 없어도 승객은 결과에 포함! (10행)',h:'LEFT JOIN',a:'SELECT t.passenger_name, p.port_name FROM titanic t LEFT JOIN ports p ON t.embarked = p.port_code;',req:['LEFT JOIN']},
+{t:'새 승객 태우기 (INSERT)',d:"passenger_id 11번 승객을 INSERT로 추가하세요. 값은 자유! (NOT NULL 열은 꼭 채우기: survived, pclass, passenger_name, sex, fare)",h:"INSERT INTO titanic (passenger_id, survived, pclass, passenger_name, sex, age, fare, embarked) VALUES (11, 1, 2, 'Kim', 'female', 30, 20.00, 'S');",st:'SELECT COUNT(*) FROM titanic WHERE passenger_id = 11',stv:'1',req:['INSERT']},
+{t:'고쳤다가 되돌리기 (ROLLBACK)',d:'트랜잭션을 시작하고 → ID 6의 나이를 30으로 UPDATE → ROLLBACK으로 취소하세요. 최종적으로 ID 6 나이가 다시 NULL이면 성공!',h:'START TRANSACTION; UPDATE titanic SET age = 30 WHERE passenger_id = 6; ROLLBACK;',st:'SELECT age IS NULL FROM titanic WHERE passenger_id = 6',stv:'1',req:['UPDATE','ROLLBACK']}
+];
+
+let SQL=null,db=null,refDb=null,labInit=false,curMis=0;const misOk=new Set(store.get('mis',[]));let lastSQL='';
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+async function initLab(){if(labInit)return;labInit=true;
+  $('#ex').innerHTML='<option value="">슬라이드 예제 불러오기…</option>'+EX.map((e,i)=>`<option value="${i}">${esc(e[0])}</option>`).join('');
+  drawMissions();
+  const srcs=['https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-asm.js','https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-asm.js','https://unpkg.com/sql.js@1.10.3/dist/sql-asm.js'];
+  for(const s of srcs){try{await loadScript(s);if(window.initSqlJs)break}catch(e){}}
+  if(!window.initSqlJs){$('#status').textContent='SQL 엔진을 불러오지 못했어요. 새로고침해 보세요.';$('#schema').innerHTML='<p class="small">엔진 없음</p>';return}
+  try{SQL=await initSqlJs();freshDb();refDb=new SQL.Database();refDb.run(SEED);
+    ['run','check','reset'].forEach(id=>$('#'+id).disabled=false);$('#status').textContent='준비 완료! Ctrl+Enter로 실행';}
+  catch(e){$('#status').textContent='엔진 시작 실패: '+e.message}}
+function freshDb(){if(db)db.close();db=new SQL.Database();db.run('PRAGMA foreign_keys = ON;');db.run(SEED);drawSchema()}
+function drawSchema(){const t=db.exec("SELECT name FROM sqlite_master WHERE type='table' ORDER BY CASE name WHEN 'titanic' THEN 0 WHEN 'ports' THEN 1 ELSE 2 END, name");
+  const names=t.length?t[0].values.map(r=>r[0]):[];
+  $('#schema').innerHTML=names.map(n=>{const c=db.exec(`SELECT name,type,pk FROM pragma_table_info('${n.replace(/'/g,"''")}')`);const cnt=db.exec(`SELECT COUNT(*) FROM "${n.replace(/"/g,'""')}"`)[0].values[0][0];
+    return `<div class="tbl"><button data-t="${esc(n)}">${esc(n)} <span class="small">(${cnt}행)</span></button><div>${c.length?c[0].values.map(r=>esc(r[0])+(r[2]?' 🔑':'')).join(', '):''}</div></div>`}).join('')||'<p class="small">테이블이 없어요. DB 초기화를 눌러보세요.</p>';
+  $('#schema').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{$('#sql').value=`SELECT *\nFROM ${b.dataset.t};`;run()})}
+function prep(src){const notes=[];let s=src;
+  s=s.replace(/^\s*#(.*)$/gm,'--$1');
+  s=s.replace(/CREATE\s+DATABASE[^;]*;?/gi,()=>{notes.push('CREATE DATABASE는 이 실습실에선 생략했어요 (이미 sql_class 안에 있다고 생각하기)');return ''});
+  s=s.replace(/^\s*USE\s+\w+\s*;?/gim,()=>{notes.push('USE도 생략 — 이미 sql_class를 쓰는 중');return ''});
+  s=s.replace(/SELECT\s+DATABASE\(\)/gi,"SELECT 'sql_class' AS \"DATABASE()\"");
+  s=s.replace(/START\s+TRANSACTION/gi,'BEGIN');
+  s=s.replace(/\)\s*ENGINE\s*=\s*\w+/gi,')');
+  s=s.replace(/^\s*(?:DESCRIBE|DESC)\s+(\w+)\s*;?/gim,(m,t)=>`SELECT name AS Field, type AS Type, CASE WHEN "notnull"=1 OR pk>0 THEN 'NO' ELSE 'YES' END AS "Null", CASE WHEN pk>0 THEN 'PRI' ELSE '' END AS "Key", dflt_value AS "Default" FROM pragma_table_info('${t}');`);
+  return {s,notes}}
+function fmt(v){if(v===null)return null;if(typeof v==='number'&&!Number.isInteger(v))return String(Math.round(v*10000)/10000);return String(v)}
+function hint(msg){const m=msg.toLowerCase();
+  if(m.includes('no such table'))return '테이블 이름을 확인해요 (왼쪽 목록). 지웠다면 DB 초기화!';
+  if(m.includes('no such column'))return '열 이름 오타? 별칭(t., p.)을 붙였는지도 확인!';
+  if(m.includes('syntax error'))return '문법 오류: 쉼표, 따옴표, 괄호, 키워드 순서(셀·프·웨·그·해·오·리)를 확인해요.';
+  if(m.includes('unique constraint'))return '기본키 중복! 같은 PK 값이 이미 있어요.';
+  if(m.includes('not null constraint'))return 'NOT NULL 열을 비워뒀어요.';
+  if(m.includes('foreign key'))return '외래키 위반: 참조 대상이 없는 값이거나, 아직 참조 중인 부모를 지우려 했어요.';
+  if(m.includes('no transaction is active'))return '진행 중인 트랜잭션이 없어요. START TRANSACTION을 먼저!';
+  if(m.includes('misuse of aggregate'))return '집계 함수(COUNT, AVG…) 조건은 WHERE가 아니라 HAVING에!';
+  if(m.includes('ambiguous'))return '두 테이블에 같은 열 이름이 있어요. t.열 처럼 별칭을 붙여요.';
+  return ''}
+function resTable(r){return `<p class="small" style="margin:0 0 4px">${r.values.length}행</p><div class="scroll"><table class="mini"><thead><tr>${r.columns.map(c=>'<th>'+esc(c)+'</th>').join('')}</tr></thead><tbody>${r.values.map(row=>'<tr>'+row.map(v=>v===null?'<td class="null">NULL</td>':`<td${typeof v==='number'?' class="n"':''}>${esc(fmt(v))}</td>`).join('')+'</tr>').join('')}</tbody></table></div>`}
+let lastRes=null;
+function run(){if(!db)return;$('#judge').innerHTML='';const raw=$('#sql').value;lastSQL=raw;const {s,notes}=prep(raw);
+  if(!s.replace(/--.*$/gm,'').trim()){$('#out').innerHTML=(notes.length?'<p class="small">'+notes.map(esc).join('<br>')+'</p>':'')+'<span class="small">실행할 SQL이 없어요.</span>';lastRes=null;return}
+  try{const before=db.getRowsModified?db.getRowsModified():0;const res=db.exec(s);const chg=db.getRowsModified();lastRes=res.length?res[res.length-1]:null;
+    let h=notes.length?'<p class="small">ℹ️ '+notes.map(esc).join('<br>ℹ️ ')+'</p>':'';
+    if(res.length>1)h+=`<p class="small">결과가 ${res.length}개 나왔어요 — 아래는 순서대로 전부:</p>`;
+    h+=res.map(resTable).join('<hr style="border:0;border-top:1px dashed var(--line);margin:12px 0">');
+    if(!res.length)h+=`<p class="msg">실행 완료 ✓ ${/^\s*(insert|update|delete)/im.test(s)?'(변경된 행: '+chg+')':''}</p>`;
+    $('#out').innerHTML=h;drawSchema()}
+  catch(e){lastRes=null;const hi=hint(e.message);$('#out').innerHTML=`<p class="err">오류: ${esc(e.message)}</p>${hi?'<p>💡 '+esc(hi)+'</p>':''}`}}
+function norm(r,ord){if(!r)return null;let rows=r.values.map(row=>JSON.stringify(row.map(v=>typeof v==='number'?Math.round(v*100)/100:v)));if(!ord)rows=rows.slice().sort();return {n:r.columns.length,rows}}
+function check(){const m=MIS[curMis];if(!db)return;run();const up=lastSQL.toUpperCase();
+  const miss=(m.req||[]).filter(w=>!up.includes(w));
+  let ok=false,why='';
+  if(m.st){try{const r=db.exec(m.st);ok=r.length&&String(r[0].values[0][0])===m.stv;why=ok?'':'아직 최종 상태가 미션과 달라요.'}catch(e){why='확인 쿼리 실패: '+e.message}}
+  else{const exp=norm(refDb.exec(m.a).pop(),m.ord),got=norm(lastRes,m.ord);
+    if(!got)why='결과 표가 나오지 않았어요. SELECT 문이 마지막에 있어야 채점돼요.';
+    else if(got.n!==exp.n)why=`열 개수가 달라요 (내 결과 ${got.n}개, 정답 ${exp.n}개). 문제에서 요구한 열만!`;
+    else if(got.rows.length!==exp.rows.length)why=`행 개수가 달라요 (내 결과 ${got.rows.length}행, 정답 ${exp.rows.length}행).`;
+    else if(got.rows.join('|')!==exp.rows.join('|'))why=m.ord?'값이나 순서가 달라요. 정렬 방향을 확인!':'값이 달라요. 조건을 다시 확인!';
+    else ok=true}
+  if(ok&&miss.length){ok=false;why=`결과는 맞지만 이 미션은 ${miss.join(', ')}을(를) 써서 풀어야 해요!`}
+  if(ok){misOk.add(curMis);store.set('mis',[...misOk])}
+  $('#judge').innerHTML=`<div class="judge ${ok?'ok':'no'}">${ok?'🎉 미션 '+(curMis+1)+' 성공! '+(curMis<MIS.length-1?'다음 미션으로 넘어갈게요.':'모든 미션 완주!'):'❌ '+esc(why)+(miss.length&&!why.startsWith('결과는')?'':'')}${!ok&&!/DB 초기화/.test(why)&&!m.st?'<br><span class="small" style="font-weight:400">데이터를 바꿨다면 DB 초기화 후 다시 해보세요.</span>':''}</div>`;
+  if(ok&&curMis<MIS.length-1){curMis++}drawMissions()}
+function drawMissions(){$('#misCount').textContent=`(${misOk.size}/${MIS.length} 성공)`;
+  $('#missions').innerHTML=MIS.map((m,i)=>`<details class="mis ${i===curMis?'cur':''} ${misOk.has(i)?'ok':''}" ${i===curMis?'open':''} data-i="${i}"><summary><span class="tag">${misOk.has(i)?'✓':'#'+(i+1)}</span>${esc(m.t)}</summary><p style="margin:8px 0 0">${esc(m.d)}</p><div class="acts"><button data-a="pick">이 미션 도전</button><button data-a="hint">힌트</button><button data-a="ans">정답 보기</button></div><div class="mh"></div></details>`).join('');
+  $('#missions').querySelectorAll('.mis').forEach(d=>{const i=+d.dataset.i,m=MIS[i];
+    d.addEventListener('toggle',()=>{if(d.open&&curMis!==i){curMis=i;drawMissions()}});
+    d.querySelector('[data-a=pick]').onclick=()=>{curMis=i;$('#sql').value=`-- 미션 ${i+1}: ${m.t}\n`;$('#sql').focus();drawMissions()};
+    d.querySelector('[data-a=hint]').onclick=()=>{d.querySelector('.mh').innerHTML='<div class="tip">💡 '+esc(m.h)+'</div>'};
+    d.querySelector('[data-a=ans]').onclick=()=>{const code=m.st?m.h:m.a;d.querySelector('.mh').innerHTML='<pre>'+esc(code)+'</pre><button data-a="use">편집기에 넣기</button>';d.querySelector('[data-a=use]').onclick=()=>{curMis=i;$('#sql').value=code;$('#sql').focus()}}})}
+$('#run').onclick=run;$('#check').onclick=check;
+$('#reset').onclick=()=>{freshDb();$('#out').innerHTML='<p class="msg">DB를 처음 상태로 되돌렸어요 ✓</p>';$('#judge').innerHTML=''};
+$('#ex').onchange=e=>{const i=e.target.value;if(i==='')return;$('#sql').value=EX[i][1];e.target.value='';if(db)run()};
+$('#sql').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();run()}
+  if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();const t=e.target,a=t.selectionStart;t.setRangeText('  ',a,t.selectionEnd,'end')}});
+
+/* ---------- 시작 ---------- */
+drawStage();ordNew();oxNext();route();
+}
+</script>
+</body>
+</html>
