@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>쿼리 최적화 오락실</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=IBM+Plex+Sans+KR:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 친한 선배가 옆에서 떠드는 오락실 — 쉽고, 반복하고, 칭찬 많이
+   IDEA: 온라인 강의 가게의 주문 영수증 + 실험실 포스터 (수업 데이터 그 자체)
+   PICTURE: 첫 화면에 4개 테이블이 영수증처럼 놓이고 1:N 끈으로 연결
+   COLOUR/TYPE: 옥스퍼드 블루 띠, 흰 패널, 마젠타는 정답·결과 전용 / Red Hat Display + IBM Plex Sans KR
+   LAYOUT: 상단 띠 → 스테이지 탭 → 한 번에 한 스테이지(카드→위젯→세뇌퀴즈) → 보스 → 실습실 */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#ffffff,#101a38);--ink:light-dark(#121a2e,#e8ecf7);--mute:light-dark(#5a6480,#9aa5c4);--line:light-dark(#d7dceb,#24305a);--band:#0b1f4b;--mag:#e0115f;--magsoft:light-dark(#fde7ef,#3a0d22);--blue:light-dark(#2347c9,#7d98ff);--bluesoft:light-dark(#e6ecff,#18265a);--ok:light-dark(#0f7a4a,#4fd39a);--oksoft:light-dark(#e3f6ec,#0f2d22);--no:light-dark(#b3261e,#ff8a80);--nosoft:light-dark(#fdeceb,#3a1513);--code:light-dark(#f4f6fb,#0a1330)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 'IBM Plex Sans KR',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Red Hat Display','IBM Plex Sans KR',sans-serif;line-height:1.15;text-wrap:balance;margin:0}
+code,pre,.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.88em}
+code{background:var(--code);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+pre,.scroll{overflow-x:auto}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,16px)}
+.small{font-size:13.5px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--band);color:#fff;padding:clamp(28px,4vw,52px) 0 0}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(20px,4vw,48px);align-items:center}
+.hero h1{font-size:clamp(34px,5vw,52px);font-weight:800}
+.hero p{color:#c9d3f2;max-width:34em;margin:14px 0 0}
+.score{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.score div{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:8px 14px}
+.score b{display:block;font:800 26px 'Red Hat Display',sans-serif;color:#fff}
+.score span{font-size:13px;color:#c9d3f2}
+.erd{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 30px;padding:10px 0 34px}
+.rc{background:#fff;color:#121a2e;border-radius:6px 6px 0 0;padding:12px 14px 16px;box-shadow:0 10px 24px rgba(0,0,0,.35);position:relative;z-index:1;
+  -webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 8px) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/14px 8px repeat-x;
+  mask:linear-gradient(#000 0 0) top/100% calc(100% - 8px) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/14px 8px repeat-x}
+.rc h3{font-size:15px;display:flex;justify-content:space-between;gap:8px;border-bottom:1.5px dashed #c5cbe0;padding-bottom:6px;margin-bottom:6px}
+.rc h3 em{font:600 12px 'IBM Plex Sans KR';font-style:normal;color:#e0115f;white-space:nowrap}
+.rc ul{list-style:none;margin:0;padding:0;font:12.5px/1.6 'JetBrains Mono',monospace}
+.rc li{display:flex;justify-content:space-between;gap:6px}
+.rc li i{font-style:normal;color:#6b7392}
+.rel{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.rel text{font:700 12px 'Red Hat Display',sans-serif;fill:#fff}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:22px 0 0;scroll-snap-type:x proximity}
+.tabs button{flex:none;border:0;border-radius:12px 12px 0 0;padding:10px 14px;min-height:44px;background:rgba(255,255,255,.1);color:#dfe5fa;font-weight:600;font-size:14.5px;scroll-snap-align:start}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.tabs button .st{display:inline-block;margin-left:4px;color:var(--mag);font-weight:800}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.erd{gap:20px 14px}.rc{padding:10px 10px 14px}.rc ul{font-size:11.5px}.rc h3{flex-direction:column;gap:0}.score{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.score div{padding:8px 10px}.score b{font-size:22px}.score span{font-size:12px}}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div class="hero">
+      <div>
+        <h1>쿼리 최적화 오락실</h1>
+        <p>Data Science Lv2 첫 과목. 「같은 결과를 더 똑똑하게 구하기」를 카드로 배우고, 그림으로 만져 보고, 퀴즈로 세뇌하고, 진짜 SQL로 돌려 봐요. 틀린 문제는 맞힐 때까지 다시 나와요.</p>
+        <div class="score">
+          <div><b id="scStamp">0/10</b><span>스테이지 도장</span></div>
+          <div><b id="scRight">0</b><span>맞힌 문제 (누적)</span></div>
+          <div><b id="scBoss">-</b><span>보스 최고 기록</span></div>
+        </div>
+      </div>
+      <div class="erd" id="erd">
+        <svg class="rel" id="relSvg" aria-hidden="true"></svg>
+        <div class="rc" id="rcC"><h3>customers <em>고객 1명 = 1행</em></h3><ul><li>1 민수<i>서울</i></li><li>2 서연<i>서울</i></li><li>3 지훈<i>부산</i></li><li>4 유진<i>부산</i></li></ul></div>
+        <div class="rc" id="rcO"><h3>orders <em>주문 1건 = 1행</em></h3><ul><li>1 민수 01-05<i>완료</i></li><li>3 민수 02-05<i>완료</i></li><li>6 서연 03-20<i>완료</i></li><li>7 지훈 03-25<i>취소</i></li></ul></div>
+        <div class="rc" id="rcP"><h3>products <em>강의 1개 = 1행</em></h3><ul><li>101<i>SQL 입문</i></li><li>102<i>Python 입문</i></li><li>103<i>통계 입문</i></li></ul></div>
+        <div class="rc" id="rcI"><h3>order_items <em>주문 속 상품 1종 = 1행</em></h3><ul><li>주문1 · 101 · 1개<i>50</i></li><li>주문1 · 102 · 1개<i>50</i></li><li>주문2 · 103 · 2개<i>100</i></li><li>주문7 · 103 · 9개<i>100</i></li></ul></div>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="스테이지"></nav>
+  </div>
+</header>
+
+<style>
+main{padding:clamp(22px,3vw,40px) 0 60px}
+.stage{display:none}.stage.on{display:block}
+.sh{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin-bottom:6px}
+.sh h2{font-size:clamp(28px,3.6vw,38px)}
+.sh .n{font:800 15px 'Red Hat Display';color:var(--mag)}
+.mantra{background:var(--band);color:#fff;border-radius:14px;padding:16px 20px;margin:16px 0 22px;font:700 clamp(18px,2.2vw,22px)/1.4 'IBM Plex Sans KR';display:flex;gap:14px;align-items:center}
+.mantra small{display:block;font:600 12.5px 'IBM Plex Sans KR';color:#ff7fb0;margin-bottom:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.card h3{font-size:18px;margin-bottom:6px}
+.card p{margin:6px 0}
+.card .eg{background:var(--bluesoft);border-radius:10px;padding:8px 12px;margin-top:8px;font-size:15px}
+.card .warn{background:var(--magsoft);border-radius:10px;padding:8px 12px;margin-top:8px;font-size:15px}
+.card ul{margin:6px 0;padding-left:1.2em}
+pre.code{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;line-height:1.5;font-size:13.5px}
+pre.code b{color:var(--blue);font-weight:600}
+pre.code i{color:var(--mag);font-style:normal;font-weight:600}
+table.t{border-collapse:collapse;width:100%;font-size:14.5px;margin:6px 0}
+.t th,.t td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.t th{font-weight:700;background:var(--code)}
+.t td{white-space:nowrap}.card .t td,.card .t th{white-space:normal}
+.t td.r,.t th.r{text-align:right;font-variant-numeric:tabular-nums}
+.t td.null{color:var(--mute);font-style:italic}
+.wid{background:var(--panel);border:2px solid var(--blue);border-radius:16px;padding:18px 20px;margin:22px 0}
+.wid h3{font-size:20px;margin-bottom:4px}
+.wid .tag{font:700 12.5px 'IBM Plex Sans KR';color:var(--blue)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.btn{border:1.5px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:9px 14px;min-height:44px;font-weight:600}
+.btn.on,.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+.big{font:800 clamp(28px,4vw,40px) 'Red Hat Display';color:var(--mag)}
+.hl{background:var(--magsoft)!important}
+@media(max-width:700px){#cteCode{grid-column:auto!important}}
+.wid label{font-size:14px;font-weight:600}
+.wid input[type=number]{font-size:16px;padding:8px;min-height:44px;border-radius:8px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);text-align:right;margin-top:4px}
+.hb{background:var(--bluesoft)!important}
+</style>
+<main class="wrap" id="main">
+
+<!-- ================= S1 ================= -->
+<section class="stage" id="s1" data-name="최적화 기본">
+  <div class="sh"><span class="n">STAGE 1</span><h2>쿼리 최적화가 뭐예요?</h2></div>
+  <div class="mantra"><div><small>오늘의 세뇌 주문</small>짧은 쿼리 ≠ 빠른 쿼리. 정확성이 먼저, 속도는 그다음!</div></div>
+  <div class="cards">
+    <div class="card"><h3>쿼리 최적화 (Query Optimization)</h3><p><b>같은 결과</b>를 <b>더 적은 시간·자원</b>으로 구하도록 쿼리를 고치는 일.</p><div class="eg">배달 비유: 같은 치킨(결과)을 받는데, 동네를 한 바퀴 돌아오는 대신 지름길로 오게 만드는 것.</div><p class="small">줄이는 대상: 쓸데없이 많이 읽기, 같은 계산 반복, 불필요한 정렬</p></div>
+    <div class="card"><h3>짧은 쿼리 = 빠른 쿼리?</h3><p><b>아니에요!</b> 글자 수와 속도는 상관없어요. 세 줄짜리가 10만 행을 다 뒤질 수도 있고, 스무 줄짜리가 100행만 콕 집을 수도 있어요.</p><div class="warn">그리고 빨라졌는데 결과가 틀리면 0점. 속도보다 <b>정확한 결과</b>가 먼저예요.</div></div>
+    <div class="card"><h3>옵티마이저 (Optimizer)</h3><p>DBMS 안에 사는 <b>길 찾기 앱</b>. SQL을 실행하는 여러 방법을 비교해서 <b>비용이 가장 낮을 것 같은</b> 방법을 골라요.</p><p>판단 재료: <b>통계정보</b>(행이 몇 개인지 등), <b>인덱스</b>, <b>조회 조건</b>, <b>테이블 관계</b></p><div class="warn">핵심 단어는 <b>「예상」</b>. 통계로 추측하는 거라 틀릴 수도 있어요. 그래서 실제로 재 보는 게 중요!</div></div>
+    <div class="card"><h3>실행계획 (Execution Plan)</h3><p>옵티마이저가 고른 <b>작전표</b>. 「어떤 테이블을 어떻게 읽고, 인덱스를 쓸지, 어떻게 조인·필터·집계·정렬할지」가 적혀 있어요.</p><div class="eg">길 찾기 앱이 보여 주는 「경로 안내」 화면이 실행계획!</div></div>
+    <div class="card"><h3>인덱스 (Index)</h3><p>책 맨 뒤의 <b>찾아보기(색인)</b>. 「JOIN → 37쪽」처럼 특정 열 값으로 원하는 행에 바로 점프하게 해 주는 <b>별도의 자료구조</b>.</p><p>도움 되는 곳: 조건 검색(WHERE), 조인, 정렬</p><div class="warn">공짜가 아니에요. ① 저장 공간을 따로 먹고 ② 데이터를 추가·수정·삭제할 때마다 색인도 고쳐야 해서 <b>유지 비용</b>이 들어요.</div></div>
+    <div class="card"><h3>EXPLAIN 두 형제</h3><table class="t"><tr><th>명령</th><th>하는 일</th></tr><tr><td><code>EXPLAIN</code></td><td><b>실행 안 함.</b> 「이렇게 할 거예요」 <b>예상 계획만</b> 보여 줌</td></tr><tr><td><code>EXPLAIN ANALYZE</code></td><td><b>진짜로 실행</b>하고, 계획 + 실제 시간·행 수까지 보여 줌</td></tr></table><p class="small"><code>EXPLAIN (ANALYZE, BUFFERS)</code>는 여기에 메모리·디스크(버퍼) 사용 정보까지 추가.</p></div>
+    <div class="card"><h3>좋은 쿼리를 보는 4가지 눈</h3><table class="t"><tr><th>관점</th><th>스스로에게 묻기</th></tr><tr><td><b>정확성</b></td><td>원하는 고객·주문이 빠지거나 중복되지 않았나?</td></tr><tr><td><b>가독성</b></td><td>계산 단계와 목적이 읽히나?</td></tr><tr><td><b>유지보수성</b></td><td>조건·지표가 바뀌면 고치기 쉬운가?</td></tr><tr><td><b>실행 효율</b></td><td>쓸데없이 많이 읽거나 반복 계산하지 않나?</td></tr></table><p><b>순서:</b> 정확한지 확인 → 구조 개선 → 실행계획·시간 비교</p></div>
+    <div class="card"><h3>쓰는 순서 ≠ 처리 순서</h3><p>우리는 <code>SELECT</code>부터 쓰지만, DB는 머릿속으로 이렇게 처리한다고 생각하면 돼요:</p><p style="font-weight:700">FROM·JOIN → WHERE → GROUP BY·집계 → HAVING → 윈도우 함수 → SELECT → ORDER BY</p><ul><li><b>WHERE</b>: 개별 행 거르기</li><li><b>HAVING</b>: 그룹 거르기</li><li><b>윈도우 함수</b>: 남은 행으로 순위·누적 계산</li></ul><p class="small">이건 「해석용 논리 순서」예요. 실제로 어떤 테이블부터 어떻게 읽을지는 옵티마이저가 정해요.</p></div>
+  </div>
+  <div class="wid"><span class="tag">진로 관점</span><h3>이 과목, 데이터 분석가한테 왜 필요해?</h3>
+    <p>솔직히 <b>반은 DBA·데이터 엔지니어 영역</b>이에요. 서버 메모리 설정, 운영 DB의 인덱스 전략, 버퍼 관리처럼 깊은 튜닝은 그쪽 몫이에요. 그런데 나머지 반은 분석가가 직접 책임져야 해요.</p>
+    <div class="cards">
+      <div class="card"><h3>꼭 외우기 (분석가 핵심)</h3><ul><li><b>JOIN 정확성</b>: 700이 900이 되는 뻥튀기, COUNT(*) vs COUNT(DISTINCT)</li><li><b>LEFT JOIN 조건 위치</b>: ON vs WHERE</li><li><b>윈도우 함수</b>: 순위·누적·전월 대비·이동평균</li></ul><div class="warn">이건 속도가 아니라 <b>숫자가 맞냐</b>의 문제예요. 분석가의 숫자가 틀리면 그 위의 결정이 다 틀려져요. 수업 제목은 「최적화」지만 사실 이게 제일 중요!</div></div>
+      <div class="card"><h3>읽을 줄 알기</h3><ul><li>EXPLAIN의 Seq Scan / Index Scan</li><li>rows, actual time, <b>loops</b></li><li>인덱스의 장단점</li></ul><p>분석가도 자기 쿼리가 느리면 <b>결국 자기가 고쳐요</b>. 대시보드 쿼리가 10분씩 걸리면 엔지니어가 다 고쳐 주지 않거든요.</p><div class="eg">BigQuery·Snowflake 같은 클라우드 DB는 <b>읽은 데이터 양·사용 시간만큼 돈</b>을 내요. 10만 행이면 될 걸 10억 행 다 읽으면 그게 그대로 비용!</div></div>
+      <div class="card"><h3>가볍게 알아 두기</h3><ul><li>Buffers 세부 (hit / read)</li><li>MATERIALIZED 같은 엔진 내부 동작</li><li>옵티마이저 통계 관리</li></ul><p class="small">DBA랑 대화할 때 알아들을 수 있는 정도면 충분해요. 예: 큰 명단끼리 이름을 대조하는 매칭 작업은 loops가 폭발하기 쉬워서, 「왜 느리지?」를 스스로 진단할 수 있으면 큰 차이가 나요.</p></div>
+    </div>
+  </div>
+  <div class="wid"><span class="tag">손으로 외우기</span><h3>처리 순서 줄 세우기</h3><p class="small">DB가 처리하는 순서대로 버튼을 눌러 보세요. 틀리면 흔들려요.</p><div class="btns" id="ordPool"></div><div id="ordLine" class="btns" style="min-height:48px;border:2px dashed var(--line);border-radius:12px;padding:6px"></div><div class="btns"><button class="btn" id="ordReset">다시 섞기</button><span id="ordMsg" style="align-self:center;font-weight:700"></span></div></div>
+  <div class="quiz" data-s="s1"></div>
+</section>
+
+<!-- ================= S2 ================= -->
+<section class="stage" id="s2" data-name="EXPLAIN 읽기">
+  <div class="sh"><span class="n">STAGE 2</span><h2>실행계획 읽는 법</h2></div>
+  <div class="mantra"><div><small>오늘의 세뇌 주문</small>cost는 시간이 아니다! 진짜 시간은 actual time (밀리초).</div></div>
+  <div class="cards">
+    <div class="card"><h3>Seq Scan vs Index Scan</h3><table class="t"><tr><td><b>Seq Scan</b></td><td>테이블을 <b>처음부터 끝까지 순서대로</b> 다 읽기. 책을 1쪽부터 넘기며 찾기.</td></tr><tr><td><b>Index Scan</b></td><td><b>인덱스</b>로 필요한 행에 바로 가기. 색인 보고 37쪽으로 점프.</td></tr></table><div class="warn">작은 테이블은 <b>Seq Scan이 오히려 합리적</b>일 수 있어요. 7쪽짜리 팸플릿에서 색인 찾는 게 더 귀찮잖아요.</div></div>
+    <div class="card"><h3>Filter · rows</h3><p><b>Filter</b>: 읽은 행에 적용한 조건. (예: <code>customer_id = 1</code>)</p><p><b>Rows Removed by Filter</b>: 읽었다가 조건에 안 맞아 버린 행 수.</p><p><b>rows</b>: 예상 또는 실제 출력 행 수.</p><div class="warn"><code>Filter: (customer_id = 1)</code>의 <b>1은 조건 값</b>이지 개수가 아니에요. 남은 개수는 <b>rows</b>! 7행 읽음 − 4행 버림 = rows 3.<br>(cost 옆 rows = 실행 전 <b>예상</b>, actual 옆 rows = <b>실제</b>)</div></div>
+    <div class="card"><h3>cost vs actual time</h3><p><b>cost</b>: 옵티마이저가 매긴 <b>추정 비용 점수</b>. <b>시간 단위가 아님!</b> 계획끼리 비교할 때만 쓰는 상대 점수.</p><p><b>actual time</b>: 진짜로 잰 시간. <b>밀리초(ms)</b> 단위. <code>ANALYZE</code>를 붙여야 나와요.</p></div>
+    <div class="card"><h3>loops · Buffers</h3><p><b>loops</b>: 그 단계(노드)가 몇 번 반복 실행됐는지.</p><div class="warn">반복되면 actual time과 actual rows는 <b>한 번당 평균</b>으로 표시돼요. 총합이 아니에요!</div><p><b>Buffers</b>: 캐시(메모리) 접근·디스크 읽기 같은 버퍼 사용 정보. <code>BUFFERS</code> 옵션을 붙이면 보여요.</p></div>
+    <div class="card" style="grid-column:1/-1"><h3>WHERE를 쓰는 거지, Filter를 쓰는 게 아니에요</h3>
+      <p><b>Filter는 우리가 쓰는 명령어가 아니에요.</b> 우리는 SQL에 <code>WHERE</code>를 쓰고, DB가 그 WHERE를 <b>어떻게 처리했는지</b> 실행계획에 보고할 때 쓰는 단어가 Filter예요.</p>
+      <div class="cards">
+        <div><table class="t"><tr><th>누가</th><th>무엇</th></tr><tr><td><b>내가 SQL에</b></td><td><code>WHERE customer_id = 42</code> 「42번만 줘」</td></tr><tr><td><b>DB가 실행계획에</b> (방법 1)</td><td><b>Filter</b>: 일단 다 읽고, 한 줄씩 조건 검사해서 버림 → 버린 수는 Rows Removed by Filter</td></tr><tr><td><b>DB가 실행계획에</b> (방법 2)</td><td><b>Index Cond</b>: 인덱스로 42번 자리에 바로 감 → 버릴 게 거의 없음</td></tr></table></div>
+        <div><div class="eg">식당 비유: 나는 「안 매운 걸로 주세요」(WHERE)라고 주문만 해요. 주방이 메뉴 전체를 하나씩 맛보며 고르면 Filter, 「안 매운 메뉴」 목록을 보고 바로 고르면 Index Cond. 주방이 어떻게 했는지 적은 작업 일지가 실행계획이에요.</div><p>뷰에 WHERE를 걸어도 마찬가지예요. 옵티마이저가 그 조건을 뷰 안쪽까지 밀어 넣을 수도 있고(→ Index Cond 가능), 뷰 결과를 다 만든 뒤 거를 수도 있어요(→ Filter). 어느 쪽인지는 <b>실행계획을 봐야</b> 알아요.</p></div>
+      </div>
+      <p class="small">덤: PostgreSQL에는 진짜로 SQL에 쓰는 <code>FILTER</code>도 있어요. 집계 함수 옆에 붙여서 「조건에 맞는 것만 세기」: <code>COUNT(*) FILTER (WHERE status = 'cancelled')</code> → 취소 주문 수 1. 실행계획의 Filter와는 <b>이름만 같은 다른 것</b>이에요. (실습실 예제 「집계 FILTER 절」)</p>
+    </div>
+    <div class="card"><h3>실행계획은 바뀐다</h3><p>같은 쿼리여도 <b>데이터 양, 통계정보, 환경</b>에 따라 계획과 시간이 달라져요. 그래서 「이 쿼리는 무조건 Index Scan」 같은 말은 없어요.</p></div>
+  </div>
+  <div class="wid"><span class="tag">풀어서 이해</span><h3>loops와 「한 번당 평균」</h3>
+    <div class="cards">
+      <div class="card"><h3>편의점 심부름 비유</h3><p>편의점에 <b>4번</b> 다녀왔어요. 갈 때마다 시간과 사 온 개수가 조금씩 달랐어요.</p><table class="t"><tr><th>심부름</th><th class="r">걸린 시간</th><th class="r">사 온 개수</th></tr><tr><td>1번째</td><td class="r">4분</td><td class="r">1개</td></tr><tr><td>2번째</td><td class="r">6분</td><td class="r">3개</td></tr><tr><td>3번째</td><td class="r">5분</td><td class="r">2개</td></tr><tr><td>4번째</td><td class="r">5분</td><td class="r">2개</td></tr></table><p>실행계획은 이걸 4줄로 다 안 적고 <b>한 줄로 요약</b>해요: <code>time=5 rows=2 loops=4</code></p><p>뜻: 「<b>한 번 갈 때 평균</b> 5분, <b>한 번에 평균</b> 2개, 그걸 <b>4번</b> 했다」</p></div>
+      <div class="card"><h3>총합은 내가 곱해야 해요</h3><p><b>총 시간 ≈ 평균 시간 × loops</b> = 5분 × 4 = <b>20분</b></p><p><b>총 행 수 = 평균 rows × loops</b> = 2개 × 4 = <b>8개</b></p><div class="warn">함정: <code>rows=2</code>만 보고 「2행 나왔네」 하면 틀려요. loops=4니까 실제로는 <b>8행</b>이 나왔어요. <code>time</code>도 마찬가지로 한 번 분량이라 「겨우 0.006ms?」가 아니라 ×4를 해야 해요.</div><p class="small">loops=1이면 평균 = 총합이라 신경 안 써도 돼요. 앞의 orders 예시가 loops=1이었죠.</p></div>
+      <div class="card"><h3>실제로 언제 loops가 커질까?</h3><p>조인할 때 자주 생겨요. 「주문 하나마다 그 주문의 상품을 찾아라」를 주문 수만큼 <b>반복</b>하거든요. 아래는 <b>예시 출력</b>이에요:</p><pre class="code">Nested Loop (actual ... rows=8 loops=1)
+  -> Seq Scan on orders
+       (actual ... rows=4 loops=1)
+  -> Index Scan on order_items
+       (actual time=0.004..0.006
+        <i>rows=2 loops=4</i>)</pre><p>주문 4건을 읽고(rows=4), 주문마다 상품 찾기를 1번씩 → <b>4번 반복(loops=4)</b>. 한 번에 평균 2행 → 총 <b>2 × 4 = 8행</b>. 그래서 맨 위 Nested Loop 결과가 rows=8이에요.</p></div>
+    </div>
+    <div class="cards" style="margin-top:14px">
+      <div class="card"><h3>그래서 시간이랑 loops를 왜 봐요?</h3><p>목적은 하나: <b>「어디가 느리고, 왜 느린지」 찾기</b></p><table class="t"><tr><td><b>시간</b></td><td>어느 단계가 느린가? (범인 위치)</td></tr><tr><td><b>loops</b></td><td>왜 느린가? (한 번은 빠른데 너무 많이 반복?)</td></tr><tr><td><b>전후 비교</b></td><td>고쳤더니 정말 빨라졌나?</td></tr></table><p class="small">병원에서 「몸이 아파요」가 아니라 「여기가 아파요」를 찾는 것과 같아요. 전체를 다 고칠 필요 없이 범인 단계만 고치면 돼요.</p></div>
+      <div class="card"><h3>숨은 범인 잡기</h3><pre class="code">Index Scan ...
+  (actual time=0.006 rows=1
+   <i>loops=100000</i>)</pre><p>0.006ms만 보면 「엄청 빠르네, 통과!」 하기 쉬워요. 그런데 이건 <b>한 번당 평균</b>이고 <b>10만 번</b> 반복했어요.</p><p style="font-size:18px;font-weight:700">0.006 × 100,000 = <span style="color:var(--mag)">600ms</span></p><div class="warn">사실은 이 단계가 제일 느린 범인! loops가 크면 이렇게 물어보세요: 「이걸 왜 10만 번이나 반복하지? 한 번에 처리할 방법은 없나?」 반복을 줄이는 것 자체가 최적화예요.</div></div>
+    </div>
+    <div class="card" style="margin-top:14px"><h3>loops 계산기</h3><div class="btns" style="align-items:end"><label>한 번당 평균 시간(ms)<br><input id="lpT" type="number" step="0.001" value="0.006" style="width:130px"></label><label>한 번당 평균 rows<br><input id="lpR" type="number" step="1" value="2" style="width:110px"></label><label>loops<br><input id="lpL" type="number" step="1" min="1" value="4" style="width:110px"></label></div><p id="lpOut" style="font-size:18px;font-weight:700"></p></div>
+  </div>
+  <div class="wid"><span class="tag">풀어서 이해</span><h3>Buffers: 「메모리에서 1개 블록을 찾았다」</h3>
+    <div class="cards">
+      <div class="card"><h3>블록(페이지) = 데이터 상자</h3><p>DB는 행을 한 줄씩 따로 꺼내지 않아요. 행들을 <b>8KB짜리 상자</b>에 차곡차곡 담아 두고, 읽을 때도 <b>상자 단위로</b> 통째로 가져와요. 이 상자를 <b>블록</b> 또는 <b>페이지</b>라고 불러요.</p><div class="eg">우리 orders 테이블은 겨우 7행이라 <b>상자 1개</b>에 다 들어가요. 그래서 7행을 다 훑었는데도 블록은 1개!</div></div>
+      <div class="card"><h3>책상 vs 창고</h3><table class="t"><tr><th>단어</th><th>비유</th><th>뜻</th></tr><tr><td><b>shared hit</b></td><td>책상 위에 이미 있던 상자</td><td>DB의 공용 메모리(shared buffer, 캐시)에서 바로 찾음. <b>빠름</b></td></tr><tr><td><b>read</b></td><td>창고에 가서 가져온 상자</td><td>메모리에 없어서 디스크(또는 OS 캐시)에서 읽어 옴. <b>느림</b></td></tr></table><p><code>shared hit=1</code> = 「필요한 상자 1개가 <b>이미 메모리에 있어서</b> 디스크에 갈 필요가 없었다」</p></div>
+      <div class="card"><h3>왜 중요해요?</h3><ul><li><b>상자 수가 적을수록 일이 적어요.</b> 10만 행 테이블을 Seq Scan하면 상자 수백 개를 다 열어야 하지만, 인덱스를 쓰면 고객 42가 든 상자 몇 개만 열면 돼요. 인덱스 전후로 Buffers 숫자를 비교하는 이유!</li><li><b>처음 실행은 read, 두 번째는 hit</b>가 되기 쉬워요. 처음엔 창고에서 가져오고, 그 뒤엔 책상에 놓여 있으니까요. 그래서 시간은 <b>여러 번 재서</b> 비교해요 (캐시 영향).</li></ul></div>
+    </div>
+  </div>
+  <div class="wid"><span class="tag">눌러서 해독</span><h3>실행계획 해독기</h3><p class="small">아래는 수업 쿼리(<code>orders</code>에서 고객 1 찾기)를 PostgreSQL에서 돌렸을 때 나올 법한 <b>예시 출력</b>이에요. 색칠된 단어를 눌러 보세요.</p>
+<pre class="code" id="planBox"><span data-k="seq">Seq Scan</span> on orders  (<span data-k="cost">cost=0.00..1.09</span> <span data-k="rows">rows=3</span> width=74) (<span data-k="at">actual time=0.012..0.014</span> rows=3 <span data-k="loops">loops=1</span>)
+  <span data-k="filter">Filter: (customer_id = 1)</span>
+  <span data-k="rr">Rows Removed by Filter: 4</span>
+  <span data-k="buf">Buffers: shared hit=1</span>
+<span data-k="et">Execution Time: 0.030 ms</span></pre>
+  <div class="card" id="planExp" style="margin-top:8px"><p>단어를 누르면 여기 설명이 나와요.</p></div></div>
+  <div class="quiz" data-s="s2"></div>
+</section>
+
+<!-- ================= S3 ================= -->
+<section class="stage" id="s3" data-name="JOIN 정확성">
+  <div class="sh"><span class="n">STAGE 3</span><h2>JOIN하면 행이 불어나요</h2></div>
+  <div class="mantra"><div><small>오늘의 세뇌 주문</small>JOIN 전에 물어라: 「결과 한 행은 무엇인가?」</div></div>
+  <div class="cards">
+    <div class="card"><h3>조인 (JOIN)</h3><p>둘 이상의 테이블에서 조건이 맞는 행끼리 <b>이어 붙여</b> 하나의 결과를 만드는 연산.</p><div class="eg">고객 정보 + 주문 정보를 <code>customer_id</code>로 연결 → 「누가 언제 샀나」</div></div>
+    <div class="card"><h3>결과 한 행 = 무엇?</h3><p>고객·주문·상품·주문상품 4개를 다 붙이면, 결과 한 행은 <b>「주문에 담긴 상품 한 종류」</b>예요. 주문 한 건이 아니에요!</p><p>완료 주문은 <b>6건</b>인데 결과는 <b>8행</b>. 주문 1과 주문 6에 상품이 2개씩 들어 있어서요.</p></div>
+    <div class="card"><h3>COUNT(*) vs COUNT(DISTINCT)</h3><pre class="code"><b>COUNT</b>(*)                  <i>-- 8</i>  조인 결과 행 수
+<b>COUNT</b>(<b>DISTINCT</b> o.order_id) <i>-- 6</i>  진짜 주문 수
+<b>SUM</b>(quantity * unit_price) <i>-- 700</i> 매출</pre><div class="warn"><code>DISTINCT</code>만 붙이면 다 해결? <b>아니요.</b> 합계·평균도 「행 단위가 맞는지」 늘 확인해야 해요.</div></div>
+    <div class="card"><h3>뷰 (VIEW)</h3><p>조회 쿼리에 <b>이름을 붙여 저장</b>해 두고, 테이블처럼 <code>SELECT</code>할 수 있게 만든 DB 객체.</p><p>수업에선 <code>completed_order_sales</code> 뷰 = <b>완료 주문 한 건당 매출</b> (6행).</p><div class="warn">일반 뷰는 <b>조회문(레시피)만 저장</b>. 결과 데이터(완성된 요리)를 따로 저장하는 게 아니에요.</div></div>
+    <div class="card"><h3>중복 집계 함정 (700 → 900)</h3><p>주문 단위로 이미 합친 금액(뷰)을 다시 상품 상세(<code>order_items</code>)에 붙이면, 상품이 2개인 주문의 금액이 <b>두 번</b> 더해져요.</p><p>주문1 100 + 주문6 100이 한 번씩 더 → <b>700 + 200 = 900</b></p></div>
+  </div>
+  <div class="wid"><span class="tag">「한 행」 감 잡기</span><h3>같은 민수, 표마다 몇 줄?</h3>
+    <div class="cards">
+      <div class="card"><h3>마트 영수증으로 생각하기</h3><p>마트에서 장을 3번 봤어요. 그러면:</p><ul><li><b>영수증</b>은 3장 (장 본 횟수 = 주문)</li><li>영수증 안의 <b>품목 줄</b>은 그보다 많아요. 한 번에 우유·빵을 같이 샀다면 영수증 1장에 줄이 2개</li></ul><p>「영수증 1장 = 1행」인 표와 「품목 1줄 = 1행」인 표는 <b>세는 대상이 달라요</b>. 이게 「한 행의 단위(그레인)」예요.</p></div>
+      <div class="card"><h3>한 행을 알아내는 질문</h3><p><b>「이 표가 10줄이면, 10개의 무엇인가?」</b></p><table class="t"><tr><td>customers 4줄</td><td>고객 4<b>명</b></td></tr><tr><td>orders 7줄</td><td>주문 7<b>건</b></td></tr><tr><td>order_items 9줄</td><td>주문 속 상품 9<b>종류</b></td></tr><tr><td>completed_order_sales 6줄</td><td>완료 주문 6<b>건</b></td></tr></table><p class="small">힌트: 표에서 <b>절대 겹치지 않는 열(기본키)</b>이 곧 한 행의 정체예요. orders는 order_id, order_items는 (order_id, product_id) 짝.</p></div>
+    </div>
+    <p class="small" style="margin-top:12px">표를 골라 보세요. 민수의 같은 구매(3번 장 봄)가 표마다 몇 줄로 보이는지 확인!</p>
+    <div class="btns" id="grBtns"></div><div class="scroll" id="grTbl"></div><p id="grMsg" style="font-weight:600"></p>
+  </div>
+  <div class="wid"><span class="tag">습관 만들기</span><h3>몇 행이어야 하는지, 3단계로 확인</h3>
+    <div class="cards">
+      <div class="card"><h3>1. 표 하나 → PK를 본다</h3><p>PK(기본키) = 절대 겹치지 않는 열 = <b>한 행의 정체</b>.</p><table class="t"><tr><td>orders</td><td>PK <code>order_id</code> → 한 행 = 주문 1건</td></tr><tr><td>order_items</td><td>PK <code>(order_id, product_id)</code> 짝 → 한 행 = 주문 속 상품 1종</td></tr></table><p class="small">PK가 열 두 개짜리 <b>짝</b>일 수도 있어요.</p></div>
+      <div class="card"><h3>2. 뷰·쿼리 결과 → GROUP BY를 본다</h3><p>뷰에는 PK가 없어요. 대신 <b>GROUP BY에 쓴 열</b>이 한 행의 정체예요.</p><pre class="code"><b>GROUP BY</b> o.order_id, o.customer_id, o.order_date</pre><p>order_id로 묶었으니 → 한 행 = 주문 1건. (customer_id·order_date는 주문마다 하나씩이라 같이 적은 것뿐)</p><div class="eg"><b>JOIN 결과</b>는 <b>더 잘게 쪼개진 쪽</b>을 따라가요. 주문(1) + 품목(N) → 결과는 품목 단위.</div></div>
+      <div class="card"><h3>3. 실행 전 예상 → 실행 후 검사</h3><p><b>전:</b> 「한 행 = 주문 1건이어야 해. 완료 주문 6건이니 <b>6행</b>!」</p><p><b>후:</b> 두 숫자 비교</p><pre class="code"><b>SELECT</b> <b>COUNT</b>(*)                   <i>-- 실제 행 수 8</i>
+     , <b>COUNT</b>(<b>DISTINCT</b> o.order_id) <i>-- 주문 수 6</i>
+<b>FROM</b> orders o <b>JOIN</b> order_items i
+  <b>ON</b> o.order_id = i.order_id
+<b>WHERE</b> o.status = 'completed';</pre><table class="t"><tr><td><b>같으면</b></td><td>주문당 딱 한 줄 → 주문 단위 OK</td></tr><tr><td><b>COUNT(*)가 더 크면</b></td><td>어떤 주문이 여러 줄로 불어남 → 여기서 SUM하면 중복 집계 위험!</td></tr></table></div>
+    </div>
+    <div class="card" style="margin-top:14px"><h3>「PK가 열 두 개짜리 짝」이 무슨 뜻? (복합키)</h3>
+      <p><b>영화관 좌석</b>으로 생각해 보세요. 「G열」이라고만 하면 G열 좌석이 여러 개라 겹치고, 「5번」이라고만 해도 A열 5번, B열 5번… 겹쳐요. 그런데 <b>「G열 5번」</b>은 극장에 딱 하나예요. 열 하나로는 못 찾고, <b>두 개를 짝지어야</b> 한 자리가 정해지는 거예요.</p>
+      <div class="cards">
+        <div><p>order_items도 똑같아요:</p><table class="t"><tr><th>order_id</th><th>product_id</th></tr><tr class="hl"><td>1</td><td>101</td></tr><tr class="hl"><td>1</td><td>102</td></tr><tr><td>3</td><td>101</td></tr><tr><td>6</td><td>101</td></tr></table></div>
+        <div><ul><li><code>order_id</code>만 보면? <b>1이 두 번</b> → 겹침 ✗</li><li><code>product_id</code>만 보면? <b>101이 세 번</b> → 겹침 ✗</li><li><b>(order_id, product_id) 짝</b>으로 보면? (1,101), (1,102), (3,101), (6,101) → <b>전부 다름</b> ✓</li></ul><p>그래서 테이블을 만들 때 이렇게 적었어요:</p><pre class="code"><b>PRIMARY KEY</b> (order_id, product_id)</pre></div>
+      </div>
+      <div class="eg">이 짝이 PK라는 건 = 「<b>한 주문 안에 같은 상품은 한 줄만</b>」이라는 규칙이에요. SQL 입문을 2개 사면 줄을 두 개 만드는 게 아니라 <code>quantity = 2</code>로 적어요. 같은 짝을 또 넣으려고 하면 DB가 오류로 막아요. (실습실 예제 「복합키 막힘 실험」으로 확인!)</div>
+      <p class="small">이렇게 열 여러 개를 짝지어 만든 PK를 <b>복합키(composite key)</b>라고 불러요.</p>
+    </div>
+    <p style="font-weight:700">한 줄 요약: PK(또는 GROUP BY 열)로 「몇 행이어야 하는지」 예상하고, COUNT(*) vs COUNT(DISTINCT 그 키)로 「진짜 그만큼 나왔는지」 확인. JOIN할 때마다 습관처럼!</p>
+  </div>
+  <div class="wid"><span class="tag">오해 풀기</span><h3>뷰는 위험한 거예요? 언제 써요?</h3>
+    <p><b>뷰가 위험한 게 아니에요.</b> 문제는 「주문 1건 = 1행」으로 이미 합쳐 둔 뷰를, 「상품 1종 = 1행」처럼 <b>더 잘게 쪼개진 테이블에 다시 붙인 것</b>이었어요. 이 「한 행이 무엇인지」를 <b>그레인(grain, 행의 단위)</b>이라고 불러요.</p>
+    <div class="cards">
+      <div class="card"><h3>세뇌 규칙: 그레인을 맞춰라</h3><table class="t"><tr><th>붙이는 상대</th><th>결과</th></tr><tr><td><b>같거나 더 큰</b> 단위 (customers: 고객 1명 = 1행)</td><td>안전 ✓ 주문마다 고객이 1명씩 붙을 뿐</td></tr><tr><td><b>더 잘게</b> 쪼개진 단위 (order_items: 상품 1종 = 1행)</td><td>위험 ✗ 주문 금액이 상품 수만큼 복사됨</td></tr></table><div class="eg">뷰를 만들 땐 이름이나 주석에 그레인을 적어 두기: 「completed_order_sales: <b>완료 주문 1건 = 1행</b>」</div></div>
+      <div class="card"><h3>꼭 잘게 쪼갠 정보가 필요하면?</h3><p>잘게 쪼개진 쪽을 <b>먼저 뷰의 단위로 묶은 다음</b> 붙여요.</p><pre class="code"><b>SELECT</b> <b>SUM</b>(s.order_sales) <b>AS</b> total_sales,  <i>-- 700 ✓</i>
+       <b>SUM</b>(i.item_kinds)  <b>AS</b> items         <i>-- 8</i>
+<b>FROM</b> completed_order_sales <b>AS</b> s
+<b>JOIN</b> (
+  <b>SELECT</b> order_id, <b>COUNT</b>(*) <b>AS</b> item_kinds
+  <b>FROM</b> order_items
+  <b>GROUP BY</b> order_id      <i>-- 주문 1건 = 1행으로 맞춤</i>
+) <b>AS</b> i <b>ON</b> s.order_id = i.order_id;</pre><p class="small">양쪽 다 「주문 1건 = 1행」이 됐으니 복사가 안 생겨요.</p></div>
+      <div class="card"><h3>뷰를 쓰면 좋은 때</h3><ul><li><b>지표 정의를 한 곳에 고정</b>: 「매출 = 완료 주문만, 수량 × 구매 당시 단가」를 뷰 하나에 박아 두면 팀원·대시보드 모두 같은 숫자를 써요. 누구는 취소 포함, 누구는 제외… 같은 사고가 줄어요.</li><li><b>자주 쓰는 복잡한 조인·집계를 재사용</b>: 여러 SQL문에서 매번 다시 안 써도 돼요. (한 SQL문 안에서만이면 CTE로 충분)</li><li><b>보여 줄 열만 공개</b>: 원본 테이블의 민감한 열은 빼고 필요한 열만 뷰로 열어 줄 수 있어요.</li></ul></div>
+      <div class="card"><h3>뷰를 쓸 때 조심할 때</h3><ul><li><b>더 잘게 쪼갠 테이블에 붙일 때</b> → 그레인 먼저 맞추기</li><li><b>뷰 위에 뷰 위에 뷰</b>를 쌓을 때 → 안에서 무슨 일이 일어나는지 안 보여서 디버깅이 어렵고 느려질 수 있어요. 실행계획으로 확인!</li><li><b>「결과가 저장돼 있으니 빠르겠지」</b> 착각 → 일반 뷰는 레시피만 저장, 조회할 때마다 다시 계산해요.</li></ul><p class="small">참고(수업 범위 밖): 결과 자체를 저장해 두는 <b>구체화된 뷰(MATERIALIZED VIEW)</b>도 있어요. 빠르지만 원본이 바뀌면 새로고침(REFRESH)해야 해요.</p></div>
+    </div>
+    <div class="card" style="margin-top:14px"><h3>헷갈림 정리: 뷰는 함수? 데이터 무결성?</h3>
+      <div class="cards">
+        <div><p><b>「함수 같다」 → 반은 맞아요.</b> 뷰는 <b>이름 붙은 저장된 조회문</b>이라, 부르면 매번 계산해서 표를 돌려줘요. 그 점은 함수와 닮았어요.</p><p>다른 점: 함수는 재료(인자)를 넣을 수 있지만, 뷰는 <b>재료를 못 받아요</b>. 「고객 42번 것만 줘」는 뷰를 부른 뒤 <code>WHERE customer_id = 42</code>로 걸러야 해요.</p></div>
+        <div><p><b>「데이터 무결성이다」 → 아니에요.</b> 무결성은 <b>잘못된 데이터가 표에 들어오지 못하게 막는 것</b>이고, 그건 테이블의 <b>제약조건</b>이 해요. 뷰는 막는 기능이 없어요.</p><table class="t"><tr><th>제약조건</th><th>우리 테이블에서 막는 것</th></tr><tr><td>PRIMARY KEY</td><td>같은 주문에 같은 상품 두 줄</td></tr><tr><td>REFERENCES (외래키)</td><td>없는 고객 번호로 주문</td></tr><tr><td>CHECK</td><td>status가 completed·cancelled 외의 값, quantity 0 이하</td></tr><tr><td>NOT NULL</td><td>주문일 비워 두기</td></tr></table></div>
+      </div>
+      <div class="eg"><b>입구 경비 vs 진열장</b>: 제약조건은 창고 <b>입구의 경비</b>예요. 규칙에 안 맞는 물건은 아예 못 들어와요. 뷰는 창고 물건을 정해진 방식으로 보여 주는 <b>진열장</b>이에요. 창고에 이미 이상한 물건이 있으면 뷰도 그대로 보여 줘요.</div>
+      <p>뷰가 지켜 주는 건 무결성이 아니라 <b>정의의 일관성</b>이에요. 「매출 = 완료 주문만」을 모두가 똑같이 쓰게 해 주는 것. 데이터 자체가 올바른지는 제약조건이 책임져요.</p>
+      <p class="small">실습실 예제 「무결성 실험: CHECK·외래키」로 경비가 막는 걸 직접 볼 수 있어요.</p>
+    </div>
+    <p style="font-weight:700">한 줄 요약: 뷰는 「같은 정의를 여러 곳에서 똑같이 쓰고 싶을 때」 쓰고, 붙이기 전엔 「이 뷰의 한 행은 뭐지?」를 묻는다.</p>
+  </div>
+  <div class="wid"><span class="tag">눈으로 확인</span><h3>뻥튀기 현미경</h3><p class="small">주문별 매출(뷰)을 상세 행에 다시 붙이면 무슨 일이 생길까요?</p><div class="btns"><button class="btn on" data-dup="0">올바른 합계</button><button class="btn" data-dup="1">잘못된 결합</button></div><div class="scroll" id="dupBox"></div><p id="dupSum" style="font-weight:700"></p></div>
+  <div class="quiz" data-s="s3"></div>
+</section>
+
+<!-- ================= S4 ================= -->
+<section class="stage" id="s4" data-name="LEFT JOIN">
+  <div class="sh"><span class="n">STAGE 4</span><h2>LEFT JOIN: 조건을 어디에 쓰나</h2></div>
+  <div class="mantra"><div><small>오늘의 세뇌 주문</small>ON = 무엇을 붙일까 · WHERE = 붙인 뒤 무엇을 남길까</div></div>
+  <div class="cards">
+    <div class="card"><h3>LEFT JOIN 복습</h3><p>왼쪽 테이블(<code>customers</code>)은 <b>전부 남기고</b>, 오른쪽에 짝이 없으면 오른쪽 칸을 <b>NULL</b>로 채워요.</p><div class="eg">요구: 「모든 고객을 보여 주고, 3월 완료 주문이 있으면 같이 보여 줘」</div></div>
+    <div class="card"><h3>WHERE에 쓰면 망해요</h3><p>WHERE는 <b>조인이 끝난 뒤</b> 행을 걸러요. 주문 없는 지훈·유진은 <code>o.status</code>가 NULL이라 <code>= 'completed'</code>에서 탈락!</p><p>결과: 민수·서연 <b>2명만</b>. LEFT JOIN을 써 놓고 INNER JOIN처럼 되어 버린 거예요.</p></div>
+    <div class="card"><h3>ON에 쓰면 정답</h3><p>ON에 쓴 조건은 <b>「어떤 주문을 붙일지」</b>만 정해요. 붙일 주문이 없는 고객도 왼쪽이니까 그대로 남고, 주문 칸은 NULL.</p><p>결과: 고객 <b>4명 모두</b> (지훈·유진은 NULL)</p></div>
+    <div class="card"><h3>날짜 범위 쓰는 법</h3><pre class="code">o.order_date >= <b>DATE</b> '2026-03-01'
+<b>AND</b> o.order_date &lt;  <b>DATE</b> '2026-04-01'</pre><p class="small">「3월 1일 이상 ~ 4월 1일 미만」. 3월 31일이 며칠까지인지 걱정할 필요 없는 안전한 방식.</p></div>
+  </div>
+  <div class="wid"><span class="tag">스위치 딸깍</span><h3>조건 위치 바꿔 보기</h3><div class="btns"><button class="btn" data-pos="where">조건을 WHERE에</button><button class="btn on" data-pos="on">조건을 ON에</button></div><pre class="code" id="posCode"></pre><div class="scroll" id="posTbl"></div><p id="posMsg" style="font-weight:700"></p></div>
+  <div class="quiz" data-s="s4"></div>
+</section>
+
+<!-- ================= S5 ================= -->
+<section class="stage" id="s5" data-name="서브쿼리 vs CTE">
+  <div class="sh"><span class="n">STAGE 5</span><h2>중첩 서브쿼리 vs CTE</h2></div>
+  <div class="mantra"><div><small>오늘의 세뇌 주문</small>서브쿼리는 양파(안→밖), CTE는 레시피 순서(위→아래)</div></div>
+  <div class="cards">
+    <div class="card"><h3>중첩 서브쿼리 (Nested Subquery)</h3><p>SQL 안에 들어 있는 또 다른 조회 쿼리. 그 안에 또 넣을 수도 있어요 (중첩).</p><p><b>안쪽 결과를 바깥쪽이 재료로</b> 써요. 조건, 조회 대상(FROM), 출력값으로.</p><div class="warn">짧으면 간결하지만, 깊어지면 양파 껍질 까듯 안에서부터 읽어야 해서 <b>가독성이 떨어져요</b>.</div></div>
+    <div class="card"><h3>CTE (Common Table Expression)</h3><p>우리말: <b>공통 테이블 표현식</b>. <code>WITH</code>로 중간 결과에 <b>이름표</b>를 붙여 두고 아래에서 그 이름으로 꺼내 써요.</p><pre class="code"><b>WITH</b> order_summary <b>AS</b> (...),   <i>-- 주문별 매출</i>
+     customer_summary <b>AS</b> (...) <i>-- 고객별 매출</i>
+<b>SELECT</b> ... <b>FROM</b> customer_summary
+<b>WHERE</b> total_sales >= 250;</pre><p class="small">쉼표로 여러 개 나열, 뒤의 CTE가 앞의 CTE를 참조 가능.</p></div>
+    <div class="card"><h3>CTE의 수명</h3><p><b>그 SQL문 하나가 실행되는 동안만</b> 존재해요. 영구 테이블이 아니에요.</p><table class="t"><tr><td><b>CTE</b></td><td>쿼리 한 번 끝나면 사라짐</td></tr><tr><td><b>임시 테이블</b></td><td>세션(연결)이 유지되는 동안 남아 있을 수 있음</td></tr><tr><td><b>VIEW</b></td><td>DB에 저장, 여러 SQL문에서 재사용</td></tr></table></div>
+    <div class="card"><h3>재귀 CTE</h3><p><code>WITH RECURSIVE</code>: 자기 자신을 참조하는 CTE. <b>조직도, 카테고리 트리</b> 같은 계층 구조를 조회할 때 써요.</p><div class="eg">사장 → 부장 → 과장 → 대리… 를 줄줄이 따라 내려가기</div></div>
+    <div class="card"><h3>어느 걸 고를까?</h3><table class="t"><tr><th>상황</th><th>추천</th></tr><tr><td>평균값 하나를 WHERE에서 비교</td><td>짧은 서브쿼리</td></tr><tr><td>주문 집계 → 고객 집계 → 순위</td><td>CTE</td></tr><tr><td>같은 중간 결과를 한 SQL문에서 여러 번</td><td>CTE 고려</td></tr><tr><td>여러 SQL문에서 공통으로</td><td>VIEW 등</td></tr></table></div>
+    <div class="card"><h3>성능은 누가 이겨요?</h3><p><b>무승부!</b> 둘 다 「실행계획에 따라 결정」. 문법이 성능을 정하는 게 아니라, 옵티마이저가 어떤 계획을 만드느냐가 정해요.</p><p>비교표 한 줄 요약: 표현(위치에 포함 vs WITH로 이름) · 가독성(짧을 때 vs 단계 많을 때) · 재사용(반복 작성 vs 이름으로 여러 번) · 범위(그 문맥 vs 그 SQL문)</p></div>
+  </div>
+  <div class="wid"><span class="tag">WITH를 왜 써요?</span><h3>중간 결과에 이름표 붙이기</h3>
+    <div class="cards">
+      <div class="card"><h3>수학 계산으로 보면</h3><p>「(3 + 4) × 2에 1을 더해」를 한 줄로 쓰면:</p><pre class="code">((3 + 4) × 2) + 1</pre><p>괄호를 안쪽부터 까야 해요. 이게 <b>중첩 서브쿼리</b>. 대신 이렇게 쓰면:</p><pre class="code">a = 3 + 4      <i>→ 7</i>
+b = a × 2      <i>→ 14</i>
+답 = b + 1     <i>→ 15</i></pre><p>위에서 아래로 한 줄씩 읽혀요. 이게 <b>CTE</b>. <code>WITH</code>는 「a = …」처럼 <b>중간 결과에 이름을 붙이는 문법</b>이에요.</p></div>
+      <div class="card"><h3>생김새 템플릿</h3><pre class="code"><b>WITH</b> 이름1 <b>AS</b> (
+  <i>-- 1단계 쿼리</i>
+),
+이름2 <b>AS</b> (
+  <i>-- 2단계 쿼리 (이름1을 표처럼 사용 가능)</i>
+)
+<b>SELECT</b> ...
+<b>FROM</b> 이름2;   <i>-- 마지막 진짜 질문</i></pre><ul><li>CTE 이름은 <b>그 쿼리 안에서만 쓰는 임시 표</b>. 끝나면 사라져요</li><li>여러 개는 <b>쉼표</b>로, WITH는 맨 앞에 <b>한 번만</b></li><li>마지막 CTE 뒤에는 쉼표 없이 바로 SELECT</li></ul></div>
+      <div class="card"><h3>WITH를 쓰는 이유 3가지</h3><ol style="margin:6px 0;padding-left:1.2em"><li><b>읽기 쉬움</b>: 단계가 위→아래 순서로 놓여서 「주문별 → 고객별 → 거르기」 흐름이 바로 보여요</li><li><b>이름이 설명이 됨</b>: <code>order_summary</code>, <code>customer_summary</code>처럼 이름만 봐도 뭘 계산했는지 알아요</li><li><b>한 번 정의, 여러 번 사용</b>: 같은 중간 결과를 아래에서 두 번 써도 다시 안 적어도 돼요</li></ol><div class="warn">속도를 빠르게 하려고 쓰는 게 아니에요! 사람이 읽고 고치기 쉽게 하려고 써요.</div></div>
+    </div>
+    <div class="card" style="margin-top:14px"><h3>파이썬으로 비유하면: lambda? 지역 변수!</h3>
+      <div class="cards">
+        <div><p><b>lambda와 닮은 점</b>: 그 자리(그 쿼리)에서만 쓰고 사라지는 <b>일회용</b>.</p><p><b>다른 점</b>: lambda는 <b>이름 없는 함수</b>라 재료(인자)를 받지만, CTE는 <b>이름 있는 결과 표</b>이고 재료를 못 받아요.</p><p>더 딱 맞는 비유는 <b>함수 안의 지역 변수에 DataFrame 담기</b>예요:</p></div>
+        <pre class="code" style="margin:0"><b>def</b> report():
+    order_summary = df_orders.groupby('order_id')...
+    customer_summary = order_summary.groupby('customer_id')...
+    <b>return</b> customer_summary[customer_summary.total_sales >= 250]
+<i># report()가 끝나면 order_summary도 사라짐</i></pre>
+      </div>
+      <div class="warn">「표를 생성한다」는 <b>논리적으로</b> 표처럼 쓸 수 있다는 뜻이에요. 실제로 결과를 따로 만들어 둘지, 바깥 쿼리와 합쳐서 한 번에 계산할지는 <b>옵티마이저가 정해요</b> (STAGE 6의 통합 vs MATERIALIZED).</div>
+    </div>
+    <div class="card" style="margin-top:14px"><h3>왜 일부러 사라지게 해요?</h3>
+      <div class="cards">
+        <div><ol style="margin:6px 0;padding-left:1.2em"><li><b>이름 충돌·쓰레기 방지</b>: 팀원 수십 명이 쿼리마다 중간 표를 남기면 DB가 <code>order_summary</code>, <code>order_summary2</code>, <code>temp_final_진짜최종</code>으로 넘쳐요. 누가 만든 건지, 지워도 되는지 아무도 몰라요.</li><li><b>항상 최신 데이터</b>: 실행할 때마다 지금 데이터로 새로 계산해요. 저장해 두면 그 순간의 <b>사진</b>이라, 내일 주문이 들어와도 옛날 숫자를 보여 줘요.</li><li><b>권한·뒷정리 걱정 없음</b>: 분석가는 보통 <b>읽기 권한만</b> 있어서 표를 만들 수 없어요. CTE는 표를 안 만드니까 그냥 쓸 수 있고, 지울 것도 없어요.</li></ol><p class="small">파이썬 지역 변수가 함수 끝나면 사라지는 것도 같은 이유예요. 전역에 변수가 쌓이면 이름이 겹치고 헷갈리니까요.</p></div>
+        <div><p><b>남기고 싶으면? 수명에 맞는 도구를 고르면 돼요.</b></p><table class="t"><tr><th>도구</th><th>얼마나 남나</th><th>남는 것</th></tr><tr><td>CTE</td><td>쿼리 1번</td><td>없음</td></tr><tr><td>임시 테이블</td><td>세션(접속) 동안</td><td>결과 데이터</td></tr><tr><td>VIEW</td><td>지울 때까지</td><td>조회문(레시피)만</td></tr><tr><td>테이블</td><td>지울 때까지</td><td>결과 데이터</td></tr></table><div class="eg">「일회용이라 불편」이 아니라, <b>필요한 만큼만 사는 도구</b>를 고르는 거예요. 한 쿼리 안 단계 정리 → CTE, 여러 쿼리에서 같은 정의 → VIEW.</div></div>
+      </div>
+    </div>
+    <h3 style="margin-top:18px">실제로 짜는 법: 한 단계씩 쌓기</h3>
+    <p class="small">실무에선 처음부터 WITH를 다 쓰지 않아요. 1단계만 써서 돌려 보고 → 맞으면 이름 붙여 감싸고 → 다음 단계를 붙여요. 버튼으로 따라가 보세요.</p>
+    <div class="btns" id="cteNav"></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px"><pre class="code" id="cteCode" style="margin:0;grid-column:span 2;min-width:0"></pre><div><div class="scroll" id="cteTbl"></div><p id="cteMsg" style="font-weight:600"></p></div></div>
+  </div>
+  <div class="wid"><span class="tag">같은 일, 다른 모양</span><h3>단계 색칠하기</h3><p class="small">수업 예제: 「누적 구매금액 250 이상 고객」. 같은 색 = 같은 계산 단계. 서브쿼리는 아래(안쪽)부터, CTE는 위부터 읽어요.</p><div class="cards">
+<pre class="code" style="margin:0"><b>SELECT</b> customer_id, total_sales
+<b>FROM</b> (
+  <span class="hb">SELECT customer_id, SUM(order_sales) ...
+  FROM (</span>
+    <span class="hl">SELECT o.order_id, o.customer_id,
+      SUM(i.quantity*i.unit_price) AS order_sales
+    FROM orders o JOIN order_items i ...
+    WHERE o.status = 'completed'
+    GROUP BY o.order_id, o.customer_id</span>
+  <span class="hb">) AS order_summary
+  GROUP BY customer_id</span>
+) <b>AS</b> customer_summary
+<b>WHERE</b> total_sales >= 250;</pre>
+<pre class="code" style="margin:0"><b>WITH</b> order_summary <b>AS</b> (
+  <span class="hl">SELECT o.order_id, o.customer_id,
+    SUM(i.quantity*i.unit_price) AS order_sales
+  FROM orders o JOIN order_items i ...
+  WHERE o.status = 'completed'
+  GROUP BY o.order_id, o.customer_id</span>
+),
+customer_summary <b>AS</b> (
+  <span class="hb">SELECT customer_id, SUM(order_sales) ...
+  FROM order_summary GROUP BY customer_id</span>
+)
+<b>SELECT</b> customer_id, total_sales
+<b>FROM</b> customer_summary
+<b>WHERE</b> total_sales >= 250;</pre></div><p class="small">결과는 둘 다 똑같이 고객 1(300), 고객 2(300).</p></div>
+  <div class="quiz" data-s="s5"></div>
+</section>
+
+<!-- ================= S6 ================= -->
+<section class="stage" id="s6" data-name="CTE 최적화">
+  <div class="sh"><span class="n">STAGE 6</span><h2>CTE는 결과를 저장할까?</h2></div>
+  <div class="mantra"><div><small>오늘의 세뇌 주문</small>CTE는 가독성 도구. 빨라졌는지는 실행계획이 말해 준다.</div></div>
+  <div class="cards">
+    <div class="card"><h3>통합 (인라인)</h3><p>PostgreSQL에서 평범한 CTE(재귀 아님, 부작용 없는 SELECT)는 바깥 쿼리와 <b>합쳐져서</b> 한 덩어리로 최적화될 수 있어요.</p><div class="eg">레시피에 「소스 만들기」라고 이름을 붙여도, 요리사는 실제로 한 번에 같이 만들 수 있는 것과 같아요.</div></div>
+    <div class="card"><h3>몇 번 참조하느냐</h3><ul><li><b>한 번</b> 참조하는 CTE → 보통 바깥 쿼리와 <b>통합</b>될 수 있음</li><li><b>여러 번</b> 참조하는 CTE → 기본적으로 결과를 <b>따로 한 번 계산해서 공유</b></li></ul></div>
+    <div class="card"><h3>직접 지정하기</h3><table class="t"><tr><td><code>AS MATERIALIZED</code></td><td>CTE 결과를 <b>따로 계산해서(만들어 두고)</b> 쓰라고 지정</td></tr><tr><td><code>AS NOT MATERIALIZED</code></td><td>통합 가능하면 바깥 쿼리와 <b>합치라고</b> 지정</td></tr></table><div class="warn"><code>NOT MATERIALIZED</code>는 불필요한 행 처리를 줄일 수 있지만, 여러 번 참조하면 <b>계산이 반복</b>될 수도 있어요.</div></div>
+    <div class="card"><h3>예외</h3><p><b>재귀 CTE</b>나 <b>부작용이 있는 CTE</b>(INSERT/UPDATE/DELETE 등이 들어간 것)에는 위의 통합 규칙을 그대로 적용할 수 없어요.</p></div>
+  </div>
+  <div class="wid"><span class="tag">공장 견학</span><h3>A·B·C 세 쿼리, 행이 어떻게 흐를까</h3><p class="small">10만 행 <code>orders_perf</code>에서 고객 42(100행)만 찾기. 인덱스가 있는 상태.</p><div class="btns"><button class="btn on" data-abc="A">A. FROM절 서브쿼리</button><button class="btn" data-abc="B">B. 일반 CTE</button><button class="btn" data-abc="C">C. MATERIALIZED CTE</button></div><div id="abcBox"></div></div>
+  <div class="quiz" data-s="s6"></div>
+</section>
+
+<!-- ================= S7 ================= -->
+<section class="stage" id="s7" data-name="윈도우 기초">
+  <div class="sh"><span class="n">STAGE 7</span><h2>윈도우 함수: 행은 그대로, 계산값만 옆에</h2></div>
+  <div class="mantra"><div><small>오늘의 세뇌 주문</small>GROUP BY는 행을 줄이고, OVER는 행을 유지한다.</div></div>
+  <div class="cards">
+    <div class="card"><h3>윈도우 함수 (Window Function)</h3><p>현재 행과 관련된 여러 행을 보고 계산하면서, <b>개별 행은 지우지 않고</b> 계산 결과를 옆 칸에 붙여 주는 함수.</p><div class="eg">반 성적표 비유: 내 점수 줄은 그대로 있고, 옆에 「우리 반 평균」, 「반 등수」 칸이 추가돼요.</div><p>할 수 있는 것: 순위, 그룹별 합계·평균, 누적합, 이동평균, 이전 행 비교</p></div>
+    <div class="card"><h3>GROUP BY vs OVER</h3><table class="t"><tr><th></th><th>GROUP BY</th><th>OVER</th></tr><tr><td>행 수</td><td>그룹 수만큼 <b>줄어듦</b></td><td>원래 행 수 <b>유지</b></td></tr><tr><td>개별 칸</td><td>GROUP BY에 없는 열은 조회 불가</td><td>개별 칸 + 집계값 같이</td></tr><tr><td>주로</td><td>부서별 총합, 일별 매출</td><td>그룹 내 순위, 누적합, 전월 대비</td></tr></table></div>
+    <div class="card"><h3>OVER( ) 안의 세 칸</h3><pre class="code"><b>SUM</b>(order_sales) <b>OVER</b> (
+  <i>PARTITION BY</i> customer_id      <i>-- 누구끼리?</i>
+  <i>ORDER BY</i> order_date, order_id <i>-- 어떤 순서로?</i>
+  <i>ROWS BETWEEN UNBOUNDED PRECEDING
+       AND CURRENT ROW</i>          <i>-- 어디까지?</i>
+)</pre><ul><li><b>PARTITION BY</b>: 계산할 그룹 나누기. 생략하면 전체가 한 그룹</li><li><b>ORDER BY</b>: 그룹 안 계산 순서</li><li><b>ROWS ...</b>(프레임): 현재 행 기준 계산에 넣을 범위</li></ul></div>
+    <div class="card"><h3>ORDER BY가 두 번?</h3><p><b>OVER 안의 ORDER BY</b> = <b>계산 순서</b> (누적합을 어떤 순서로 쌓을지)</p><p><b>쿼리 맨 끝 ORDER BY</b> = <b>출력 순서</b> (화면에 어떻게 보여 줄지)</p><p class="small">둘은 서로 상관없어요. 계산은 날짜순으로, 출력은 고객 이름순으로도 가능.</p></div>
+    <div class="card"><h3>프레임 단어장</h3><table class="t"><tr><td><code>UNBOUNDED PRECEDING</code></td><td>그룹의 맨 첫 행</td></tr><tr><td><code>1 PRECEDING</code></td><td>바로 앞 1행</td></tr><tr><td><code>CURRENT ROW</code></td><td>지금 행</td></tr></table><p>첫 행~현재 행 = <b>누적합</b>, 앞 1행~현재 행 = <b>2개 이동평균</b></p></div>
+    <div class="card"><h3>윈도우 함수 가족</h3><ul><li><b>순위</b>: ROW_NUMBER, RANK, DENSE_RANK</li><li><b>집계</b>: SUM, AVG, COUNT, MAX, MIN + OVER</li><li><b>탐색</b>: LAG(이전 행), LEAD(다음 행), FIRST_VALUE, LAST_VALUE</li><li><b>비율</b>: PERCENT_RANK(백분위 순위), NTILE(N)(N개 등급으로 나누기)</li></ul></div>
+    <div class="card"><h3>WHERE에서 못 써요</h3><p>처리 순서상 윈도우 함수는 WHERE <b>다음에</b> 계산돼요. 그래서 같은 SELECT 수준의 WHERE에서 <code>rn = 1</code>처럼 바로 거를 수 없어요.</p><div class="eg">해결: CTE나 서브쿼리로 한 번 감싸고, <b>바깥에서</b> WHERE rn = 1</div></div>
+  </div>
+  <div class="wid"><span class="tag">행을 눌러 보세요</span><h3>윈도우 돋보기</h3><p class="small">데이터: 뷰 <code>completed_order_sales</code> 6행. 함수를 고르고 표의 행을 누르면, 그 행의 계산에 쓰인 행(= 윈도우)이 색칠돼요.</p><div class="btns" id="winFns"></div><pre class="code" id="winCode"></pre><div class="scroll" id="winTbl"></div><p id="winMsg" style="font-weight:600"></p></div>
+  <div class="quiz" data-s="s7"></div>
+</section>
+
+<!-- ================= S8 ================= -->
+<section class="stage" id="s8" data-name="순위 삼형제">
+  <div class="sh"><span class="n">STAGE 8</span><h2>ROW_NUMBER · RANK · DENSE_RANK</h2></div>
+  <div class="mantra"><div><small>오늘의 세뇌 주문</small>ROW는 무조건 1·2·3, RANK는 건너뛰고 1·1·3, DENSE는 촘촘 1·1·2</div></div>
+  <div class="cards">
+    <div class="card"><h3>삼형제 성격</h3><table class="t"><tr><th>함수</th><th>동점이면?</th><th>예</th></tr><tr><td><b>ROW_NUMBER</b></td><td>무조건 다른 번호</td><td>1, 2, 3</td></tr><tr><td><b>RANK</b></td><td>같은 순위, 다음은 <b>건너뜀</b></td><td>1, 1, 3</td></tr><tr><td><b>DENSE_RANK</b></td><td>같은 순위, 다음은 <b>이어감</b></td><td>1, 1, 2</td></tr></table><div class="eg">올림픽 비유: 금메달 공동 2명이면 RANK는 다음이 동메달(3등), DENSE_RANK는 은메달(2등).</div></div>
+    <div class="card"><h3>비즈니스에선 이렇게</h3><ul><li><b>딱 2명만 뽑아야 해</b> → ROW_NUMBER + <b>동점 처리 기준</b> 꼭 정하기 (예: <code>ORDER BY total_sales DESC, customer_id</code>)</li><li><b>같은 금액은 같은 순위로</b> → RANK 또는 DENSE_RANK</li></ul><div class="warn">RANK의 ORDER BY에 고유한 <code>customer_id</code>까지 넣으면, 금액이 같아도 <b>동점이 안 생겨요</b>(모든 행이 달라지니까).</div></div>
+    <div class="card"><h3>고객별 최근 주문 1건</h3><pre class="code"><b>WITH</b> ranked_orders <b>AS</b> (
+  <b>SELECT</b> ..., <b>ROW_NUMBER</b>() <b>OVER</b> (
+    <i>PARTITION BY</i> customer_id
+    <i>ORDER BY</i> order_date <b>DESC</b>, order_id <b>DESC</b>
+  ) <b>AS</b> rn
+  <b>FROM</b> completed_order_sales
+)
+<b>SELECT</b> ... <b>FROM</b> ranked_orders <b>WHERE</b> rn = 1;</pre><p>고객마다 최근 주문부터 1, 2, 3… 번호 → 바깥에서 1번만. 결과: 민수 5번, 서연 6번, 지훈 4번 주문.</p></div>
+  </div>
+  <div class="wid"><span class="tag">숫자를 바꿔 보세요</span><h3>동점 실험실</h3><p class="small">고객들의 구매금액을 직접 바꾸면 세 순위가 바로 다시 계산돼요. 동점을 여러 개 만들어 보세요!</p><div class="scroll" id="rankBox"></div></div>
+  <div class="quiz" data-s="s8"></div>
+</section>
+
+<!-- ================= S9 ================= -->
+<section class="stage" id="s9" data-name="비즈니스 지표">
+  <div class="sh"><span class="n">STAGE 9</span><h2>윈도우로 비즈니스 지표 만들기</h2></div>
+  <div class="mantra"><div><small>오늘의 세뇌 주문</small>LAG는 「이전 달」이 아니라 「이전 행」을 가져온다!</div></div>
+  <div class="cards">
+    <div class="card"><h3>매출 기여도 (비중)</h3><pre class="code"><b>SUM</b>(total_sales) <b>OVER</b> ()  <i>-- 빈 괄호 = 전체 합계 700</i>
+<b>ROUND</b>(100.0 * total_sales
+  / <b>NULLIF</b>(<b>SUM</b>(total_sales) <b>OVER</b> (), 0), 2)</pre><p>고객 1·2: 각 300/700 = <b>42.86%</b>, 고객 3: <b>14.29%</b>. 두 명이 약 85.71%를 차지 → 매출이 몰려 있는지 확인.</p><div class="warn">반올림 때문에 비중 합이 딱 100이 아닐 수 있어요. 그리고 비중 ≠ 이익률, ≠ 미래 가치!</div></div>
+    <div class="card"><h3>NULLIF(값, 0)</h3><p>값이 0이면 <b>NULL로 바꿔</b> 주는 함수. 0으로 나누면 오류가 나지만, NULL로 나누면 결과가 그냥 NULL이 돼서 <b>오류를 막아요</b>.</p><div class="eg"><code>NULLIF(0, 0)</code> → NULL · <code>NULLIF(700, 0)</code> → 700</div><p class="small"><code>100.0</code>처럼 소수점을 붙이는 건 정수 나눗셈으로 소수가 잘리는 걸 막으려고.</p></div>
+    <div class="card"><h3>누적합</h3><p><code>DATE_TRUNC('month', order_date)</code>: 날짜를 <b>월 단위로 묶기</b> (2026-01-20 → 2026-01-01)</p><table class="t"><tr><th>월</th><th class="r">월매출</th><th class="r">누적</th></tr><tr><td>1월</td><td class="r">300</td><td class="r">300</td></tr><tr><td>2월</td><td class="r">200</td><td class="r">500</td></tr><tr><td>3월</td><td class="r">200</td><td class="r">700</td></tr></table><div class="warn">매출에 음수가 없으면 누적은 <b>항상 늘기만</b> 해요. 누적이 오른다고 「성장 중!」이라고 판단하면 안 돼요 (2월은 실제로 줄었는데도 누적은 올랐죠).</div></div>
+    <div class="card"><h3>LAG 문법</h3><pre class="code"><b>LAG</b>(가져올_열, 몇_칸_앞, 기본값)
+  <b>OVER</b> (<i>PARTITION BY</i> 그룹 <i>ORDER BY</i> 순서)</pre><ul><li>몇_칸_앞 생략 → <b>1</b></li><li>기본값 생략 → 이전 행이 없으면 <b>NULL</b></li><li>ORDER BY는 「이전」을 정하니까 <b>필수</b></li><li>PARTITION BY 쓰면 다른 고객 데이터와 안 섞임</li></ul><p class="small">머신러닝 시계열 전처리에서 직전 값 피처(lag_1, lag_7)를 만들 때 SQL 단계에서 많이 써요. 반대 방향(다음 행)은 <b>LEAD</b>.</p></div>
+    <div class="card"><h3>전월 대비 증감률</h3><p><b>증감률(%) = (이번 달 − 지난달) ÷ 지난달 × 100</b></p><p>「지난달 대비 얼마나 변했나」를 지난달 크기로 나눠서 비율로 만든 것. 2월: (200 − 300) ÷ 300 × 100 = <b>−33.33%</b>. 3월: 0%. 1월: 지난달이 없어서 NULL.</p></div>
+    <div class="card"><h3>이동평균</h3><pre class="code"><b>AVG</b>(monthly_sales) <b>OVER</b> (<i>ORDER BY</i> sales_month
+  <i>ROWS BETWEEN 1 PRECEDING AND CURRENT ROW</i>)</pre><p>앞 행 + 현재 행 평균. 1월 300(앞이 없어 자기만), 2월 (300+200)÷2 = <b>250</b>, 3월 <b>200</b>.</p><p class="small">달이 빠짐없이 이어져 있을 때만 「최근 2개월 평균」이라고 해석할 수 있어요.</p></div>
+    <div class="card"><h3>종합 실습 포인트</h3><p>모든 고객의 완료 주문 수·누적 구매·평균 주문금액·순위 (미구매 고객 포함)</p><ul><li><code>COUNT(*)</code> 대신 <code>COUNT(s.order_id)</code> → NULL은 안 세서 미구매 고객이 <b>0건</b></li><li><code>AVG(s.order_sales)</code> = 주문 한 건당 평균. 미구매 고객은 <b>NULL</b></li><li>같은 금액 같은 순위 + 결과가 1,1,2,3 → <b>DENSE_RANK</b></li></ul><p>민수·서연 둘 다 300이지만 민수는 <b>자주</b>(3건·평균 100), 서연은 <b>크게</b>(2건·평균 150). 매출이 같아도 구매 패턴은 달라요.</p></div>
+  </div>
+  <div class="wid"><span class="tag">함정 체험</span><h3>빈 달 함정</h3><p class="small">만약 2월에 매출이 하나도 없어서 월별 집계에서 2월 줄이 아예 <b>없다면</b>?</p><div class="btns"><button class="btn on" data-gap="full">1·2·3월 다 있음</button><button class="btn" data-gap="gap">2월 줄 없음</button><button class="btn" data-gap="fix">빈 달을 0으로 채움</button></div><div class="scroll" id="gapTbl"></div><p id="gapMsg" style="font-weight:600"></p></div>
+  <div class="quiz" data-s="s9"></div>
+</section>
+
+<!-- ================= S10 ================= -->
+<section class="stage" id="s10" data-name="실행계획 실습">
+  <div class="sh"><span class="n">STAGE 10</span><h2>10만 행으로 실행계획 비교</h2></div>
+  <div class="mantra"><div><small>오늘의 세뇌 주문</small>결과가 같은지 먼저, 시간은 여러 번 재서 경향으로!</div></div>
+  <div class="cards">
+    <div class="card"><h3>실습 테이블 orders_perf</h3><p><code>generate_series(1, 100000)</code>로 <b>10만 행</b> 생성. 고객 ID는 1~1000, 고객마다 <b>100행</b>씩.</p><p><code>ANALYZE orders_perf;</code> = 옵티마이저가 쓸 <b>통계정보 갱신</b>. (EXPLAIN ANALYZE와 다른 명령이에요!)</p><div class="eg">질문: 고객 42의 100행만 찾는데, 10만 행을 다 읽어야 할까?</div></div>
+    <div class="card"><h3>인덱스 전 → 후 체크리스트</h3><ul><li>접근 방식: Seq Scan → <b>Index Scan / Bitmap 계열</b>로 바뀌었나?</li><li><b>Index Cond</b>가 나타났나?</li><li>두 쿼리 모두 결과 <b>100행</b>으로 같나?</li><li>접근한 <b>버퍼 수</b>는?</li><li>반복 측정했을 때 <b>시간 경향</b>은?</li></ul></div>
+    <div class="card"><h3>인덱스 정리</h3><ul><li>조건에 맞는 <b>일부 행</b>을 찾을 때 도움</li><li><b>많은 행</b>을 조회하면 순차 읽기가 더 유리할 수도</li><li>저장 공간 + 데이터 변경 시 <b>유지 비용</b></li></ul></div>
+    <div class="card"><h3>A·B·C 비교 포인트</h3><ul><li>A(서브쿼리)와 B(일반 CTE)는 <b>통합</b>되어 비슷한 계획이 나올 수 있음</li><li>C(MATERIALIZED)는 CTE <b>전체 결과(10만 행)를 만든 뒤</b> 바깥 조건 적용</li><li>확인할 노드: <b>CTE Scan, Filter, Rows Removed by Filter</b></li></ul></div>
+    <div class="card"><h3>측정 원칙 5개</h3><ol style="margin:6px 0;padding-left:1.2em"><li>같은 데이터·같은 조건으로 비교</li><li><b>결과가 같은지 먼저</b> 확인</li><li>여러 번 실행 (캐시·실행 순서 영향 고려)</li><li>한 번의 미세한 시간 차로 우열 결정 금지</li><li>노드별 시간을 <b>단순 합산 금지</b>. 위 노드 시간에 아래 작업이 포함될 수 있음</li></ol></div>
+    <div class="card"><h3>기록 양식 항목</h3><p>실제 결과 행 수 · 결과 내용 동일 여부 · 주요 실행계획 노드 · 필터 적용 위치 · 버퍼 사용 · 실행시간 · <b>선택한 구조와 이유</b></p><p class="small">아래 실습실에서 SQLite판 실행계획으로 인덱스 전후, A·B·C를 직접 비교해 볼 수 있어요.</p></div>
+  </div>
+  <div class="wid"><span class="tag">실무 사례 따라가기</span><h3>숨은 10만 번 루프 잡기: 발견 → 진단 → 수정 → 검증</h3>
+    <p class="small">상황: 매일 아침 팀이 여는 대시보드에 「주문 금액 vs 그 고객의 평균 주문 금액」 표가 있어요. 이게 느리다는 불만이 들어왔어요. 데이터는 실습용 <code>orders_perf</code>(10만 행, 고객 1000명 × 100행)이고 고객 인덱스가 이미 있어요.</p>
+    <div class="btns" id="csNav"></div>
+    <div class="card" id="csBox"></div>
+    <div class="btns"><button class="btn" id="csPrev">◀ 이전</button><button class="btn pri" id="csNext">다음 ▶</button></div>
+  </div>
+  <div class="quiz" data-s="s10"></div>
+</section>
+
+<style>
+.qz{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin-top:26px}
+.qz .qh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center}
+.qz .qh h3{font-size:22px}
+.bar{height:10px;background:var(--code);border-radius:6px;overflow:hidden;margin:10px 0 14px}
+.bar i{display:block;height:100%;background:var(--mag);width:0;transition:width .3s}
+.qq{font-size:18px;font-weight:700;margin:4px 0 12px}
+.opts{display:grid;gap:8px}
+.opt{text-align:left;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:11px 14px;min-height:48px;font-size:16px}
+.opt:hover:not(:disabled){border-color:var(--blue)}
+.opt.ok{background:var(--oksoft);border-color:var(--ok)}
+.opt.no{background:var(--nosoft);border-color:var(--no)}
+.fb{border-radius:12px;padding:12px 14px;margin-top:12px}
+.fb.ok{background:var(--oksoft)}.fb.no{background:var(--nosoft)}
+.fb b{display:block;margin-bottom:2px}
+.done{text-align:center;padding:18px 0}
+.shake{animation:sh .3s}
+@keyframes sh{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.stamp{display:inline-block;border:3px solid var(--mag);color:var(--mag);border-radius:10px;padding:6px 16px;font:800 22px 'Red Hat Display','IBM Plex Sans KR';transform:rotate(-6deg)}
+</style>
+
+<!-- ================= BOSS ================= -->
+<section class="stage" id="boss" data-name="보스전">
+  <div class="sh"><span class="n">BOSS</span><h2>보스전: 전 스테이지 랜덤 20문제</h2></div>
+  <div class="mantra"><div><small>규칙</small>틀린 문제는 뒤로 다시 와요. 20문제를 전부 맞히면 클리어. 처음에 맞힌 비율이 기록돼요.</div></div>
+  <div class="quiz" data-s="boss"></div>
+</section>
+
+<style>
+.lab{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px}
+.side{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.side h3{font-size:16px}
+.tbl{margin:8px 0;font-size:13px;color:var(--mute)}
+.tbl button{display:block;border:0;background:none;color:var(--blue);font-weight:700;padding:4px 0;font-size:15px;text-align:left}
+#sql{width:100%;min-height:210px;font:14px/1.5 'JetBrains Mono',monospace;background:var(--code);color:var(--ink);border:1.5px solid var(--line);border-radius:12px;padding:12px;resize:vertical}
+select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 10px;max-width:100%}
+.result{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;max-height:420px;overflow:auto}
+.status{font-size:14px;color:var(--mute);align-self:center}
+.err{color:var(--no);font-weight:600;white-space:pre-wrap}
+.note{background:var(--bluesoft);border-radius:10px;padding:8px 12px;margin-top:8px;font-size:14.5px}
+.mis{border:1px solid var(--line);border-radius:12px;margin:8px 0;background:var(--panel)}
+.mis summary{padding:10px 14px;cursor:pointer;font-weight:700;min-height:44px}
+.mis summary .ok{color:var(--ok)}
+.mis div{padding:0 14px 12px}
+.judge{border-radius:12px;padding:10px 14px;margin-top:10px;font-weight:700}
+@media(max-width:760px){.lab{grid-template-columns:minmax(0,1fr)}}
+</style>
+<!-- ================= LAB ================= -->
+<section class="stage" id="lab" data-name="SQL 실습실">
+  <div class="sh"><span class="n">LAB</span><h2>SQL 실습실</h2></div>
+  <p>수업 데이터(고객 4명·주문 7건·상품 3개·주문상품 9행)와 뷰 <code>completed_order_sales</code>가 미리 실려 있어요. <code>Ctrl</code>+<code>Enter</code>로 실행. 망가지면 <b>DB 초기화</b>!</p>
+  <div class="lab">
+    <aside class="side"><h3>테이블 목록</h3><p class="small" style="margin:0">누르면 <code>SELECT *</code>가 입력돼요</p><div id="schema"><p class="small">엔진 싣는 중…</p></div></aside>
+    <div>
+      <div class="btns"><select id="ex" aria-label="슬라이드 예제 불러오기"><option value="">슬라이드 예제 불러오기…</option></select></div>
+      <textarea id="sql" spellcheck="false" aria-label="SQL 입력">-- 완료 주문의 행 수, 주문 수, 매출
+SELECT
+  COUNT(*) AS joined_rows,
+  COUNT(DISTINCT o.order_id) AS completed_orders,
+  SUM(i.quantity * i.unit_price) AS total_sales
+FROM orders AS o
+JOIN order_items AS i
+  ON o.order_id = i.order_id
+WHERE o.status = 'completed';</textarea>
+      <div class="btns"><button class="btn pri" id="run" disabled>▶ 실행</button><button class="btn" id="check" disabled>미션 채점</button><button class="btn" id="reset" disabled>DB 초기화</button><span class="status" id="status">SQL 엔진 싣는 중…</span></div>
+      <div class="result" id="out" aria-live="polite"><span class="small">여기에 결과가 나와요.</span></div>
+      <div id="judge"></div>
+      <h3 style="margin-top:22px">미션 <span class="small" id="misCount"></span></h3>
+      <p class="small" style="margin-top:0">미션을 펼치고 → 직접 쿼리 작성 → 실행 → <b>미션 채점</b>. 막히면 정답 보기.</p>
+      <div id="missions"></div>
+      <div class="note">이 실습실은 브라우저 안의 <b>SQLite</b>라서 PostgreSQL과 살짝 달라요. 자동으로 바꿔 주는 것: <code>DATE '…'</code>, <code>DATE_TRUNC('month', …)::date</code>, <code>generate_series</code>, <code>CREATE SCHEMA</code>·<code>SET search_path</code>(무시). <code>EXPLAIN</code>은 SQLite의 <code>EXPLAIN QUERY PLAN</code>으로 바꿔서 보여 줘요: <b>SCAN</b> ≈ Seq Scan, <b>SEARCH … USING INDEX</b> ≈ Index Scan, <b>MATERIALIZE</b> ≈ CTE 결과를 따로 만들기. 실제 시간·버퍼 숫자는 안 나와요. 100.00은 100으로 보일 수 있어요.</div>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const store={get(k,d){try{const v=localStorage.getItem('qopt_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('qopt_'+k,JSON.stringify(v))}catch(e){}}};
+const tbl=(cols,rows,opt={})=>'<table class="t"><thead><tr>'+cols.map((c,i)=>`<th${(opt.num||[]).includes(i)?' class="r"':''}>${esc(c)}</th>`).join('')+'</tr></thead><tbody>'+rows.map((r,ri)=>`<tr${opt.cls&&opt.cls(ri)?` class="${opt.cls(ri)}"`:''}${opt.click?` data-ri="${ri}" style="cursor:pointer"`:''}>`+r.map((v,i)=>v===null?'<td class="null">NULL</td>':`<td${(opt.num||[]).includes(i)?' class="r"':''}>${esc(v)}</td>`).join('')+'</tr>').join('')+'</tbody></table>';
+
+/* ---------- 퀴즈 데이터: [질문, 보기들, 정답 번호, 설명] ---------- */
+const Q={
+s1:[
+["쿼리 최적화의 목표로 가장 알맞은 것은?",["같은 결과를 더 적은 시간·자원으로 구하기","쿼리 글자 수를 최대한 줄이기","결과가 조금 달라져도 빠르게 만들기","테이블 개수를 줄이기"],0,"최적화는 결과는 그대로, 방법을 더 효율적으로! 결과가 달라지면 최적화가 아니라 오답이에요."],
+["「짧은 쿼리 = 빠른 쿼리」는?",["틀렸다. 짧아도 느릴 수 있다","항상 맞다","긴 쿼리가 항상 더 빠르다","길이와 속도는 정확히 비례한다"],0,"세 줄짜리도 10만 행을 다 뒤질 수 있어요. 글자 수와 속도는 상관없어요."],
+["옵티마이저가 하는 일은?",["여러 실행 방법 중 비용이 낮을 것 같은 계획 고르기","SQL 오타 고치기","데이터 백업하기","결과 표를 예쁘게 꾸미기"],0,"옵티마이저 = DB 안의 길 찾기 앱. 여러 경로 중 가장 싸 보이는 걸 골라요."],
+["옵티마이저의 판단 재료가 아닌 것은?",["내가 쿼리를 작성한 시각","데이터 통계정보","인덱스","조회 조건과 테이블 관계"],0,"통계정보·인덱스·조건·테이블 관계가 재료예요. 작성 시각은 상관없어요."],
+["옵티마이저가 고른 계획은 어떤 성격일까?",["통계를 바탕으로 한 예상이라 틀릴 수도 있다","항상 100% 최선이다","무작위로 고른다","사람이 직접 골라 준다"],0,"키워드는 「예상」. 그래서 EXPLAIN ANALYZE로 실제를 재 보는 게 중요해요."],
+["실행계획(Execution Plan)이란?",["DBMS가 고른 데이터 접근 방법과 처리 단계","쿼리 실행 결과 표","테이블 설계도(ERD)","오류 메시지 모음"],0,"어떤 테이블을 어떻게 읽고, 인덱스를 쓸지, 어떻게 조인·정렬할지 적힌 작전표예요."],
+["인덱스의 단점으로 맞는 것은?",["별도 저장 공간 + 추가·수정·삭제 시 유지 비용","조회가 항상 느려진다","원본 데이터가 바뀐다","단점이 전혀 없다"],0,"책 색인도 종이를 더 쓰고, 본문을 고치면 색인도 고쳐야 하죠. 같은 원리예요."],
+["인덱스가 특히 도움 되는 작업이 아닌 것은?",["테이블 이름 바꾸기","조건 검색(WHERE)","조인","정렬"],0,"인덱스는 조건 검색·조인·정렬을 빠르게 도와줘요."],
+["쿼리를 「실제로 실행」하면서 계획을 보여 주는 것은?",["EXPLAIN ANALYZE","EXPLAIN","둘 다 실행하지 않는다","SELECT PLAN"],0,"EXPLAIN은 예상 계획만, EXPLAIN ANALYZE는 진짜 실행 + 실제 시간까지."],
+["「원하는 고객·주문이 빠지거나 중복되지 않았나?」는 어느 관점?",["정확성","가독성","유지보수성","실행 효율"],0,"빠짐·중복 = 결과가 맞냐의 문제 = 정확성."],
+["「조건이나 지표가 바뀌었을 때 고치기 쉬운가?」는 어느 관점?",["유지보수성","정확성","실행 효율","가독성"],0,"나중에 고치기 쉬운가 = 유지보수성."],
+["「불필요하게 많은 행을 읽거나 반복 계산하지 않나?」는?",["실행 효율","가독성","정확성","유지보수성"],0,"덜 읽고 덜 계산하기 = 실행 효율."],
+["최적화 작업의 올바른 순서는?",["정확성 확인 → 구조 개선 → 실행계획·시간 비교","시간 단축 → 결과 확인은 생략","구조 개선 → 결과는 안 봐도 됨","실행계획만 보고 끝"],0,"결과가 맞는지부터! 그다음 구조를 고치고, 마지막에 계획과 시간을 비교해요."],
+["논리적 처리 순서에서 가장 먼저 오는 것은?",["FROM · JOIN","SELECT","WHERE","ORDER BY"],0,"먼저 재료(테이블)를 모아야 거르든 묶든 하죠. FROM·JOIN이 1번."],
+["논리적 처리 순서에서 WHERE 바로 다음은?",["GROUP BY · 집계","HAVING","SELECT","ORDER BY"],0,"FROM → WHERE → GROUP BY → HAVING → 윈도우 → SELECT → ORDER BY"],
+["논리적 처리 순서에서 맨 마지막은?",["ORDER BY","SELECT","HAVING","윈도우 함수"],0,"다 계산하고 나서 마지막에 정렬해서 보여 줘요."],
+["WHERE와 HAVING의 차이는?",["WHERE는 개별 행, HAVING은 그룹을 거른다","WHERE는 그룹, HAVING은 개별 행","둘은 완전히 같다","HAVING은 정렬용이다"],0,"WHERE: 묶기 전 행 단위 거르기. HAVING: 묶은 뒤 그룹 단위 거르기."],
+["실제 테이블 접근 순서와 조인 방식은 누가 정할까?",["옵티마이저","SQL을 쓴 순서 그대로","가나다순","항상 FROM에 처음 쓴 테이블부터"],0,"논리 순서는 해석용이고, 실제 실행 방법은 옵티마이저가 정해요."]
+],
+s2:[
+["Seq Scan은 어떤 방식?",["테이블을 처음부터 순서대로 다 읽기","인덱스로 필요한 행에 바로 가기","결과를 정렬하기","두 테이블을 합치기"],0,"Sequential(순차) Scan. 책을 1쪽부터 넘기며 찾는 방식."],
+["Index Scan은 어떤 방식?",["인덱스를 이용해 필요한 행에 접근","테이블 전체를 순서대로 읽기","인덱스를 새로 만들기","캐시를 비우기"],0,"색인 보고 해당 쪽으로 점프하는 방식이에요."],
+["실행계획의 cost 값의 단위는?",["시간 단위가 아닌 추정 비용 점수","밀리초","초","바이트"],0,"cost는 옵티마이저의 상대 점수예요. 시간이 아니에요! 세뇌 주문 기억하기."],
+["actual time의 단위는?",["밀리초(ms)","초","cost 점수","행 수"],0,"actual time은 실제로 잰 시간, 밀리초 단위예요."],
+["실제 시간(actual time)을 보려면?",["EXPLAIN ANALYZE를 써야 한다","EXPLAIN만 써도 나온다","SELECT에 TIME을 붙인다","항상 자동으로 나온다"],0,"ANALYZE를 붙여야 진짜로 실행하고 실제 시간을 재요."],
+["Filter 항목의 뜻은?",["읽은 행에 적용한 조건","인덱스 이름","정렬 기준","조인 방식"],0,"예: Filter: (customer_id = 1) → 읽은 행 중 고객 1만 남겨요."],
+["rows 항목의 뜻은?",["예상 또는 실제 출력 행 수","테이블의 열 개수","인덱스 크기","반복 횟수"],0,"그 단계에서 나오는 행 수예요. 예상(rows)과 실제(actual rows)가 있어요."],
+["loops=5일 때 actual time과 actual rows는?",["한 번 실행당 평균으로 표시","5번의 총합으로 표시","첫 번째 실행만 표시","표시되지 않음"],0,"반복되면 평균! 총합으로 착각하면 안 돼요."],
+["actual rows=2 loops=4 라면 이 단계가 실제로 내보낸 총 행 수는?",["8행","2행","4행","6행"],0,"rows는 한 번당 평균! 2 × 4 = 8행."],
+["actual time=…0.006 loops=4 일 때 이 단계의 총 시간은 대략?",["0.006 × 4 ≈ 0.024ms","0.006ms","0.006 ÷ 4ms","4ms"],0,"time도 한 번 분량이에요. 반복 횟수만큼 곱하면 대략 총 시간."],
+["actual time=0.006 loops=100000인 단계는?",["0.006 × 10만 ≈ 600ms라 숨은 범인일 수 있다","0.006ms라 전혀 문제없다","loops는 무시해도 된다","시간이 0이다"],0,"한 번은 빨라도 반복이 많으면 총시간이 커요. 숨은 범인!"],
+["실행계획에서 시간과 loops를 보는 가장 큰 목적은?",["어디가 느리고 왜 느린지 찾기","결과 행을 예쁘게 보기","쿼리 길이 재기","테이블 이름 확인"],0,"시간 = 어디, loops = 왜, 전후 비교 = 정말 나아졌나."],
+["loops가 아주 크게 나왔을 때 던질 질문은?",["왜 이렇게 많이 반복하지? 한 번에 처리할 수 없나?","시간 단위가 뭐지?","테이블을 지워야 하나?","결과가 틀렸나?"],0,"반복 횟수를 줄이는 것 자체가 최적화가 돼요."],
+["loops=1일 때 actual rows는?",["평균 = 총합이라 그대로 읽으면 된다","항상 4로 나눠야 한다","항상 0이다","예상값이다"],0,"한 번만 실행했으니 평균이 곧 전체예요."],
+["조인에서 loops가 커지는 대표 상황은?",["바깥 행 하나마다 안쪽 테이블을 반복해서 찾을 때","테이블이 비어 있을 때","ORDER BY를 쓸 때","인덱스를 지울 때"],0,"주문 4건마다 상품을 찾으면 안쪽 찾기가 4번 반복 → loops=4."],
+["Buffers 항목이 알려 주는 것은?",["캐시 접근·읽기 등 버퍼 사용 정보","오류 개수","행의 평균 길이","인덱스 개수"],0,"메모리(캐시)에서 찾았는지, 디스크에서 읽었는지 같은 정보예요."],
+["DB가 데이터를 읽어 오는 단위는?",["블록(페이지)이라는 8KB 상자 단위","행 한 줄씩","열 하나씩","테이블 전체 한 번에"],0,"행들을 상자에 담아 두고 상자째 가져와요."],
+["Buffers: shared hit=1 의 뜻은?",["필요한 블록 1개가 이미 메모리에 있어서 바로 찾음","디스크에서 1개 블록을 읽음","1행을 찾음","1번 반복 실행"],0,"hit = 메모리(캐시)에서 적중! 책상 위에 이미 있던 상자."],
+["Buffers에서 read가 뜻하는 것은?",["메모리에 없어 디스크(또는 OS 캐시)에서 읽어 옴","메모리에서 바로 찾음","행을 삭제함","인덱스를 만듦"],0,"창고까지 가서 가져온 상자라 hit보다 느려요."],
+["orders는 7행인데 블록이 1개뿐인 이유는?",["7행이 8KB 상자 하나에 다 들어가서","1행만 읽어서","인덱스 때문에","오류라서"],0,"작은 테이블은 상자 하나면 충분해요."],
+["같은 쿼리를 두 번째 실행하면 Buffers가 read → hit로 바뀌기 쉬운 이유는?",["첫 실행 때 가져온 블록이 메모리에 남아 있어서","데이터가 줄어서","인덱스가 생겨서","쿼리가 짧아져서"],0,"캐시 효과! 그래서 시간은 여러 번 재서 비교해요."],
+["아주 작은 테이블에서 Seq Scan이 나왔다면?",["합리적일 수 있다","무조건 잘못된 계획이다","인덱스가 고장 났다","데이터가 지워졌다"],0,"7쪽짜리 팸플릿은 그냥 넘겨 보는 게 색인 찾기보다 빨라요."],
+["같은 쿼리의 실행계획과 시간은?",["데이터·통계정보·환경에 따라 달라질 수 있다","언제나 똑같다","쿼리 길이로만 정해진다","DB 버전과 상관없이 고정이다"],0,"데이터가 늘거나 통계가 바뀌면 계획도 바뀔 수 있어요."],
+["Filter: (customer_id = 1)에서 숫자 1의 뜻은?",["조건에 들어간 값(고객 ID가 1)","필터를 통과한 행 수","필터를 1번 실행","버린 행 수"],0,"1은 조건 값이에요. 남은 행 수는 rows=3이 알려 줘요 (7행 읽음 − 4행 버림 = 3행)."],
+["orders 7행을 읽고 Rows Removed by Filter: 4라면 출력 rows는?",["3","4","7","1"],0,"7 − 4 = 3. 민수의 주문 1·3·5번이 남아요."],
+["(cost=… rows=3) 와 (actual time=… rows=3)의 rows 차이는?",["앞은 실행 전 예상, 뒤는 실제로 나온 수","둘 다 예상","둘 다 실제","앞은 읽은 행, 뒤는 버린 행"],0,"예상과 실제가 비슷하면 통계정보가 정확하다는 뜻이에요."],
+["실행계획의 Filter는 누가 쓰는 것?",["DB가 WHERE를 어떻게 처리했는지 보고하는 단어","내가 SQL에 직접 쓰는 명령어","뷰를 만드는 키워드","인덱스 이름"],0,"우리는 WHERE를 쓰고, DB는 그걸 Filter나 Index Cond 방식으로 처리했다고 보고해요."],
+["WHERE customer_id = 42가 Filter로 처리됐다면?",["일단 읽고 한 줄씩 검사해서 안 맞는 걸 버렸다","인덱스로 바로 찾아갔다","WHERE가 무시됐다","결과가 틀렸다"],0,"버린 행 수는 Rows Removed by Filter에 나와요."],
+["같은 WHERE가 Index Cond로 처리됐다면?",["인덱스로 조건 맞는 자리에 바로 갔다","전부 읽고 버렸다","뷰를 거쳤다","정렬했다"],0,"버릴 게 거의 없어서 큰 테이블에서 유리해요."],
+["뷰에 WHERE를 걸었을 때 Filter일지 Index Cond일지는?",["실행계획을 봐야 안다","항상 Filter","항상 Index Cond","뷰는 WHERE를 못 쓴다"],0,"옵티마이저가 조건을 뷰 안쪽으로 밀어 넣을 수도, 다 만든 뒤 거를 수도 있어요."],
+["COUNT(*) FILTER (WHERE status = 'cancelled')는?",["조건에 맞는 행만 세는 집계 FILTER 절 (실행계획 Filter와 다른 것)","실행계획 Filter를 켜는 명령","뷰 생성 문법","인덱스 힌트"],0,"이름만 같고 전혀 다른 기능이에요. 우리 데이터에선 결과 1."],
+["Rows Removed by Filter: 4 의 뜻은?",["읽었다가 조건에 안 맞아 버린 행이 4개","결과가 4행","4번 반복 실행","인덱스로 건너뛴 행 4개"],0,"읽긴 읽었는데 Filter에서 탈락한 행 수예요. 많을수록 헛수고가 많다는 뜻."]
+],
+s3:[
+["JOIN이란?",["둘 이상의 테이블에서 조건 맞는 행을 이어 붙이는 연산","테이블을 삭제하는 연산","행을 정렬하는 연산","열 이름을 바꾸는 연산"],0,"예: 고객과 주문을 customer_id로 연결."],
+["고객·주문·주문상품·상품을 모두 JOIN한 결과에서 한 행은?",["주문에 포함된 상품 한 종류","주문 한 건","고객 한 명","상품 하나의 전체 판매량"],0,"order_items가 가장 잘게 쪼개진 단위라서, 결과 한 행 = 주문 속 상품 한 종류."],
+["완료 주문은 6건인데 JOIN 결과가 8행인 이유는?",["주문 1과 6에 상품이 2개씩 들어 있어서","취소 주문이 포함돼서","고객이 4명이라서","오류가 나서"],0,"주문 하나에 상품이 여러 개면 주문 ID가 여러 행에 나타나요."],
+["JOIN 결과에서 진짜 주문 수를 세려면?",["COUNT(DISTINCT o.order_id)","COUNT(*)","SUM(order_id)","MAX(order_id)"],0,"COUNT(*)는 행 수(8), COUNT(DISTINCT 주문ID)는 고유 주문 수(6)."],
+["COUNT(*)가 세는 것은?",["조인 결과의 행 수","고유한 주문 수","NULL이 아닌 값만","열 개수"],0,"말 그대로 결과 행을 전부 셉니다."],
+["「DISTINCT만 붙이면 중복 문제는 다 해결」은?",["틀렸다. 합계·평균도 행 단위를 확인해야 한다","맞다","DISTINCT는 속도만 바꾼다","DISTINCT는 NULL만 없앤다"],0,"DISTINCT는 만능이 아니에요. 늘 「한 행 = 무엇?」을 먼저 확인!"],
+["완료 주문 매출 합계는?",["700","900","800","1600"],0,"8개 상품 행의 수량×단가 합계 = 700. 취소 주문 7번(900)은 제외."],
+["주문별 매출 뷰를 order_items에 다시 JOIN해서 합치면?",["900. 상품 2개짜리 주문 금액이 두 번 더해짐","700 그대로","600","오류가 난다"],0,"주문1(100)과 주문6(100)이 한 번씩 더 더해져 700+200=900."],
+["일반 VIEW가 저장하는 것은?",["조회문(쿼리)","조회 결과 데이터 전체","인덱스","실행계획"],0,"뷰 = 레시피 저장. 결과 데이터를 따로 저장하는 게 아니에요."],
+["VIEW의 주요 역할은?",["자주 쓰는 조회 로직을 여러 SQL문에서 재사용","데이터 백업","쿼리 속도를 무조건 높임","테이블 삭제 방지"],0,"이름 붙여 두고 테이블처럼 SELECT로 불러 써요."],
+["뷰 + JOIN에서 중복 집계가 생긴 진짜 원인은?",["주문 단위로 합친 뷰를 더 잘게 쪼개진 테이블(상품 단위)에 붙여서","뷰라는 기능 자체가 위험해서","뷰가 결과를 저장해서","인덱스가 없어서"],0,"뷰 잘못이 아니라 그레인(한 행의 단위)이 안 맞은 게 원인이에요."],
+["민수는 3번 주문했고 주문 1에 상품이 2개다. order_items에서 민수 관련 행은 몇 줄?",["4줄","3줄","1줄","2줄"],0,"주문 1 → 2줄, 주문 3 → 1줄, 주문 5 → 1줄 = 4줄. 품목 줄 기준이라 주문 수보다 많아요."],
+["「이 표가 7줄이면 7개의 무엇?」을 orders에 물으면?",["주문 7건","고객 7명","상품 7종","7일"],0,"orders의 한 행 = 주문 1건(영수증 1장)."],
+["표의 「한 행」이 무엇인지 알아내는 가장 쉬운 단서는?",["절대 겹치지 않는 열(기본키)","가장 긴 열","숫자 열","맨 마지막 열"],0,"orders는 order_id, order_items는 (order_id, product_id) 짝이 한 행의 정체."],
+["PK가 없는 뷰에서 한 행의 정체를 알아내려면?",["뷰를 만든 쿼리의 GROUP BY 열을 본다","열 개수를 센다","뷰 이름 길이를 본다","알 수 없다"],0,"GROUP BY order_id로 묶었다면 한 행 = 주문 1건."],
+["주문(1) 테이블과 품목(N) 테이블을 JOIN한 결과의 한 행은?",["더 잘게 쪼개진 쪽인 품목 단위","주문 단위","고객 단위","알 수 없다"],0,"JOIN 결과는 더 잘게 쪼개진 쪽을 따라가요."],
+["JOIN 후 COUNT(*) = 8, COUNT(DISTINCT order_id) = 6 이라면?",["어떤 주문이 여러 줄로 불어났다 → SUM 시 중복 집계 주의","주문 단위가 정확하다","데이터가 지워졌다","오류다"],0,"실제 행 수가 키 개수보다 크면 행이 불어난 거예요."],
+["JOIN 후 COUNT(*)와 COUNT(DISTINCT order_id)가 같다면?",["주문 하나당 딱 한 줄 → 주문 단위가 맞다","행이 불어났다","항상 틀린 결과다","인덱스가 필요하다"],0,"두 숫자가 같으면 그 키 기준으로 중복이 없어요."],
+["뷰와 함수의 차이로 맞는 것은?",["뷰는 인자(재료)를 받을 수 없다","뷰는 결과를 저장한다","함수는 표를 못 돌려준다","둘은 완전히 같다"],0,"뷰를 부른 뒤 WHERE로 걸러야 해요. 부를 때마다 다시 계산하는 점은 함수와 닮았어요."],
+["데이터 무결성(잘못된 데이터 진입 차단)을 지키는 것은?",["테이블의 제약조건 (PK, 외래키, CHECK, NOT NULL)","뷰","CTE","윈도우 함수"],0,"제약조건 = 창고 입구 경비. 뷰는 진열장이라 막는 기능이 없어요."],
+["뷰가 지켜 주는 것으로 가장 알맞은 것은?",["지표 정의의 일관성 (모두 같은 매출 정의 사용)","데이터 무결성","저장 공간 절약","쿼리 속도 보장"],0,"「매출 = 완료 주문만」을 모두가 똑같이 쓰게 해 줘요."],
+["orders에 status = 'refunded'를 INSERT하면?",["CHECK 제약조건 위반으로 막힌다","그대로 들어간다","뷰가 막는다","cancelled로 바뀐다"],0,"CHECK (status IN ('completed', 'cancelled'))가 입구에서 막아요."],
+["존재하지 않는 고객 99번으로 주문을 넣으면? (외래키 켜진 상태)",["외래키(REFERENCES) 위반으로 막힌다","그대로 들어간다","고객 99가 자동 생성된다","뷰에서만 안 보인다"],0,"orders.customer_id는 customers를 참조하니까, 없는 고객 번호는 거부돼요."],
+["열 여러 개를 짝지어 만든 PK를 뭐라고 부를까?",["복합키(composite key)","외래키","인덱스","뷰"],0,"영화관 「G열 5번」처럼 둘을 짝지어야 하나가 정해지는 키."],
+["order_items에서 product_id만으로 PK가 안 되는 이유는?",["101이 여러 주문(1, 3, 6)에 나와서 겹침","숫자라서","NULL이 있어서","너무 길어서"],0,"같은 상품은 여러 주문에서 팔리니까 혼자서는 겹쳐요."],
+["order_items에 (1, 101)을 한 번 더 INSERT하면?",["PK 중복이라 오류로 막힌다","quantity가 자동으로 2가 된다","새 줄이 추가된다","주문 1이 삭제된다"],0,"한 주문 안에 같은 상품은 한 줄만! 더 사면 quantity를 바꿔요."],
+["PK (order_id, product_id)가 뜻하는 규칙은?",["한 주문 안에 같은 상품은 한 줄만","한 고객은 한 번만 주문","상품은 한 번만 팔림","주문 하나엔 상품 하나만"],0,"그래서 같은 상품 여러 개는 quantity로 표현해요."],
+["order_items의 PK가 (order_id, product_id) 짝인 이유는?",["order_id만으로는 겹치기 때문 (주문 1에 상품 2개)","product_id가 숫자라서","규칙상 PK는 항상 2개","순서를 정하려고"],0,"주문 1이 두 줄이라 order_id 혼자서는 PK가 될 수 없어요. 짝으로는 안 겹쳐요."],
+["마트 영수증 비유에서 order_items의 한 행은?",["영수증 안의 품목 한 줄","영수증 한 장","손님 한 명","마트 한 곳"],0,"영수증(주문) 1장 안에 품목 줄(상품)이 여러 개."],
+["그레인(grain)이란?",["테이블·결과에서 한 행이 무엇을 뜻하는지(행의 단위)","인덱스의 크기","쿼리 실행 시간","열의 개수"],0,"예: completed_order_sales의 그레인 = 완료 주문 1건 = 1행."],
+["completed_order_sales 뷰에 customers를 붙이면?",["안전하다. 주문마다 고객 1명이 붙을 뿐","금액이 복사된다","오류가 난다","행이 사라진다"],0,"고객은 같거나 더 큰 단위라서 주문 행이 늘어나지 않아요."],
+["뷰에 order_items 정보가 꼭 필요하면?",["order_items를 먼저 주문 단위로 GROUP BY 한 뒤 붙인다","그냥 붙이고 DISTINCT","뷰를 삭제한다","SUM을 2로 나눈다"],0,"양쪽 그레인을 「주문 1건 = 1행」으로 맞추면 복사가 안 생겨요. 합계 700 그대로."],
+["뷰를 쓰기 가장 좋은 상황은?",["매출 같은 지표 정의를 여러 쿼리·대시보드에서 똑같이 쓰고 싶을 때","한 쿼리에서만 한 번 쓰는 중간 계산","결과를 빠르게 하려고","데이터를 백업하려고"],0,"정의를 한 곳에 고정하면 팀 전체가 같은 숫자를 써요. 한 SQL문 안에서만이면 CTE."],
+["뷰 위에 뷰를 여러 겹 쌓을 때 주의점은?",["안의 계산이 안 보여 디버깅이 어렵고 느려질 수 있다","항상 빨라진다","결과가 저장된다","쌓을 수 없다"],0,"실행계획으로 실제로 무슨 일이 일어나는지 확인해야 해요."],
+["뷰로 민감한 열을 빼고 필요한 열만 보여 주는 용도는?",["가능하다 (보여 줄 열만 공개)","불가능하다","인덱스가 필요하다","CTE로만 가능하다"],0,"원본 테이블 대신 뷰만 열어 주는 방식으로 쓸 수 있어요."],
+["completed_order_sales 뷰의 한 행은?",["완료 주문 한 건과 그 매출","상품 한 종류","고객 한 명","하루 매출"],0,"주문 단위로 GROUP BY 했으니 한 행 = 완료 주문 한 건. 총 6행."],
+["매출 정의로 맞는 것은?",["완료 주문의 수량 × 구매 당시 단가 합계","모든 주문의 단가 합계","취소 포함 수량 합계","주문 건수 × 100"],0,"취소 주문은 빼고, 수량 × 단가를 더해요."]
+],
+s4:[
+["LEFT JOIN에서 왼쪽 테이블의 행은?",["오른쪽에 짝이 없어도 모두 남는다","짝이 있을 때만 남는다","모두 삭제된다","오른쪽 행 수만큼만 남는다"],0,"왼쪽은 전부 유지, 짝 없는 오른쪽 칸은 NULL."],
+["ON에 쓴 조건의 역할은?",["어떤 행을 연결(붙일)할지 정하기","결합 후 남길 행 정하기","정렬 순서 정하기","그룹 나누기"],0,"ON = 무엇을 붙일까."],
+["WHERE에 쓴 조건의 역할은?",["결합이 끝난 뒤 어떤 행을 남길지 정하기","어떤 행을 붙일지 정하기","열 이름 바꾸기","인덱스 만들기"],0,"WHERE = 붙인 뒤 무엇을 남길까."],
+["LEFT JOIN 후 WHERE o.status='completed'를 쓰면 주문 없는 고객은?",["NULL이 조건에 안 맞아 사라진다","그대로 남는다","오류가 난다","status가 completed로 바뀐다"],0,"NULL = 'completed'는 참이 아니라서 탈락. LEFT JOIN 효과가 사라져요."],
+["「모든 고객 + 3월 완료 주문이 있으면 표시」에 맞는 방법은?",["주문 조건을 ON에 쓴다","주문 조건을 WHERE에 쓴다","INNER JOIN을 쓴다","GROUP BY를 쓴다"],0,"붙일 주문을 ON에서 고르면, 주문 없는 고객도 남아요."],
+["조건을 ON에 썼을 때 결과 행 수는? (고객 4명)",["4행 (지훈·유진은 주문 NULL)","2행","7행","0행"],0,"민수 5, 서연 6, 지훈 NULL, 유진 NULL."],
+["조건을 WHERE에 썼을 때 결과 행 수는?",["2행 (민수·서연만)","4행","7행","3행"],0,"3월 완료 주문이 있는 민수·서연만 남아요."],
+["3월 기간 조건으로 가장 안전한 것은?",[">= '2026-03-01' AND < '2026-04-01'","= '2026-03'","BETWEEN '03-01' AND '03-30'","> '2026-02-28'"],0,"「다음 달 1일 미만」으로 쓰면 말일 걱정이 없어요."],
+["LEFT JOIN에서 오른쪽에 짝이 없으면 오른쪽 열 값은?",["NULL","0","빈 문자열","왼쪽 값 복사"],0,"값이 없다는 뜻의 NULL이 채워져요."],
+["지훈은 3월 25일 주문이 있는데 결과에 NULL인 이유는?",["그 주문이 취소(cancelled)라서 붙일 조건에 안 맞음","날짜가 2월이라서","고객 ID가 없어서","오류라서"],0,"주문 7은 취소 주문이에요. 완료 조건에 안 맞아 연결되지 않았어요."]
+],
+s5:[
+["중첩 서브쿼리란?",["SQL문 안에 포함된 또 다른 조회 쿼리","저장된 테이블","인덱스의 한 종류","정렬 함수"],0,"쿼리 안의 쿼리. 그 안에 또 넣으면 중첩."],
+["서브쿼리 결과는 어떻게 쓰이나?",["바깥 쿼리의 조건·조회 대상·출력값으로","DB에 영구 저장","다른 사용자에게 공유","자동 삭제"],0,"먼저 구한 결과를 다음 쿼리의 재료로 넘겨요."],
+["중첩이 깊어지면 생기는 문제는?",["가독성이 떨어져 단계와 조건을 파악하기 어렵다","결과가 항상 틀린다","무조건 느려진다","실행이 불가능하다"],0,"양파처럼 안에서부터 까며 읽어야 해서 읽기 어려워요."],
+["CTE를 정의하는 키워드는?",["WITH","CREATE","VIEW","AS ONLY"],0,"WITH 이름 AS ( ... ) 형태."],
+["CTE의 우리말 이름은?",["공통 테이블 표현식","공용 임시 엔진","컬럼 타입 표현","집계 테이블 확장"],0,"Common Table Expression = 공통 테이블 표현식."],
+["CTE는 언제까지 존재할까?",["그 SQL문 하나가 실행되는 동안만","DB를 끌 때까지","세션이 끝날 때까지","영구적으로"],0,"쿼리 한 번 끝나면 사라져요. 영구 테이블이 아니에요."],
+["세션이 유지되는 동안 남아 있을 수 있는 것은?",["임시 테이블","CTE","서브쿼리","윈도우 함수"],0,"CTE와 임시 테이블의 차이는 생명 주기!"],
+["CTE 여러 개를 이어서 정의할 때 구분하는 기호는?",["쉼표(,)","세미콜론(;)","마침표(.)","AND"],0,"WITH a AS (...), b AS (...) 처럼 쉼표로."],
+["뒤에 정의한 CTE에서 앞의 CTE를 참조할 수 있나?",["있다","없다","WITH RECURSIVE일 때만","VIEW일 때만"],0,"customer_summary가 order_summary를 FROM으로 쓴 것처럼 가능해요."],
+["조직도·카테고리 트리 같은 계층 구조 조회에 쓰는 것은?",["WITH RECURSIVE (재귀 CTE)","LEFT JOIN만","GROUP BY","DISTINCT"],0,"자기 자신을 참조하며 계층을 따라 내려가요."],
+["CTE가 쿼리 끝나면 사라지는 장점이 아닌 것은?",["결과를 영원히 재사용할 수 있다","DB에 중간 표가 쌓이지 않는다","실행할 때마다 최신 데이터로 계산된다","표 생성 권한이 없어도 쓸 수 있다"],0,"영구 재사용이 필요하면 VIEW나 테이블을 써요."],
+["중간 결과를 테이블로 저장해 두면 생기는 문제는?",["그 순간의 사진이라 새 데이터가 반영 안 된다","항상 더 정확해진다","자동으로 최신화된다","문제없다"],0,"저장본은 스냅숏. CTE·뷰는 실행할 때마다 다시 계산해요."],
+["여러 쿼리에서 같은 정의를 계속 쓰고 싶다면?",["VIEW","CTE","서브쿼리","윈도우 함수"],0,"수명에 맞는 도구 고르기: 한 쿼리 안 → CTE, 여러 쿼리 → VIEW."],
+["접속(세션) 동안만 결과 데이터를 남기는 도구는?",["임시 테이블","CTE","VIEW","인덱스"],0,"CTE(쿼리 1번) < 임시 테이블(세션) < VIEW·테이블(지울 때까지)."],
+["CTE와 파이썬 lambda의 차이로 맞는 것은?",["lambda는 이름 없는 함수(인자 받음), CTE는 이름 있는 결과 표(인자 없음)","둘 다 인자를 받는다","CTE는 영구 저장된다","lambda는 표를 만든다"],0,"일회용이라는 점만 닮았어요. 더 가까운 비유는 함수 안 지역 변수에 DataFrame 담기."],
+["CTE가 「표를 생성한다」는 말의 정확한 뜻은?",["논리적으로 표처럼 쓸 수 있다는 뜻. 실제로 따로 만들지는 옵티마이저가 정함","항상 디스크에 표를 저장한다","항상 메모리에 복사한다","DB에 영구 테이블이 생긴다"],0,"통합(인라인)될 수도, MATERIALIZED로 따로 만들어질 수도 있어요."],
+["WITH를 한 문장으로 설명하면?",["중간 결과에 이름을 붙여 아래에서 표처럼 쓰는 문법","데이터를 영구 저장하는 문법","인덱스를 만드는 문법","행을 삭제하는 문법"],0,"수학의 a = 3 + 4처럼 중간 계산에 이름표를 붙이는 거예요."],
+["CTE를 쓰는 주된 이유가 아닌 것은?",["쿼리를 무조건 빠르게 하려고","단계가 위→아래로 읽혀서","이름이 설명 역할을 해서","같은 중간 결과를 여러 번 쓰려고"],0,"CTE는 사람이 읽고 고치기 쉽게 하는 도구. 속도는 실행계획이 정해요."],
+["CTE 여러 개를 쓸 때 WITH는 몇 번 적나?",["맨 앞에 한 번만","CTE마다 한 번씩","마지막에 한 번","안 적어도 된다"],0,"WITH a AS (...), b AS (...) SELECT … 처럼 WITH는 한 번, 나머지는 쉼표로."],
+["마지막 CTE의 닫는 괄호 뒤에 오는 것은?",["쉼표 없이 바로 SELECT","쉼표","세미콜론","WITH"],0,"쉼표를 찍으면 「CTE 하나 더 나온다」는 뜻이 돼서 오류가 나요."],
+["CTE를 짜는 실무 순서로 알맞은 것은?",["1단계만 돌려 확인 → 이름 붙여 감싸기 → 다음 단계 붙이기","처음부터 전부 쓰고 한 번에 실행","마지막 SELECT부터 쓰기","CTE 이름부터 다 정하고 시작"],0,"한 단계씩 결과를 확인하며 쌓으면 어디서 틀렸는지 바로 찾을 수 있어요."],
+["customer_summary CTE 안의 FROM order_summary는?",["앞에서 정의한 CTE를 표처럼 재료로 쓴 것","실제 DB 테이블","오류","뷰"],0,"뒤의 CTE는 앞의 CTE를 이름으로 불러 쓸 수 있어요."],
+["평균값 하나를 WHERE에서 비교할 때 추천 구조는?",["짧은 서브쿼리","CTE 여러 개","VIEW","임시 테이블"],0,"짧은 계산은 서브쿼리가 간결해요."],
+["주문 집계 → 고객 집계 → 순위처럼 단계가 많으면?",["CTE","깊은 중첩 서브쿼리","아무거나 같음","인덱스"],0,"단계마다 이름을 붙이면 흐름이 위→아래로 읽혀요."],
+["여러 SQL문에서 공통 정의를 쓰려면?",["VIEW 등 별도 구조","CTE","서브쿼리","윈도우 함수"],0,"CTE는 한 SQL문 안에서만. 여러 문에서 쓰려면 VIEW."],
+["서브쿼리와 CTE 중 성능이 더 좋은 쪽은?",["실행계획에 따라 결정된다","CTE가 항상 빠르다","서브쿼리가 항상 빠르다","CTE는 항상 느리다"],0,"문법이 아니라 옵티마이저가 만든 실행계획이 성능을 정해요."]
+],
+s6:[
+["PostgreSQL에서 평범한 비재귀 SELECT CTE는?",["바깥 쿼리와 통합되어 최적화될 수 있다","항상 결과를 디스크에 저장한다","항상 두 번 실행된다","최적화 대상이 아니다"],0,"이름표만 붙였을 뿐, 실제로는 한 덩어리로 최적화될 수 있어요."],
+["한 번만 참조하는 CTE는 일반적으로?",["바깥 쿼리와 통합될 수 있다","반드시 따로 저장된다","오류가 난다","무시된다"],0,"한 번만 쓰면 굳이 따로 만들어 둘 필요가 없으니까요."],
+["여러 번 참조하는 CTE는 기본적으로?",["결과를 따로 한 번 계산해 공유","참조할 때마다 새로 계산","실행 불가","자동으로 VIEW가 됨"],0,"여러 번 쓰니 한 번 만들어서 나눠 쓰는 방식이 기본이에요."],
+["AS MATERIALIZED의 뜻은?",["CTE 결과를 따로 계산해서 사용하라고 지정","바깥 쿼리와 합치라고 지정","CTE를 영구 테이블로 저장","인덱스를 생성"],0,"MATERIALIZED = 실체화 = 결과를 먼저 만들어 둔다."],
+["AS NOT MATERIALIZED의 뜻은?",["통합 가능한 CTE를 바깥 쿼리와 합치라고 지정","결과를 따로 만들라고 지정","CTE를 삭제","재귀로 바꿈"],0,"NOT = 따로 만들지 말고 합쳐라."],
+["NOT MATERIALIZED의 주의점은?",["여러 번 참조 시 계산이 반복될 수 있다","결과가 틀려진다","항상 느려진다","문법 오류가 난다"],0,"불필요한 행 처리는 줄 수 있지만 같은 계산을 여러 번 할 수도 있어요."],
+["통합 규칙을 그대로 적용할 수 없는 CTE는?",["재귀 CTE, 부작용이 있는 CTE","한 번 참조하는 CTE","SELECT만 있는 CTE","이름이 짧은 CTE"],0,"WITH RECURSIVE나 INSERT/UPDATE 등이 들어간 CTE는 예외예요."],
+["CTE를 쓰면 쿼리가 빨라질까?",["CTE 문법 자체가 아니라 실제 실행계획으로 판단","항상 빨라진다","항상 느려진다","CTE는 속도와 관련 없다고 증명됐다"],0,"CTE는 가독성 도구! 속도는 실행계획을 보고 판단해요."],
+["C(MATERIALIZED CTE)에서 고객 42를 찾을 때 일어나는 일은?",["CTE 전체 결과(10만 행)를 만든 뒤 바깥 조건 적용","인덱스로 100행만 바로 읽음","오류","0행 반환"],0,"먼저 10만 행을 다 만들고, 그다음에 customer_id = 42를 걸러요."],
+["A(서브쿼리)와 B(일반 CTE)의 실행계획은?",["통합되어 비슷하게 나올 수 있다","항상 완전히 다르다","B는 실행이 안 된다","A는 인덱스를 못 쓴다"],0,"한 번 참조하는 일반 CTE는 서브쿼리처럼 통합될 수 있어요."]
+],
+s7:[
+["윈도우 함수의 핵심 특징은?",["개별 행을 유지한 채 계산값을 옆에 붙인다","행을 그룹별로 줄인다","테이블을 합친다","행을 삭제한다"],0,"성적표에 내 줄은 그대로, 옆에 반 평균 칸 추가!"],
+["GROUP BY의 특징은?",["여러 행을 그룹별 요약 행으로 줄인다","행 수를 그대로 유지한다","순위를 매긴다","이전 행 값을 가져온다"],0,"GROUP BY는 줄이고, OVER는 유지."],
+["윈도우 함수의 핵심 절은?",["OVER()","HAVING","LIMIT","UNION"],0,"OVER() 안에 나누는 기준과 정렬 기준을 정의해요."],
+["PARTITION BY의 역할은?",["계산할 그룹 나누기","출력 정렬","행 삭제","테이블 연결"],0,"「누구끼리 계산할래?」 고객별, 부서별 등."],
+["PARTITION BY를 생략하면?",["전체가 하나의 그룹","오류","행마다 따로 그룹","첫 행만 계산"],0,"SUM(x) OVER () 처럼 비우면 전체 합계가 모든 행에 붙어요."],
+["OVER 안의 ORDER BY는?",["그룹 안 계산 순서","최종 출력 순서","그룹을 나누는 기준","필터 조건"],0,"누적합을 어떤 순서로 쌓을지 정해요."],
+["쿼리 맨 끝 ORDER BY는?",["최종 결과의 출력 순서","윈도우 계산 순서","파티션 기준","프레임 범위"],0,"화면에 보여 주는 순서예요. OVER 안 ORDER BY와 별개."],
+["ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW는?",["그룹 첫 행부터 현재 행까지","현재 행만","앞 1행과 현재 행","전체 행"],0,"처음부터 지금까지 = 누적합의 범위."],
+["ROWS BETWEEN 1 PRECEDING AND CURRENT ROW로 AVG를 구하면?",["바로 앞 행과 현재 행의 평균 (이동평균)","누적 평균","전체 평균","다음 행과의 평균"],0,"2칸짜리 창문이 한 칸씩 이동하는 이동평균."],
+["고객별 매출 합계를 개별 주문 옆에 붙이려면?",["SUM(order_sales) OVER (PARTITION BY customer_id)","GROUP BY customer_id","SUM(order_sales) WHERE customer_id","COUNT(*) OVER ()"],0,"민수 주문 3줄 모두에 300이 붙어요."],
+["GROUP BY만 쓰면 할 수 없는 것은?",["GROUP BY에 없는 개별 열을 같이 조회","그룹별 합계","그룹별 평균","그룹 개수 세기"],0,"요약하면서 개별 주문 ID 같은 칸은 못 보여 줘요. 윈도우는 가능!"],
+["윈도우 계산 결과(rn)로 같은 SELECT의 WHERE에서 바로 거를 수 있나?",["없다. CTE나 서브쿼리로 감싸야 한다","있다","HAVING이면 된다","ORDER BY면 된다"],0,"윈도우는 WHERE 다음에 계산되니까, 바깥에서 걸러야 해요."],
+["PERCENT_RANK()가 하는 일은?",["백분위 순위","N개 등급 나누기","이전 행 값","누적합"],0,"0~1 사이로 「상위 몇 %」 위치를 알려 줘요."],
+["NTILE(4)가 하는 일은?",["전체를 4개 등급으로 나누기","4번째 행 가져오기","상위 4명만 남기기","4칸 앞 값 가져오기"],0,"사분위 등급처럼 N개 그룹으로 균등 분할."]
+],
+s8:[
+["매출 300, 300, 100일 때 ROW_NUMBER는?",["1, 2, 3","1, 1, 3","1, 1, 2","1, 2, 2"],0,"ROW_NUMBER는 동점이어도 무조건 다른 번호."],
+["매출 300, 300, 100일 때 RANK는?",["1, 1, 3","1, 2, 3","1, 1, 2","2, 2, 3"],0,"공동 1등 2명 → 다음은 2를 건너뛰고 3."],
+["매출 300, 300, 100일 때 DENSE_RANK는?",["1, 1, 2","1, 1, 3","1, 2, 3","1, 2, 2"],0,"공동 1등 → 다음은 촘촘하게 2."],
+["동점 후 다음 순위를 건너뛰는 함수는?",["RANK","DENSE_RANK","ROW_NUMBER","NTILE"],0,"RANK: 1, 1, 3. 건너뜀!"],
+["동점 후 다음 순위를 이어 가는 함수는?",["DENSE_RANK","RANK","ROW_NUMBER","LAG"],0,"DENSE(촘촘한) RANK: 1, 1, 2."],
+["고객을 「반드시 2명만」 선정해야 할 때는?",["ROW_NUMBER + 명확한 동점 처리 기준","RANK","DENSE_RANK","NTILE"],0,"RANK는 공동 순위로 3명이 될 수 있어요. ROW_NUMBER로 딱 자르고 동점 기준(customer_id 등)을 정해요."],
+["「같은 구매금액은 같은 순위」로 취급하려면?",["RANK 또는 DENSE_RANK","ROW_NUMBER","LAG","SUM OVER"],0,"동점을 같은 순위로 주는 건 RANK 계열."],
+["RANK() OVER (ORDER BY total_sales DESC, customer_id)라면?",["금액이 같아도 동점이 생기지 않는다","동점이 더 많아진다","오류가 난다","DENSE_RANK처럼 동작한다"],0,"고유한 customer_id까지 정렬 기준에 넣으면 모든 행 순서가 달라져 동점이 없어요."],
+["고객별 가장 최근 주문 1건 쿼리의 OVER는?",["PARTITION BY customer_id ORDER BY order_date DESC, order_id DESC","ORDER BY customer_id","PARTITION BY order_date","ORDER BY order_sales"],0,"고객별로 나누고, 최근 날짜부터 번호를 매겨요."],
+["최근 주문 쿼리에서 바깥 WHERE는?",["rn = 1","rn > 1","rn IS NULL","rn = MAX"],0,"최근 주문이 1번이니까 1번만 남겨요."],
+["최근 주문에서 order_id DESC를 추가로 넣은 이유는?",["같은 날짜 주문이 있을 때 동점 처리 기준","속도 향상","문법상 필수","오래된 주문을 먼저 보려고"],0,"날짜가 같아도 순서를 확실히 정하려고요."],
+["민수의 가장 최근 완료 주문 번호는?",["5번","1번","3번","7번"],0,"민수 주문: 1(1월), 3(2월), 5(3월). 최근은 5번."]
+],
+s9:[
+["SUM(total_sales) OVER ()의 값은?",["전체 매출 합계 700이 모든 행에 붙음","각 고객 매출","누적 매출","0"],0,"빈 괄호 = 전체가 한 그룹 = 전체 합계."],
+["고객 1의 매출 비중은? (300 / 700)",["42.86%","30%","14.29%","50%"],0,"300 ÷ 700 × 100 = 42.857… → 반올림 42.86."],
+["NULLIF(분모, 0)을 쓰는 이유는?",["분모가 0일 때 나눗셈 오류 방지","NULL을 0으로 바꾸려고","반올림하려고","정렬하려고"],0,"0이면 NULL로 바꿔서, 0으로 나누기 오류 대신 결과가 NULL이 돼요."],
+["NULLIF(0, 0)의 결과는?",["NULL","0","1","오류"],0,"두 값이 같으면 NULL을 돌려줘요."],
+["비중 합계가 정확히 100이 아닐 수 있는 이유는?",["반올림 때문","계산 오류","취소 주문 때문","NULL 때문"],0,"42.86 + 42.86 + 14.29 = 100.01. 반올림 탓이에요."],
+["매출 비중이 의미하지 않는 것은?",["이익률이나 고객의 미래 가치","전체 매출 중 차지하는 몫","매출 집중도","상대적 기여도"],0,"매출 몫일 뿐, 이익이나 미래까지 말해 주진 않아요."],
+["DATE_TRUNC('month', order_date)의 역할은?",["날짜를 월 단위로 묶기 (월 1일로)","월 이름을 글자로","날짜 삭제","월 수 세기"],0,"2026-01-20 → 2026-01-01. 같은 달끼리 묶을 수 있어요."],
+["2월까지 누적 매출은?",["500","200","300","700"],0,"1월 300 + 2월 200 = 500."],
+["누적 매출이 계속 오르면 성장 중이라고 할 수 있나?",["아니다. 음수가 없으면 누적은 늘기만 한다","그렇다","항상 그렇다","3월만 그렇다"],0,"2월은 1월보다 줄었는데도 누적은 올랐죠. 누적으로 성장을 판단하면 안 돼요."],
+["LAG의 두 번째 인자(몇 칸 앞)를 생략하면?",["1","0","2","오류"],0,"기본값 1 = 바로 앞 행."],
+["LAG에서 이전 행이 없고 기본값도 안 줬다면?",["NULL","0","현재 값","오류"],0,"첫 행은 이전이 없어서 NULL. 1월의 previous_sales가 NULL인 이유."],
+["LAG의 OVER 안에서 꼭 필요한 것은?",["ORDER BY","PARTITION BY","ROWS BETWEEN","HAVING"],0,"「이전」이 무엇인지 순서가 있어야 정해지니까요. PARTITION BY는 선택."],
+["LAG는 무엇을 가져올까?",["정렬된 결과의 이전 행","무조건 지난달","무조건 어제","가장 작은 값"],0,"세뇌 주문! 이전 「달」이 아니라 이전 「행」."],
+["2월 매출 200, 1월 300일 때 증감률은?",["−33.33%","−100%","33.33%","−50%"],0,"(200 − 300) ÷ 300 × 100 = −33.33%."],
+["매출이 없는 달이 결과에서 빠져 있다면?",["달력 테이블·generate_series로 월 목록을 만들고 0을 채운다","LAG가 알아서 처리한다","LEAD를 쓴다","무시해도 된다"],0,"안 그러면 3월의 「이전 행」이 1월이 되어 버려요."],
+["다음 행의 값을 가져오는 함수는?",["LEAD","LAG","FIRST_VALUE","NTILE"],0,"LAG는 뒤(이전), LEAD는 앞(다음)."],
+["2개월 이동평균에서 2월 값은? (1월 300, 2월 200)",["250","200","300","500"],0,"(300 + 200) ÷ 2 = 250."],
+["이동평균 첫 행(1월)이 300인 이유는?",["앞 행이 없어 현재 값만 평균에 포함","오류라서","전체 평균이라서","0을 포함해서"],0,"창문에 들어온 게 자기 하나뿐이라 300 ÷ 1 = 300."],
+["종합실습에서 미구매 고객 주문 수를 0으로 만들려면?",["COUNT(s.order_id)","COUNT(*)","SUM(1)","COUNT(c.customer_id)"],0,"COUNT(열)은 NULL을 안 세요. COUNT(*)는 NULL 행도 1로 세서 유진이 1건이 돼 버려요."],
+["종합실습 결과 순위가 1, 1, 2, 3이라면 쓴 함수는?",["DENSE_RANK","RANK","ROW_NUMBER","NTILE"],0,"동점 뒤에 2가 바로 이어지니까 DENSE_RANK."],
+["서연의 평균 주문금액은?",["150","100","300","200"],0,"300 ÷ 2건 = 150. 민수는 300 ÷ 3건 = 100."],
+["유진의 평균 주문금액이 NULL인 이유는?",["완료 주문이 없어서 평균을 계산할 수 없음","0원이라서","오류","유진이 부산이라서"],0,"나눌 주문이 하나도 없으니 평균이 없어요(NULL)."]
+],
+s10:[
+["orders_perf의 고객 수와 고객당 행 수는?",["1000명, 100행씩","100명, 1000행씩","10명, 1만 행씩","1명, 10만 행"],0,"(g % 1000) + 1 → 1~1000. 10만 ÷ 1000 = 100행씩."],
+["ANALYZE orders_perf; 의 역할은?",["옵티마이저가 쓸 통계정보 갱신","쿼리 실행 시간 측정","테이블 삭제","인덱스 생성"],0,"EXPLAIN ANALYZE와 헷갈리지 마세요! 단독 ANALYZE는 통계 갱신."],
+["인덱스 생성 후 기대하는 접근 방식 변화는?",["Seq Scan → Index Scan 또는 Bitmap 계열","Index Scan → Seq Scan","변화 없음이 정상","Sort 추가"],0,"고객 42의 100행만 콕 집으러 가는 방식으로 바뀌길 기대해요."],
+["인덱스가 쓰였다는 신호로 실행계획에 나타나는 것은?",["Index Cond","Rows Removed by Filter만","Sort Key","Hash"],0,"Index Cond: 인덱스로 처리한 조건."],
+["인덱스 전후 비교에서 먼저 확인할 것은?",["두 쿼리 결과가 모두 100행으로 같은지","시간만","cost만","인덱스 이름"],0,"측정 원칙: 동일 결과 먼저!"],
+["많은 행을 조회할 때 인덱스는?",["순차 읽기가 더 유리할 수도 있다","항상 더 빠르다","필수다","결과를 바꾼다"],0,"대부분을 읽어야 하면 차라리 처음부터 쭉 읽는 게 나을 수 있어요."],
+["시간 측정에 대한 올바른 태도는?",["여러 번 실행하고 경향을 본다","한 번 재서 0.1ms라도 빠르면 승리","첫 실행만 믿는다","가장 느린 기록만 쓴다"],0,"캐시와 실행 순서 영향이 있으니 반복 측정!"],
+["노드별 시간을 단순 합산하면 안 되는 이유는?",["상위 노드 시간에 하위 작업이 포함될 수 있어서","단위가 달라서","항상 0이라서","합산하면 오류가 나서"],0,"위 노드 시간 안에 아래 노드 시간이 이미 들어 있을 수 있어요. 겹쳐 세는 셈."],
+["MATERIALIZED CTE(C)의 실행계획에서 확인할 노드는?",["CTE Scan, Filter, Rows Removed by Filter","Index Only Scan만","Hash Join","Limit"],0,"CTE 결과를 훑으며(CTE Scan) 걸러 내는(Filter) 모습이 보여요."],
+["C에서 CTE 내부 행 수와 최종 결과 행 수는?",["10만 행 → 100행","100행 → 100행","10만 행 → 10만 행","100행 → 1행"],0,"전부 만들고 나서 99,900행을 버리는 셈이에요."],
+["실습 기록 양식에 없는 항목은?",["쿼리 작성자 이름","필터가 적용되는 위치","버퍼 사용 정보","선택한 구조와 이유"],0,"결과 행 수·동일 여부·주요 노드·필터 위치·버퍼·시간·선택 이유를 적어요."],
+["SELECT 안의 서브쿼리가 바깥 행의 값(o.customer_id)을 쓰는 것을 뭐라고 부를까?",["상관 서브쿼리","재귀 CTE","윈도우 함수","뷰"],0,"바깥 행마다 안쪽을 다시 실행해야 해서 loops가 커지기 쉬워요."],
+["실무 사례에서 범인이었던 노드는?",["SubPlan의 Aggregate (time 0.018 × loops 100,000)","Seq Scan on orders_perf o","Execution Time 줄","Index Cond 줄"],0,"한 번은 0.018ms로 빠르지만 10만 번 반복 → 약 1,800ms. 전체의 약 96%."],
+["고객은 1,000명인데 평균 계산을 10만 번 한 이유는?",["주문 행마다 그 고객 평균을 새로 계산해서","인덱스가 없어서","고객이 실제로 10만 명이라서","LEFT JOIN을 써서"],0,"민수 평균을 민수 주문 100개마다 100번씩 다시 구한 셈이에요."],
+["실무 사례의 해결 방향으로 맞는 것은?",["고객별 평균을 한 번만 구해서 붙이기 (CTE+JOIN 또는 윈도우)","인덱스를 하나 더 만들기","서브쿼리를 하나 더 중첩하기","DISTINCT 붙이기"],0,"반복 자체를 없애는 게 핵심. 이미 인덱스는 쓰고 있었어요."],
+["쿼리를 고치기 전에 먼저 해 둔 일은?",["행 수와 체크섬으로 원래 결과의 지문 저장","인덱스 삭제","테이블 백업 후 삭제","시간만 한 번 재기"],0,"측정 원칙 1번: 결과가 같은지 먼저! 고친 뒤 지문이 같아야 해요."],
+["고친 뒤 실행계획에서 확인된 변화는?",["loops가 100,000 → 1로","rows가 0으로","Seq Scan이 사라짐","Execution Time 줄이 사라짐"],0,"반복이 사라지니 모든 단계가 한 번씩만 실행돼요."],
+["실무 사례의 실행시간 비교 방식으로 맞는 것은?",["5번씩 재서 중앙값 비교","1번 재서 비교","가장 빠른 기록만 비교","시간은 안 봄"],0,"한 번만 재면 108ms처럼 튀는 값이 섞일 수 있어요."],
+["「인덱스를 쓰고 있으니 빠르다」가 틀릴 수 있는 이유는?",["한 번은 빨라도 너무 많이 반복하면 느리다","인덱스는 항상 느리다","인덱스는 결과를 바꾼다","인덱스는 윈도우 함수에서만 쓴다"],0,"Index Scan이 보여도 loops를 꼭 확인!"],
+["비교할 때 지켜야 할 조건은?",["같은 데이터, 같은 조건","데이터를 바꿔 가며","서로 다른 서버에서","인덱스를 매번 지우고 다시"],0,"조건이 다르면 비교가 의미 없어요."]
+]};
+const ALL=Object.entries(Q).flatMap(([k,v])=>v.map(q=>q));
+const NAMES={};$$('.stage').forEach(s=>NAMES[s.id]=s.dataset.name);
+
+/* ---------- 진행도 ---------- */
+let stamps=new Set(store.get('stamps',[])), rightTotal=store.get('right',0), bossBest=store.get('boss',null);
+function drawScore(){ $('#scStamp').textContent=stamps.size+'/10'; $('#scRight').textContent=rightTotal; $('#scBoss').textContent=bossBest==null?'-':bossBest+'%'; drawTabs() }
+
+/* ---------- 탭 ---------- */
+const ORDER=['s1','s2','s3','s4','s5','s6','s7','s8','s9','s10','boss','lab'];
+function drawTabs(){const cur=(location.hash||'#s1').slice(1);
+  $('#tabs').innerHTML=ORDER.map((id,i)=>`<button role="tab" aria-selected="${id===cur}" data-go="${id}">${i<10?(i+1)+'. ':''}${esc(NAMES[id])}${stamps.has(id)?'<span class="st">✓</span>':''}</button>`).join('');
+  $$('#tabs [data-go]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.go})}
+function show(){let id=(location.hash||'#s1').slice(1);if(!ORDER.includes(id))id='s1';
+  $$('.stage').forEach(s=>s.classList.toggle('on',s.id===id));drawTabs();
+  const t=$(`#tabs [data-go="${id}"]`);if(t)t.scrollIntoView({block:'nearest',inline:'center'});
+  if(id==='lab')initLab();}
+addEventListener('hashchange',()=>{show();$('#main').scrollIntoView()});
+
+/* ---------- 세뇌 퀴즈 엔진 ---------- */
+function makeQuiz(el){const sid=el.dataset.s;
+  let qs,queue,firstTry,cleared,cur,answered;
+  function start(){qs=sid==='boss'?shuffle(ALL).slice(0,20):Q[sid];queue=shuffle(qs.map((_,i)=>i));firstTry=new Set();cleared=new Set();answered=false;next()}
+  function next(){answered=false;if(!queue.length)return finish();cur=queue[0];const q=qs[cur];
+    const order=shuffle(q[1].map((_,i)=>i));
+    el.innerHTML=`<div class="qz"><div class="qh"><h3>${sid==='boss'?'보스 문제':'세뇌 퀴즈'}</h3><span class="small">클리어 ${cleared.size}/${qs.length} · 남은 대기열 ${queue.length}</span></div><div class="bar"><i style="width:${cleared.size/qs.length*100}%"></i></div><p class="qq">${esc(q[0])}</p><div class="opts">${order.map(i=>`<button class="opt" data-i="${i}">${esc(q[1][i])}</button>`).join('')}</div><div id="fb_${sid}"></div></div>`;
+    el.querySelectorAll('.opt').forEach(b=>b.onclick=()=>pick(+b.dataset.i,b))}
+  function pick(i,btn){if(answered)return;answered=true;const q=qs[cur],ok=i===q[2];
+    el.querySelectorAll('.opt').forEach(b=>{b.disabled=true;if(+b.dataset.i===q[2])b.classList.add('ok')});
+    queue.shift();
+    if(ok){if(!cleared.has(cur)){cleared.add(cur);if(!firstTry.has(cur)){rightTotal++;store.set('right',rightTotal)}}}
+    else{btn.classList.add('no','shake');firstTry.add(cur);const pos=Math.min(queue.length,2+Math.floor(Math.random()*3));queue.splice(pos,0,cur)}
+    drawScore();
+    el.querySelector('#fb_'+sid).innerHTML=`<div class="fb ${ok?'ok':'no'}"><b>${ok?shuffle(['정답!','딩동댕!','완벽해요!','세뇌 성공!'])[0]:'아깝다! 곧 다시 나와요'}</b>${esc(q[3])}</div><div class="btns"><button class="btn pri" id="nx_${sid}">다음 ▶</button></div>`;
+    const nx=el.querySelector('#nx_'+sid);nx.onclick=next;nx.focus({preventScroll:true})}
+  function finish(){const pct=Math.round((qs.length-firstTry.size)/qs.length*100);
+    if(sid==='boss'){if(bossBest==null||pct>bossBest){bossBest=pct;store.set('boss',pct)}}else{stamps.add(sid);store.set('stamps',[...stamps])}
+    drawScore();
+    el.innerHTML=`<div class="qz done"><span class="stamp">${sid==='boss'?'보스 격파':'도장 쾅'}</span><p style="font-size:18px;font-weight:700;margin-top:16px">${qs.length}문제 전부 클리어! 한 번에 맞힌 비율 ${pct}%</p><p class="small">${firstTry.size?'틀렸던 '+firstTry.size+'문제는 한 번 더 돌리면 완전히 세뇌돼요.':'한 번도 안 틀렸어요. 완벽 세뇌!'}</p><div class="btns" style="justify-content:center"><button class="btn pri" id="rs_${sid}">한 번 더 세뇌하기</button>${sid!=='boss'&&ORDER.indexOf(sid)<9?`<button class="btn" id="go_${sid}">다음 스테이지 ▶</button>`:''}</div></div>`;
+    el.querySelector('#rs_'+sid).onclick=start;const g=el.querySelector('#go_'+sid);if(g)g.onclick=()=>{location.hash=ORDER[ORDER.indexOf(sid)+1]}}
+  start()}
+$$('.quiz').forEach(makeQuiz);
+
+/* ---------- W1 처리 순서 ---------- */
+const STEPS=['FROM · JOIN','WHERE','GROUP BY · 집계','HAVING','윈도우 함수','SELECT','ORDER BY'];
+let ordN=0;
+function ordReset(){ordN=0;$('#ordLine').innerHTML='';$('#ordMsg').textContent='';
+  $('#ordPool').innerHTML=shuffle(STEPS.map((s,i)=>i)).map(i=>`<button class="btn" data-o="${i}">${STEPS[i]}</button>`).join('');
+  $$('#ordPool [data-o]').forEach(b=>b.onclick=()=>{if(+b.dataset.o===ordN){ordN++;b.remove();$('#ordLine').insertAdjacentHTML('beforeend',`<span class="btn on">${ordN}. ${STEPS[+b.dataset.o]}</span>`);if(ordN===7)$('#ordMsg').textContent='완벽! FROM부터 ORDER BY까지 세뇌 완료'}else{b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');$('#ordMsg').textContent=`${ordN+1}번째는 「${STEPS[+b.dataset.o]}」가 아니에요`}})}
+$('#ordReset').onclick=ordReset;ordReset();
+
+/* ---------- W2 실행계획 해독기 ---------- */
+const PLAN={seq:'<b>Seq Scan on orders</b>: orders 테이블을 처음부터 끝까지 순서대로 읽었어요. 7행짜리 작은 테이블이라 인덱스 없이 쭉 읽는 게 합리적이에요.',cost:'<b>cost=0.00..1.09</b>: 옵티마이저의 추정 비용 점수. 앞 숫자는 첫 행이 나오기까지, 뒤 숫자는 전부 끝내기까지의 예상 비용. <b>시간이 아니에요!</b>',rows:'<b>rows=3</b>: 옵티마이저가 예상한 출력 행 수. 바로 옆 괄호 안 actual의 rows=3은 실제 행 수. 둘이 비슷하면 통계가 정확하다는 뜻.',at:'<b>actual time=0.012..0.014</b>: 진짜로 잰 시간, 밀리초. 첫 행까지 0.012ms, 끝까지 0.014ms. ANALYZE를 붙여야 나와요.',loops:'<b>loops=1</b>: 이 단계를 1번 실행. 1번이니까 평균 = 총합, 그대로 읽으면 돼요.<br>만약 loops=4였다면? actual time과 rows는 <b>한 번 실행할 때의 평균</b>이라서, 총 행 수는 rows × 4, 총 시간은 대략 time × 4로 직접 곱해야 해요. (위 「편의점 심부름」 참고)',filter:'<b>Filter: (customer_id = 1)</b>: 읽은 행에 적용한 조건. 고객 1의 주문만 남겼어요.<br>⚠ 여기 <b>1은 조건에 들어간 값(고객 ID)</b>이지 행 개수가 아니에요! 몇 개 남았는지는 <b>rows=3</b>이 알려 줘요: 7행 읽음 − 4행 버림(Rows Removed) = <b>3행</b> (민수의 주문 1·3·5번).',rr:'<b>Rows Removed by Filter: 4</b>: 7행을 읽고, 조건에 안 맞는 4행을 버렸어요. 3행만 남음.',buf:'<b>Buffers: shared hit=1</b>: 데이터 상자(8KB 블록) 1개가 <b>이미 메모리(공용 캐시)에 있어서</b> 디스크까지 안 가고 바로 찾았다는 뜻. 7행짜리 orders는 상자 1개에 다 들어가요. 메모리에 없었다면 <code>read=1</code>로 나왔을 거예요. BUFFERS 옵션을 붙여야 보여요.',et:'<b>Execution Time</b>: 쿼리 전체 실제 실행 시간(ms).'};
+$$('#planBox [data-k]').forEach(s=>{s.style.cssText='background:var(--bluesoft);border-radius:4px;cursor:pointer;padding:0 2px';s.tabIndex=0;const f=()=>{$$('#planBox [data-k]').forEach(x=>x.style.outline='');s.style.outline='2px solid var(--mag)';$('#planExp').innerHTML='<p>'+PLAN[s.dataset.k]+'</p>'};s.onclick=f;s.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}}});
+
+/* ---------- loops 계산기 ---------- */
+function lp(){const t=+$('#lpT').value||0,r=+$('#lpR').value||0,l=Math.max(1,Math.round(+$('#lpL').value||1));
+  $('#lpOut').innerHTML=`총 행 수 = ${r} × ${l} = <span style="color:var(--mag)">${(r*l).toLocaleString()}행</span> · 총 시간 ≈ ${t} × ${l} = <span style="color:var(--mag)">${Math.round(t*l*1000)/1000}ms</span>`}
+['#lpT','#lpR','#lpL'].forEach(id=>$(id).oninput=lp);lp();
+
+/* ---------- 실무 사례 스텝 ---------- */
+const CS=[
+['1. 증상 발견',`<p>「아침마다 대시보드 그 표가 2초씩 멈춰요.」 하루에 수백 번 열리는 표라서 2초 × 수백 번이 팀 전체의 대기 시간이 돼요. 클라우드 DB라면 비용도 같이 나가요.</p><p>문제의 쿼리 (원래 누가 짜 둔 것):</p><pre class="code"><b>SELECT</b> o.order_id, o.customer_id, o.amount,
+  (<b>SELECT</b> <b>AVG</b>(x.amount)
+   <b>FROM</b> orders_perf <b>AS</b> x
+   <b>WHERE</b> x.customer_id = <i>o.customer_id</i>) <b>AS</b> cust_avg
+<b>FROM</b> orders_perf <b>AS</b> o;</pre><p>SELECT 안에 서브쿼리가 있고, 그 서브쿼리가 <b>바깥 행의 값(o.customer_id)</b>을 써요. 이런 걸 <b>상관 서브쿼리</b>라고 해요. 바깥 행이 바뀔 때마다 안쪽을 <b>다시 실행</b>해야 해요.</p>`],
+['2. 고치기 전에 「정답」 저장',`<p>측정 원칙 1번: <b>결과가 같은지 먼저.</b> 고친 뒤 비교하려고 지금 결과의 지문을 남겨 둬요.</p><pre class="code"><b>SELECT</b> <b>COUNT</b>(*) <b>AS</b> n_rows, <b>SUM</b>(cust_avg) <b>AS</b> checksum
+<b>FROM</b> ( ...원래 쿼리... ) t;</pre><table class="t"><tr><th>n_rows</th><th class="r">checksum</th></tr><tr><td>100,000</td><td class="r">50,500,000</td></tr></table><p class="small">행 수 + 합계(체크섬)는 간단한 지문이에요. 고친 쿼리도 이 두 숫자가 같아야 해요.</p>`],
+['3. EXPLAIN ANALYZE 돌리기',`<p>PostgreSQL에서 <code>EXPLAIN (ANALYZE, BUFFERS)</code>를 붙여 실행하면 이런 모양이 나와요. (<b>예시 출력</b>: 숫자는 환경마다 달라요)</p><pre class="code">Seq Scan on orders_perf o
+   (actual time=0.03..1850.2 rows=100000 loops=1)
+  SubPlan 1
+    -> Aggregate
+         (actual time=0.018..0.018 rows=1 <i>loops=100000</i>)
+         -> Index Scan using idx_orders_perf_customer
+              on orders_perf x
+              (actual time=0.003..0.012 rows=100 <i>loops=100000</i>)
+              Index Cond: (customer_id = o.customer_id)
+Execution Time: 1872.5 ms</pre><p>얼핏 보면 Index Scan도 쓰고, 한 번에 0.018ms라 빨라 보여요. 속기 쉬운 지점!</p>`],
+['4. 범인 찾기: loops 곱하기',`<p>Aggregate 줄: <code>time 0.018</code>은 <b>한 번당 평균</b>, <code>loops=100000</code>은 <b>반복 횟수</b>.</p><p style="font-size:20px;font-weight:700">0.018ms × 100,000 = <span style="color:var(--mag)">1,800ms</span></p><p>전체 1,872ms 중 <b>약 96%</b>가 이 한 줄이에요. 범인 확정.</p><p>Index Scan 줄도 <code>rows=100 loops=100000</code> → 총 <b>100 × 100,000 = 1,000만 행</b>을 읽었어요. 테이블은 10만 행인데 그 <b>100배</b>를 읽은 거예요.</p>`],
+['5. 원인 가설 세우기',`<p>질문: 「왜 10만 번이나 반복하지?」</p><p>고객은 <b>1,000명</b>뿐이에요. 그런데 주문 행마다 그 고객의 평균을 새로 구하니까, <b>민수의 평균을 민수 주문 100개마다 100번</b> 다시 계산하고 있었어요.</p><table class="t"><tr><td>필요한 평균 계산</td><td class="r"><b>1,000번</b> (고객 수)</td></tr><tr><td>실제로 한 계산</td><td class="r"><b>100,000번</b> (주문 수)</td></tr><tr><td>쓸데없는 반복</td><td class="r"><b>99,000번</b></td></tr></table><div class="eg">해결 방향: 고객별 평균을 <b>한 번만</b> 구해 두고 붙이자. 이번 과목에서 배운 도구 두 개가 딱 맞아요: <b>CTE + JOIN</b>, <b>윈도우 함수</b>.</div>`],
+['6. 고치기 (두 가지 방법)',`<div class="cards"><div><p><b>방법 A. CTE로 미리 집계 → JOIN</b></p><pre class="code"><b>WITH</b> cust <b>AS</b> (
+  <b>SELECT</b> customer_id, <b>AVG</b>(amount) <b>AS</b> cust_avg
+  <b>FROM</b> orders_perf
+  <b>GROUP BY</b> customer_id     <i>-- 1000행, 한 번만</i>
+)
+<b>SELECT</b> o.order_id, o.customer_id, o.amount, c.cust_avg
+<b>FROM</b> orders_perf <b>AS</b> o
+<b>JOIN</b> cust <b>AS</b> c <b>ON</b> o.customer_id = c.customer_id;</pre></div><div><p><b>방법 B. 윈도우 함수</b></p><pre class="code"><b>SELECT</b> order_id, customer_id, amount,
+  <b>AVG</b>(amount) <b>OVER</b> (
+    <i>PARTITION BY</i> customer_id
+  ) <b>AS</b> cust_avg
+<b>FROM</b> orders_perf;</pre><p class="small">「개별 행은 유지하면서 그룹 평균을 옆에 붙이기」 = 윈도우 함수가 태어난 이유 그 자체!</p></div></div><p>고친 뒤 실행계획 (<b>예시 출력</b>, 방법 A):</p><pre class="code">Hash Join (actual ... rows=100000 <i>loops=1</i>)
+  -> Seq Scan on orders_perf o (... rows=100000 <i>loops=1</i>)
+  -> Hash
+     -> HashAggregate (... rows=1000 <i>loops=1</i>)
+        -> Seq Scan on orders_perf (... rows=100000 <i>loops=1</i>)</pre><p>모든 loops가 <b>1</b>이 됐어요. 반복이 사라졌어요.</p>`],
+['7. 검증: 같은 결과? 정말 빨라졌나?',`<p>① 지문 비교: 세 쿼리 모두 <b>100,000행, checksum 50,500,000</b>. 값까지 한 행씩 비교해도 완전히 같았어요. ✓</p><p>② 시간: 같은 데이터로 <b>5번씩</b> 재서 가운데 값(중앙값)을 비교했어요. 아래는 이 아티팩트를 만들면서 <b>SQLite로 실제 측정한 값</b>이에요 (PostgreSQL·내 컴퓨터에선 숫자가 달라요. 경향을 보세요).</p><div id="csBars"></div>`],
+['8. 결과 기록 & 보고',`<p>수업의 기록 양식대로 정리하면:</p><div class="scroll"><table class="t"><tr><th>비교 항목</th><th>Before (상관 서브쿼리)</th><th>After (CTE / 윈도우)</th></tr><tr><td>실제 결과 행 수</td><td>100,000</td><td>100,000</td></tr><tr><td>결과 내용 동일 여부</td><td colspan="2">동일 (행 수·체크섬·값 전부)</td></tr><tr><td>주요 노드</td><td>SubPlan, Index Scan <b>loops=100,000</b></td><td>Hash Join / WindowAgg, <b>loops=1</b></td></tr><tr><td>평균 계산 횟수</td><td>100,000번</td><td>1,000번</td></tr><tr><td>읽은 행 (대략)</td><td>1,000만 행</td><td>20만 행 이하</td></tr><tr><td>실행시간 (SQLite 중앙값)</td><td>약 2,000ms</td><td>약 90ms (<b>약 23배</b>)</td></tr><tr><td>선택한 구조와 이유</td><td colspan="2">윈도우 함수: 가장 짧고 의도(행 유지 + 고객 평균)가 그대로 읽힘. CTE도 성능 비슷, 고객 평균을 다른 곳에서도 쓸 거면 CTE.</td></tr></table></div><div class="eg">팀에 보낼 한 줄: 「대시보드 고객 평균 표, 같은 평균을 주문마다 반복 계산하던 걸 고객별 한 번 계산으로 바꿨어요. 결과는 동일하고 로딩 2초 → 0.1초.」</div><p class="small">교훈: 인덱스를 쓴다고 끝이 아니에요. <b>한 번은 빨라도 너무 많이 반복하면</b> 느려요. loops를 보고 「왜 이렇게 많이?」를 물어보는 게 핵심.</p>`]];
+let csI=0;
+function cs(){$('#csNav').innerHTML=CS.map((c,i)=>`<button class="btn${i===csI?' on':''}" data-cs="${i}">${i+1}</button>`).join('');
+  $$('#csNav [data-cs]').forEach(b=>b.onclick=()=>{csI=+b.dataset.cs;cs()});
+  $('#csBox').innerHTML=`<h3>${CS[csI][0]}</h3>`+CS[csI][1];
+  const bars=$('#csBars');if(bars){const D=[['Before: 상관 서브쿼리',2008],['After A: CTE + JOIN',88],['After B: 윈도우 함수',87]];
+    bars.innerHTML=D.map(d=>`<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;gap:8px;font-weight:600"><span>${d[0]}</span><span style="white-space:nowrap">${d[1].toLocaleString()} ms</span></div><div style="height:18px;border-radius:5px;background:${d[1]>1000?'var(--mag)':'var(--blue)'};width:${Math.max(d[1]/2008*100,1.5)}%"></div></div>`).join('')+'<p class="small">5회 측정 기록(ms): Before 1940·1994·2063·2105·2008 / CTE 87·108·87·88·89 / 윈도우 89·88·83·84·87. 한 번만 재면 108처럼 튀는 값이 섞일 수 있어서 여러 번 재요.</p>'}
+  $('#csPrev').disabled=csI===0;$('#csNext').disabled=csI===CS.length-1}
+$('#csPrev').onclick=()=>{csI--;cs()};$('#csNext').onclick=()=>{csI++;cs()};cs();
+
+/* ---------- CTE 쌓기 ---------- */
+const S1Q=`  SELECT o.order_id, o.customer_id,
+    SUM(i.quantity * i.unit_price) AS order_sales
+  FROM orders AS o
+  JOIN order_items AS i ON o.order_id = i.order_id
+  WHERE o.status = 'completed'
+  GROUP BY o.order_id, o.customer_id`;
+const S2Q=`  SELECT customer_id,
+    SUM(order_sales) AS total_sales
+  FROM order_summary
+  GROUP BY customer_id`;
+const CTE=[
+['1단계: 그냥 돌려 보기',S1Q.replace(/^  /gm,'')+';',['order_id','customer_id','order_sales'],[[1,1,100],[2,2,200],[3,1,100],[4,3,100],[5,1,100],[6,2,100]],'먼저 「주문별 매출」만 만들어서 실행. 6행, 숫자 맞음 ✓ 이제 이걸 다음 단계의 재료로 쓰고 싶어요.'],
+['2단계: 이름표 붙여 감싸기',`WITH order_summary AS (\n${S1Q}\n)\nSELECT *\nFROM order_summary;`,['order_id','customer_id','order_sales'],[[1,1,100],[2,2,200],[3,1,100],[4,3,100],[5,1,100],[6,2,100]],'1단계 쿼리를 WITH order_summary AS ( … )로 감쌌을 뿐. 결과는 똑같아요. 이제 아래에서 order_summary를 표처럼 부를 수 있어요.'],
+['3단계: 다음 단계 붙이기',`WITH order_summary AS (\n${S1Q}\n),\ncustomer_summary AS (\n${S2Q}\n)\nSELECT *\nFROM customer_summary;`,['customer_id','total_sales'],[[1,300],[2,300],[3,100]],'쉼표 찍고 customer_summary 추가. FROM order_summary로 1단계 결과를 재료로 썼어요. 고객별 3행.'],
+['4단계: 진짜 질문 던지기',`WITH order_summary AS (\n${S1Q}\n),\ncustomer_summary AS (\n${S2Q}\n)\nSELECT customer_id, total_sales\nFROM customer_summary\nWHERE total_sales >= 250\nORDER BY customer_id;`,['customer_id','total_sales'],[[1,300],[2,300]],'마지막 SELECT에서 「250 이상인 고객」만. 완성! 위에서부터 읽으면: 주문별 매출 → 고객별 합계 → 250 이상 거르기.']];
+let cteI=0;
+function cte(){$('#cteNav').innerHTML=CTE.map((c,i)=>`<button class="btn${i===cteI?' on':''}" data-cte="${i}">${esc(c[0])}</button>`).join('');
+  $$('#cteNav [data-cte]').forEach(b=>b.onclick=()=>{cteI=+b.dataset.cte;cte()});
+  const c=CTE[cteI];$('#cteCode').textContent=c[1];$('#cteTbl').innerHTML=tbl(c[2],c[3],{num:c[2].map((_,i)=>i)});$('#cteMsg').textContent=c[4]}
+cte();
+
+/* ---------- 그레인 체험 ---------- */
+const GR={
+ c:['customers',['customer_id','customer_name','region'],[[1,'민수','서울']],'1줄 = 고객 1명. 민수는 사람이 1명이니까 1줄.'],
+ o:['orders',['order_id','customer_id','order_date','status'],[[1,1,'2026-01-05','completed'],[3,1,'2026-02-05','completed'],[5,1,'2026-03-05','completed']],'1줄 = 주문 1건(영수증 1장). 민수는 3번 샀으니 3줄.'],
+ i:['order_items',['order_id','product_id','quantity','unit_price'],[[1,101,1,50],[1,102,1,50],[3,101,2,50],[5,103,1,100]],'1줄 = 주문 속 상품 1종(영수증의 품목 줄). 주문 1에 상품이 2개라 주문은 3건인데 4줄! order_id 1이 두 번 나와요.'],
+ v:['completed_order_sales (뷰)',['order_id','customer_id','order_date','order_sales'],[[1,1,'2026-01-05',100],[3,1,'2026-02-05',100],[5,1,'2026-03-05',100]],'1줄 = 완료 주문 1건 + 그 주문의 합계 금액. orders처럼 3줄. 주문 1의 품목 두 줄(50+50)이 100 한 줄로 합쳐졌어요.'],
+ x:['뷰 + order_items 잘못 붙임',['order_id','product_id','order_sales (뷰에서 복사)'],[[1,101,100],[1,102,100],[3,101,100],[5,103,100]],'뷰(주문 1건 = 1줄)를 품목 표(상품 1종 = 1줄)에 붙였더니, 줄 수가 품목 기준 4줄로 늘고 주문 1의 합계 100이 두 줄에 복사됐어요. 더하면 민수 매출이 300이 아니라 400!']};
+let grK='i';
+function gr(){$('#grBtns').innerHTML=Object.entries(GR).map(([k,v])=>`<button class="btn${k===grK?' on':''}" data-gr="${k}">${esc(v[0])}</button>`).join('');
+  $$('#grBtns [data-gr]').forEach(b=>b.onclick=()=>{grK=b.dataset.gr;gr()});
+  const g=GR[grK];$('#grTbl').innerHTML=tbl(g[1],g[2],{cls:ri=>(grK==='i'||grK==='x')&&g[2][ri][0]===1?'hl':''});
+  $('#grMsg').innerHTML=`민수가 <span class="big" style="font-size:28px">${g[2].length}줄</span> · ${esc(g[3])}`}
+gr();
+
+/* ---------- W3 뻥튀기 ---------- */
+const ITEMS=[[1,'SQL 입문',1,50],[1,'Python 입문',1,50],[2,'통계 입문',2,100],[3,'SQL 입문',2,50],[4,'Python 입문',2,50],[5,'통계 입문',1,100],[6,'SQL 입문',1,50],[6,'Python 입문',1,50]];
+const OSALES={1:100,2:200,3:100,4:100,5:100,6:100};
+function dup(m){$$('[data-dup]').forEach(b=>b.classList.toggle('on',b.dataset.dup==m));
+  if(m==0){$('#dupBox').innerHTML=tbl(['order_id','상품','수량','단가','line_sales = 수량×단가'],ITEMS.map(r=>[r[0],r[1],r[2],r[3],r[2]*r[3]]),{num:[2,3,4]});$('#dupSum').innerHTML='상품 행마다 자기 금액만 더함 → SUM = <span class="big">700</span>'}
+  else{const seen={};$('#dupBox').innerHTML=tbl(['order_id','상품 (붙은 상세 행)','order_sales (뷰에서 옴)'],ITEMS.map(r=>[r[0],r[1],OSALES[r[0]]]),{num:[2],cls:ri=>ITEMS[ri][0]===1||ITEMS[ri][0]===6?'hl':''});$('#dupSum').innerHTML='주문1·주문6의 100이 상품 수만큼 두 번씩 더해짐 → SUM = <span class="big">900</span>'}}
+$$('[data-dup]').forEach(b=>b.onclick=()=>dup(b.dataset.dup));dup(0);
+
+/* ---------- W4 ON vs WHERE ---------- */
+function pos(m){$$('[data-pos]').forEach(b=>b.classList.toggle('on',b.dataset.pos===m));
+  const cond=`o.status = 'completed'\n  AND o.order_date >= DATE '2026-03-01'\n  AND o.order_date <  DATE '2026-04-01'`;
+  $('#posCode').textContent=m==='on'?`SELECT c.customer_id, c.customer_name, o.order_id\nFROM customers AS c\nLEFT JOIN orders AS o\n  ON c.customer_id = o.customer_id\n  AND ${cond};`:`SELECT c.customer_id, c.customer_name, o.order_id\nFROM customers AS c\nLEFT JOIN orders AS o\n  ON c.customer_id = o.customer_id\nWHERE ${cond};`;
+  const rows=m==='on'?[[1,'민수',5],[2,'서연',6],[3,'지훈',null],[4,'유진',null]]:[[1,'민수',5],[2,'서연',6]];
+  $('#posTbl').innerHTML=tbl(['customer_id','customer_name','order_id'],rows,{num:[0,2]});
+  $('#posMsg').textContent=m==='on'?'4명 모두 남았어요. 요구사항 그대로! (지훈·유진은 붙일 3월 완료 주문이 없어 NULL)':'지훈·유진이 사라졌어요. NULL = \'completed\'가 참이 아니라서 WHERE에서 탈락!'}
+$$('[data-pos]').forEach(b=>b.onclick=()=>pos(b.dataset.pos));pos('on');
+
+/* ---------- W6 A·B·C ---------- */
+const ABC={A:[['orders_perf 10만 행','',100],['인덱스로 고객 42만 바로 찾기 (Index Cond)','',0.1],['결과 100행','mag',0.1]],B:[['orders_perf 10만 행','',100],['CTE가 바깥 쿼리와 통합됨 → 조건이 안으로 들어감','',0.1],['인덱스로 고객 42만 (A와 비슷한 계획)','',0.1],['결과 100행','mag',0.1]],C:[['orders_perf 10만 행','',100],['CTE 결과를 먼저 통째로 만듦: 100,000행','',100],['CTE Scan + Filter (customer_id = 42)','',100],['Rows Removed by Filter: 99,900 → 결과 100행','mag',0.1]]};
+function abc(k){$$('[data-abc]').forEach(b=>b.classList.toggle('on',b.dataset.abc===k));
+  $('#abcBox').innerHTML=ABC[k].map(r=>`<div style="margin:8px 0"><div style="font-size:15px;font-weight:600">${esc(r[0])}</div><div style="height:16px;border-radius:5px;background:${r[1]?'var(--mag)':'var(--blue)'};width:${Math.max(r[2],1.5)}%"></div></div>`).join('')+`<p class="small">${k==='C'?'막대 길이 = 다룬 행 수. C는 일단 10만 행을 다 만들고 나서 거르기 때문에 일이 훨씬 많아요.':'막대 길이 = 다룬 행 수. 조건이 일찍 적용되어 100행만 다뤄요.'}</p>`}
+$$('[data-abc]').forEach(b=>b.onclick=()=>abc(b.dataset.abc));abc('A');
+
+/* ---------- W7 윈도우 돋보기 ---------- */
+const COS=[[1,1,'2026-01-05',100],[3,1,'2026-02-05',100],[5,1,'2026-03-05',100],[2,2,'2026-01-20',200],[6,2,'2026-03-20',100],[4,3,'2026-02-20',100]];
+const WF={
+ part:{name:'고객별 합계',code:'SUM(order_sales) OVER (PARTITION BY customer_id)',frame:i=>COS.map((r,j)=>j).filter(j=>COS[j][1]===COS[i][1]),val:f=>f.reduce((a,j)=>a+COS[j][3],0)},
+ all:{name:'전체 합계',code:'SUM(order_sales) OVER ()',frame:()=>COS.map((r,j)=>j),val:f=>f.reduce((a,j)=>a+COS[j][3],0)},
+ cum:{name:'고객별 누적합',code:'SUM(order_sales) OVER (\n  PARTITION BY customer_id\n  ORDER BY order_date, order_id\n  ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)',frame:i=>COS.map((r,j)=>j).filter(j=>COS[j][1]===COS[i][1]&&j<=i),val:f=>f.reduce((a,j)=>a+COS[j][3],0)},
+ mv:{name:'고객별 2행 이동평균',code:'AVG(order_sales) OVER (\n  PARTITION BY customer_id\n  ORDER BY order_date, order_id\n  ROWS BETWEEN 1 PRECEDING AND CURRENT ROW)',frame:i=>COS.map((r,j)=>j).filter(j=>COS[j][1]===COS[i][1]&&j<=i).slice(-2),val:f=>Math.round(f.reduce((a,j)=>a+COS[j][3],0)/f.length*100)/100},
+ lag:{name:'고객별 LAG',code:'LAG(order_sales) OVER (\n  PARTITION BY customer_id\n  ORDER BY order_date, order_id)',frame:i=>{const p=COS.map((r,j)=>j).filter(j=>COS[j][1]===COS[i][1]&&j<i);return p.length?[p[p.length-1]]:[]},val:f=>f.length?COS[f[0]][3]:null}
+};
+let wfK='part',wfSel=0;
+function win(){$('#winFns').innerHTML=Object.entries(WF).map(([k,v])=>`<button class="btn${k===wfK?' on':''}" data-wf="${k}">${v.name}</button>`).join('');
+  $$('#winFns [data-wf]').forEach(b=>b.onclick=()=>{wfK=b.dataset.wf;win()});
+  const F=WF[wfK];$('#winCode').textContent=F.code+' AS result';
+  const fr=F.frame(wfSel);
+  $('#winTbl').innerHTML=tbl(['order_id','customer_id','order_date','order_sales','result'],COS.map((r,i)=>[...r,F.val(F.frame(i))]),{num:[0,1,3,4],click:true,cls:ri=>ri===wfSel?'hl':fr.includes(ri)?'hb':''});
+  $$('#winTbl [data-ri]').forEach(tr=>tr.onclick=()=>{wfSel=+tr.dataset.ri;win()});
+  const v=F.val(fr);$('#winMsg').innerHTML=`분홍 = 지금 고른 행(주문 ${COS[wfSel][0]}), 파랑 = 계산에 쓰인 다른 행. 이 행의 result = <b>${v===null?'NULL (이전 행 없음)':v}</b>. 표의 행 수는 6행 그대로!`}
+win();
+
+/* ---------- W8 동점 실험실 ---------- */
+let RK=[['민수',300],['서연',300],['지훈',100],['유진',100],['하늘',50]];
+function rank(){const s=RK.map((r,i)=>({n:r[0],v:+r[1]||0,i})).sort((a,b)=>b.v-a.v||a.i-b.i);
+  let rk=0,dr=0,prev=null;s.forEach((o,k)=>{if(o.v!==prev){rk=k+1;dr++;prev=o.v}o.rn=k+1;o.rk=rk;o.dr=dr});
+  $('#rankBox').innerHTML='<table class="t"><thead><tr><th>고객</th><th class="r">구매금액 (바꿔 보세요)</th><th class="r">ROW_NUMBER</th><th class="r">RANK</th><th class="r">DENSE_RANK</th></tr></thead><tbody>'+s.map(o=>`<tr><td>${esc(o.n)}</td><td class="r"><input type="number" step="50" min="0" value="${o.v}" data-rk="${o.i}" aria-label="${esc(o.n)} 구매금액" style="width:96px;font-size:16px;padding:6px;border-radius:8px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);text-align:right"></td><td class="r">${o.rn}</td><td class="r">${o.rk}</td><td class="r"><b>${o.dr}</b></td></tr>`).join('')+'</tbody></table><p class="small">정렬: 구매금액 큰 순. ROW_NUMBER는 동점일 때 위 목록 순서(고객 순)로 번호를 매겼어요.</p>';
+  $$('#rankBox [data-rk]').forEach(inp=>inp.onchange=()=>{RK[+inp.dataset.rk][1]=+inp.value||0;rank();const n=$(`#rankBox [data-rk="${inp.dataset.rk}"]`);if(n)n.focus()})}
+rank();
+
+/* ---------- W9 빈 달 함정 ---------- */
+function gap(m){$$('[data-gap]').forEach(b=>b.classList.toggle('on',b.dataset.gap===m));
+  let rows,msg;
+  if(m==='full'){rows=[['2026-01',300,null,null],['2026-02',200,300,-33.33],['2026-03',200,200,0]];msg='정상: 달이 다 있어서 「이전 행 = 지난달」이 맞아요.'}
+  else if(m==='gap'){rows=[['2026-01',300,null,null],['2026-03',200,300,-33.33]];msg='함정! 3월의 「이전 행」이 1월이 됐어요. 3월 vs 2월 비교인 척하지만 사실은 3월 vs 1월. LAG는 이전 「달」이 아니라 이전 「행」!'}
+  else{rows=[['2026-01',300,null,null],['2026-02',0,300,-100],['2026-03',200,0,null]];msg='해결: 월 목록(달력 테이블·generate_series)을 먼저 만들고 0을 채우면 비교가 정확해져요. 3월은 지난달이 0이라 NULLIF 덕분에 오류 대신 NULL.'}
+  $('#gapTbl').innerHTML=tbl(['sales_month','monthly_sales','previous_sales (LAG)','growth_rate_pct'],rows,{num:[1,2,3],cls:ri=>m==='gap'&&ri===1?'hl':m==='fix'&&ri===1?'hb':''});$('#gapMsg').textContent=msg}
+$$('[data-gap]').forEach(b=>b.onclick=()=>gap(b.dataset.gap));gap('full');
+
+/* ---------- ERD 끈 ---------- */
+function rel(){const s=$('#relSvg'),box=$('#erd').getBoundingClientRect();const c=id=>{const r=$(id).getBoundingClientRect();return{x:r.left-box.left,y:r.top-box.top,w:r.width,h:r.height}};
+  const C=c('#rcC'),O=c('#rcO'),P=c('#rcP'),I=c('#rcI');
+  const line=(x1,y1,x2,y2,lab)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#e0115f" stroke-width="2.5" stroke-dasharray="5 4"/><rect x="${(x1+x2)/2-17}" y="${(y1+y2)/2-10}" width="34" height="20" rx="10" fill="#e0115f"/><text x="${(x1+x2)/2}" y="${(y1+y2)/2+4}" text-anchor="middle">${lab}</text>`;
+  s.innerHTML=line(C.x+C.w,C.y+C.h*.45,O.x,O.y+O.h*.45,'1:N')+line(O.x+O.w*.5,O.y+O.h,I.x+I.w*.5,I.y,'1:N')+line(P.x+P.w,P.y+P.h*.5,I.x,I.y+I.h*.5,'1:N')}
+const roE=new ResizeObserver(rel);roE.observe($('#erd'));
+
+/* ---------- SQL 실습실 ---------- */
+const SEED=`CREATE TABLE customers (customer_id INTEGER PRIMARY KEY, customer_name VARCHAR(30) NOT NULL, region VARCHAR(20) NOT NULL);
+CREATE TABLE products (product_id INTEGER PRIMARY KEY, product_name VARCHAR(50) NOT NULL);
+CREATE TABLE orders (order_id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(customer_id), order_date DATE NOT NULL, status VARCHAR(20) NOT NULL CHECK (status IN ('completed','cancelled')));
+CREATE TABLE order_items (order_id INTEGER REFERENCES orders(order_id), product_id INTEGER REFERENCES products(product_id), quantity INTEGER NOT NULL CHECK (quantity > 0), unit_price NUMERIC(10,2) NOT NULL CHECK (unit_price >= 0), PRIMARY KEY (order_id, product_id));
+INSERT INTO customers VALUES (1,'민수','서울'),(2,'서연','서울'),(3,'지훈','부산'),(4,'유진','부산');
+INSERT INTO products VALUES (101,'SQL 입문'),(102,'Python 입문'),(103,'통계 입문');
+INSERT INTO orders VALUES (1,1,'2026-01-05','completed'),(2,2,'2026-01-20','completed'),(3,1,'2026-02-05','completed'),(4,3,'2026-02-20','completed'),(5,1,'2026-03-05','completed'),(6,2,'2026-03-20','completed'),(7,3,'2026-03-25','cancelled');
+INSERT INTO order_items VALUES (1,101,1,50),(1,102,1,50),(2,103,2,100),(3,101,2,50),(4,102,2,50),(5,103,1,100),(6,101,1,50),(6,102,1,50),(7,103,9,100);
+CREATE VIEW completed_order_sales AS SELECT o.order_id, o.customer_id, o.order_date, SUM(i.quantity * i.unit_price) AS order_sales FROM orders AS o JOIN order_items AS i ON o.order_id = i.order_id WHERE o.status = 'completed' GROUP BY o.order_id, o.customer_id, o.order_date;`;
+const EX=[
+['p17 · 고객별 구매 상세 (8행)',`SELECT\n  c.customer_name,\n  o.order_id,\n  o.order_date,\n  p.product_name,\n  i.quantity,\n  i.unit_price,\n  i.quantity * i.unit_price AS line_sales\nFROM customers AS c\nJOIN orders AS o\n  ON c.customer_id = o.customer_id\nJOIN order_items AS i\n  ON o.order_id = i.order_id\nJOIN products AS p\n  ON i.product_id = p.product_id\nWHERE o.status = 'completed'\nORDER BY o.order_id, i.product_id;`],
+['p18 · COUNT(*) vs COUNT(DISTINCT)',`SELECT\n  COUNT(*) AS joined_rows,\n  COUNT(DISTINCT o.order_id) AS completed_orders,\n  SUM(i.quantity * i.unit_price) AS total_sales\nFROM orders AS o\nJOIN order_items AS i\n  ON o.order_id = i.order_id\nWHERE o.status = 'completed';`],
+['p19 · 뷰 조회',`SELECT *\nFROM completed_order_sales\nORDER BY order_id;`],
+['p20 · 잘못된 결합 (900)',`SELECT SUM(s.order_sales) AS wrong_total\nFROM completed_order_sales AS s\nJOIN order_items AS i\n  ON s.order_id = i.order_id;`],
+['p21 · LEFT JOIN + WHERE (잘못)',`SELECT\n  c.customer_id,\n  c.customer_name,\n  o.order_id\nFROM customers AS c\nLEFT JOIN orders AS o\n  ON c.customer_id = o.customer_id\nWHERE o.status = 'completed'\n  AND o.order_date >= DATE '2026-03-01'\n  AND o.order_date < DATE '2026-04-01'\nORDER BY c.customer_id, o.order_id;`],
+['p21 · LEFT JOIN + ON (정답)',`SELECT\n  c.customer_id,\n  c.customer_name,\n  o.order_id\nFROM customers AS c\nLEFT JOIN orders AS o\n  ON c.customer_id = o.customer_id\n  AND o.status = 'completed'\n  AND o.order_date >= DATE '2026-03-01'\n  AND o.order_date < DATE '2026-04-01'\nORDER BY c.customer_id, o.order_id;`],
+['p22 · 중첩 서브쿼리',`SELECT\n  customer_id,\n  total_sales\nFROM (\n  SELECT\n    customer_id,\n    SUM(order_sales) AS total_sales\n  FROM (\n    SELECT\n      o.order_id,\n      o.customer_id,\n      SUM(i.quantity * i.unit_price) AS order_sales\n    FROM orders AS o\n    JOIN order_items AS i\n      ON o.order_id = i.order_id\n    WHERE o.status = 'completed'\n    GROUP BY o.order_id, o.customer_id\n  ) AS order_summary\n  GROUP BY customer_id\n) AS customer_summary\nWHERE total_sales >= 250\nORDER BY customer_id;`],
+['p24 · CTE',`WITH order_summary AS (\n  SELECT\n    o.order_id,\n    o.customer_id,\n    SUM(i.quantity * i.unit_price) AS order_sales\n  FROM orders AS o\n  JOIN order_items AS i\n    ON o.order_id = i.order_id\n  WHERE o.status = 'completed'\n  GROUP BY o.order_id, o.customer_id\n),\ncustomer_summary AS (\n  SELECT\n    customer_id,\n    SUM(order_sales) AS total_sales\n  FROM order_summary\n  GROUP BY customer_id\n)\nSELECT\n  customer_id,\n  total_sales\nFROM customer_summary\nWHERE total_sales >= 250\nORDER BY customer_id;`],
+['p29 · GROUP BY vs OVER',`SELECT\n  order_id,\n  customer_id,\n  order_sales,\n  SUM(order_sales) OVER (\n    PARTITION BY customer_id\n  ) AS customer_sales\nFROM completed_order_sales\nORDER BY customer_id, order_id;`],
+['p31 · 순위 삼형제',`WITH customer_sales AS (\n  SELECT\n    customer_id,\n    SUM(order_sales) AS total_sales\n  FROM completed_order_sales\n  GROUP BY customer_id\n)\nSELECT\n  customer_id,\n  total_sales,\n  ROW_NUMBER() OVER (ORDER BY total_sales DESC, customer_id) AS row_no,\n  RANK() OVER (ORDER BY total_sales DESC) AS sales_rank,\n  DENSE_RANK() OVER (ORDER BY total_sales DESC) AS dense_sales_rank\nFROM customer_sales\nORDER BY total_sales DESC, customer_id;`],
+['p32 · 고객별 최근 주문',`WITH ranked_orders AS (\n  SELECT\n    order_id,\n    customer_id,\n    order_date,\n    order_sales,\n    ROW_NUMBER() OVER (\n      PARTITION BY customer_id\n      ORDER BY order_date DESC, order_id DESC\n    ) AS rn\n  FROM completed_order_sales\n)\nSELECT customer_id, order_id, order_date, order_sales\nFROM ranked_orders\nWHERE rn = 1\nORDER BY customer_id;`],
+['p33 · 매출 기여도',`WITH customer_sales AS (\n  SELECT\n    customer_id,\n    SUM(order_sales) AS total_sales\n  FROM completed_order_sales\n  GROUP BY customer_id\n)\nSELECT\n  customer_id,\n  total_sales,\n  SUM(total_sales) OVER () AS overall_sales,\n  ROUND(\n    100.0 * total_sales\n    / NULLIF(SUM(total_sales) OVER (), 0),\n    2\n  ) AS sales_share_pct\nFROM customer_sales\nORDER BY customer_id;`],
+['p34 · 월별 누적 매출',`WITH monthly_sales AS (\n  SELECT\n    DATE_TRUNC('month', order_date)::date AS sales_month,\n    SUM(order_sales) AS monthly_sales\n  FROM completed_order_sales\n  GROUP BY DATE_TRUNC('month', order_date)::date\n)\nSELECT\n  sales_month,\n  monthly_sales,\n  SUM(monthly_sales) OVER (\n    ORDER BY sales_month\n    ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW\n  ) AS cumulative_sales\nFROM monthly_sales\nORDER BY sales_month;`],
+['p36 · LAG 전월 대비',`WITH monthly_sales AS (\n  SELECT\n    DATE_TRUNC('month', order_date)::date AS sales_month,\n    SUM(order_sales) AS monthly_sales\n  FROM completed_order_sales\n  GROUP BY DATE_TRUNC('month', order_date)::date\n),\ncompared AS (\n  SELECT\n    sales_month,\n    monthly_sales,\n    LAG(monthly_sales) OVER (ORDER BY sales_month) AS previous_sales\n  FROM monthly_sales\n)\nSELECT\n  sales_month,\n  monthly_sales,\n  previous_sales,\n  monthly_sales - previous_sales AS sales_change,\n  ROUND(\n    100.0 * (monthly_sales - previous_sales)\n    / NULLIF(previous_sales, 0),\n    2\n  ) AS growth_rate_pct\nFROM compared\nORDER BY sales_month;`],
+['p37 · 2개월 이동평균',`WITH monthly_sales AS (\n  SELECT\n    DATE_TRUNC('month', order_date)::date AS sales_month,\n    SUM(order_sales) AS monthly_sales\n  FROM completed_order_sales\n  GROUP BY DATE_TRUNC('month', order_date)::date\n)\nSELECT\n  sales_month,\n  monthly_sales,\n  ROUND(\n    AVG(monthly_sales) OVER (\n      ORDER BY sales_month\n      ROWS BETWEEN 1 PRECEDING AND CURRENT ROW\n    ),\n    2\n  ) AS moving_avg_2months\nFROM monthly_sales\nORDER BY sales_month;`],
+['p39 · 10만 행 테이블 만들기',`CREATE TABLE orders_perf (\n  order_id INTEGER PRIMARY KEY,\n  customer_id INTEGER NOT NULL,\n  order_date DATE NOT NULL,\n  amount NUMERIC(12, 2) NOT NULL\n);\n\nINSERT INTO orders_perf\n  (order_id, customer_id, order_date, amount)\nSELECT\n  g,\n  (g % 1000) + 1,\n  DATE '2026-01-01' + (g % 365),\n  ((g % 100) + 1) * 10\nFROM generate_series(1, 100000) AS s(g);\n\nANALYZE orders_perf;\n\nSELECT COUNT(*) AS total_rows FROM orders_perf;`],
+['p40 · 실행계획 보기 (인덱스 전후)',`EXPLAIN (ANALYZE, BUFFERS)\nSELECT order_id, customer_id, amount\nFROM orders_perf\nWHERE customer_id = 42;`],
+['p40 · 인덱스 만들기',`CREATE INDEX idx_orders_perf_customer\nON orders_perf(customer_id);\n\nANALYZE orders_perf;`],
+['p41 · A. FROM절 서브쿼리',`EXPLAIN (ANALYZE, BUFFERS)\nSELECT *\nFROM (\n  SELECT order_id, customer_id, amount\n  FROM orders_perf\n) AS s\nWHERE customer_id = 42;`],
+['p41 · B. 일반 CTE',`EXPLAIN (ANALYZE, BUFFERS)\nWITH s AS (\n  SELECT order_id, customer_id, amount\n  FROM orders_perf\n)\nSELECT *\nFROM s\nWHERE customer_id = 42;`],
+['p41 · C. MATERIALIZED CTE',`EXPLAIN (ANALYZE, BUFFERS)\nWITH s AS MATERIALIZED (\n  SELECT order_id, customer_id, amount\n  FROM orders_perf\n)\nSELECT *\nFROM s\nWHERE customer_id = 42;`],
+['실무 사례 · Before 상관 서브쿼리 (2만 행 축소판)',`-- 브라우저 엔진은 느려서 2만 행으로 줄였어요 (주문 1~20000)\n-- 먼저 p39 테이블 + p40 인덱스를 만들어 두세요. 몇 초 걸릴 수 있어요\nWITH small AS (\n  SELECT * FROM orders_perf WHERE order_id <= 20000\n)\nSELECT COUNT(*) AS n_rows, SUM(cust_avg) AS checksum\nFROM (\n  SELECT o.order_id, o.amount,\n    (SELECT AVG(x.amount) FROM small AS x\n     WHERE x.customer_id = o.customer_id) AS cust_avg\n  FROM small AS o\n) t;`],
+['실무 사례 · After A CTE + JOIN (2만 행)',`WITH small AS (\n  SELECT * FROM orders_perf WHERE order_id <= 20000\n),\ncust AS (\n  SELECT customer_id, AVG(amount) AS cust_avg\n  FROM small\n  GROUP BY customer_id\n)\nSELECT COUNT(*) AS n_rows, SUM(c.cust_avg) AS checksum\nFROM small AS o\nJOIN cust AS c ON o.customer_id = c.customer_id;`],
+['실무 사례 · After B 윈도우 함수 (2만 행)',`WITH small AS (\n  SELECT * FROM orders_perf WHERE order_id <= 20000\n)\nSELECT COUNT(*) AS n_rows, SUM(cust_avg) AS checksum\nFROM (\n  SELECT order_id, amount,\n    AVG(amount) OVER (PARTITION BY customer_id) AS cust_avg\n  FROM small\n) t;`],
+['복합키 막힘 실험',`-- 주문 1에는 이미 SQL 입문(101)이 있어요. 한 줄 더 넣으면?\nINSERT INTO order_items VALUES (1, 101, 1, 50);\n-- 오류 UNIQUE constraint failed = PK(짝) 중복이라 막힘!\n-- PostgreSQL에선 duplicate key value violates unique constraint`],
+['무결성 실험: CHECK·외래키',`-- 한 문장씩 골라 실행해 보세요 (나머지는 -- 로 막아 두기)\n\n-- ① CHECK 위반: status는 completed / cancelled만 허용\nINSERT INTO orders VALUES (8, 1, '2026-04-01', 'refunded');\n\n-- ② CHECK 위반: quantity는 0보다 커야 함\n-- INSERT INTO order_items VALUES (2, 101, 0, 50);\n\n-- ③ 외래키 위반: 고객 99번은 없음\n-- INSERT INTO orders VALUES (9, 99, '2026-04-01', 'completed');\n\n-- ④ NOT NULL 위반: 주문일 비우기\n-- INSERT INTO orders VALUES (10, 1, NULL, 'completed');`],
+['집계 FILTER 절 (실행계획 Filter와 다른 것)',`SELECT\n  COUNT(*) AS all_orders,\n  COUNT(*) FILTER (WHERE status = 'completed') AS completed,\n  COUNT(*) FILTER (WHERE status = 'cancelled') AS cancelled\nFROM orders;`],
+['뷰에 WHERE 걸고 실행계획 보기',`EXPLAIN\nSELECT *\nFROM completed_order_sales\nWHERE customer_id = 1;`],
+['뷰 · 그레인 맞춘 올바른 결합 (700)',`SELECT\n  SUM(s.order_sales) AS total_sales,\n  SUM(i.item_kinds) AS items\nFROM completed_order_sales AS s\nJOIN (\n  SELECT order_id, COUNT(*) AS item_kinds\n  FROM order_items\n  GROUP BY order_id\n) AS i\n  ON s.order_id = i.order_id;`]];
+const MIS=[
+{t:'완료 주문 상세 만들기',d:'고객 이름, 주문 ID, 상품명, 수량, 단가, 수량×단가(line_sales)를 완료 주문만 보여 주세요. (8행이 나와야 해요)',ref:EX[0][1]},
+{t:'진짜 주문 수 세기',d:'완료 주문에 대해 조인 행 수, 고유 주문 수, 총매출을 한 줄로. (8, 6, 700)',ref:EX[1][1]},
+{t:'모든 고객 + 3월 완료 주문',d:'고객 4명을 모두 보여 주고, 3월 완료 주문이 있으면 주문 ID를 붙이세요. (조건 위치 주의!)',ref:EX[5][1]},
+{t:'250 이상 고객을 CTE로',d:'WITH로 주문별 매출 → 고객별 매출을 만들고, 누적 구매 250 이상인 고객 ID와 합계를 보여 주세요.',ref:EX[7][1]},
+{t:'개별 주문 + 고객별 합계',d:'뷰 completed_order_sales의 6행을 유지하면서 옆에 고객별 매출 합계 칸을 붙이세요.',ref:EX[8][1]},
+{t:'고객별 가장 최근 주문',d:'고객마다 가장 최근 완료 주문 한 건(customer_id, order_id, order_date, order_sales)만 남기세요.',ref:EX[10][1]},
+{t:'순위 삼형제 나란히',d:'고객별 총매출과 ROW_NUMBER, RANK, DENSE_RANK를 한 표에 보여 주세요.',ref:EX[9][1]},
+{t:'매출 비중(%)',d:'고객별 총매출, 전체 매출, 비중(%, 소수 둘째 자리)을 보여 주세요. NULLIF도 잊지 말기.',ref:EX[11][1]},
+{t:'월별 누적 매출',d:'월(sales_month), 월매출, 누적 매출을 보여 주세요.',ref:EX[12][1]},
+{t:'전월 대비 증감률',d:'월, 월매출, 지난달 매출(LAG), 증감액, 증감률(%)을 보여 주세요.',ref:EX[13][1]},
+{t:'종합 실습: 고객별 구매 현황',d:'고객 4명 모두: customer_id, customer_name, 완료 주문 수, 누적 구매금액(미구매 0), 평균 주문금액(미구매 NULL), 순위(같은 금액 같은 순위, 1·1·2·3).',ref:`WITH customer_stats AS (\n  SELECT\n    c.customer_id,\n    c.customer_name,\n    COUNT(s.order_id) AS order_count,\n    COALESCE(SUM(s.order_sales), 0) AS total_sales,\n    ROUND(AVG(s.order_sales), 2) AS avg_order_value\n  FROM customers AS c\n  LEFT JOIN completed_order_sales AS s\n    ON c.customer_id = s.customer_id\n  GROUP BY c.customer_id, c.customer_name\n)\nSELECT\n  *,\n  DENSE_RANK() OVER (ORDER BY total_sales DESC) AS sales_rank\nFROM customer_stats\nORDER BY customer_id;`},
+{t:'실무 사례: 같은 지문, 더 빠르게',d:'예제 「실무 사례 · Before」를 실행해서 ms와 지문(n_rows, checksum)을 확인 → 상관 서브쿼리 없이(CTE나 윈도우로) 같은 지문이 나오는 쿼리를 직접 써서 실행 → 채점! (orders_perf 필요)',refIdx:23,live:true},
+{t:'인덱스로 Seq → Index 바꾸기',d:'① 예제 「10만 행 테이블 만들기」 실행 → ② 고객 42 실행계획 확인(SCAN) → ③ 인덱스 만들기 → ④ 다시 실행계획을 실행해서 SEARCH … USING INDEX가 나오면 채점!',state:true}];
+
+MIS.forEach(m=>{if(m.refIdx!=null)m.ref=EX[m.refIdx][1]});
+let SQL=null,db=null,refDb=null,labInit=false,curMis=0,lastRes=null,lastSQL='';const misOk=new Set(store.get('mis',[]));
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+function prep(src){const notes=[];let s=src;
+  if(/^\s*(CREATE\s+SCHEMA|SET\s+search_path)[^;]*;?/gim.test(s)){s=s.replace(/^\s*(CREATE\s+SCHEMA|SET\s+search_path)[^;]*;?/gim,'');notes.push('CREATE SCHEMA·SET search_path는 SQLite에 필요 없어서 건너뛰었어요.')}
+  s=s.replace(/\bDATE\s*'(\d{4}-\d\d-\d\d)'/gi,"'$1'");
+  s=s.replace(/'(\d{4}-\d\d-\d\d)'\s*\+\s*\(([^()]+)\)/g,"date('$1', '+' || ($2) || ' days')");
+  if(/DATE_TRUNC/i.test(s))notes.push("DATE_TRUNC('month', x)는 SQLite의 date(x, 'start of month')로 바꿔 실행했어요.");
+  s=s.replace(/DATE_TRUNC\(\s*'month'\s*,\s*([^()]+?)\s*\)/gi,"date($1, 'start of month')");
+  s=s.replace(/::\s*(date|numeric|int|integer|text)\b/gi,'');
+  if(/generate_series/i.test(s)){s=s.replace(/FROM\s+generate_series\(\s*(\d+)\s*,\s*(\d+)\s*\)\s+AS\s+(\w+)\s*\(\s*(\w+)\s*\)/gi,'FROM (WITH RECURSIVE gs($4) AS (SELECT $1 UNION ALL SELECT $4 + 1 FROM gs WHERE $4 < $2) SELECT $4 FROM gs) AS $3');notes.push('generate_series는 재귀 CTE로 바꿔 실행했어요.')}
+  if(/\bEXPLAIN\b/i.test(s)){s=s.replace(/\bEXPLAIN\b(?!\s+QUERY)(\s*\([^)]*\)|\s+ANALYZE\b)?/gi,'EXPLAIN QUERY PLAN');notes.push('EXPLAIN은 SQLite의 EXPLAIN QUERY PLAN으로 바꿨어요. 실제 시간·버퍼 숫자는 나오지 않고, 접근 방식만 보여요.')}
+  return {s,notes}}
+function norm(res){if(!res)return null;return {n:res.columns.length,rows:res.values.map(r=>r.map(v=>v===null?'NULL':typeof v==='number'?String(Math.round(v*100)/100):String(v)).join('|')).sort()}}
+async function initLab(){if(labInit)return;labInit=true;
+  $('#ex').innerHTML='<option value="">슬라이드 예제 불러오기…</option>'+EX.map((e,i)=>`<option value="${i}">${esc(e[0])}</option>`).join('');
+  $('#ex').onchange=()=>{const i=$('#ex').value;if(i!==''){$('#sql').value=EX[i][1];$('#ex').value=''}};
+  drawMissions();
+  const srcs=['https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-asm.js','https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-asm.js','https://unpkg.com/sql.js@1.10.3/dist/sql-asm.js'];
+  for(const s of srcs){try{await loadScript(s);if(window.initSqlJs)break}catch(e){}}
+  if(!window.initSqlJs){$('#status').textContent='SQL 엔진을 불러오지 못했어요. 새로고침해 보세요.';$('#schema').innerHTML='<p class="small">엔진 없음</p>';return}
+  try{SQL=await initSqlJs();freshDb();refDb=new SQL.Database();refDb.run(SEED);
+    ['run','check','reset'].forEach(id=>$('#'+id).disabled=false);$('#status').textContent='준비 완료! Ctrl+Enter로 실행'}
+  catch(e){$('#status').textContent='엔진 시작 실패: '+e.message}}
+function freshDb(){if(db)db.close();db=new SQL.Database();db.run('PRAGMA foreign_keys = ON;');db.run(SEED);drawSchema()}
+function drawSchema(){const t=db.exec("SELECT name,type FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY type, name");
+  const list=t.length?t[0].values:[];
+  $('#schema').innerHTML=list.map(([n,ty])=>{const c=db.exec(`SELECT name FROM pragma_table_info('${n.replace(/'/g,"''")}')`);const cnt=db.exec(`SELECT COUNT(*) FROM "${n.replace(/"/g,'""')}"`)[0].values[0][0];
+    return `<div class="tbl"><button data-t="${esc(n)}">${esc(n)}${ty==='view'?' (뷰)':''} <span class="small">${Number(cnt).toLocaleString()}행</span></button><div>${c.length?c[0].values.map(r=>esc(r[0])).join(', '):''}</div></div>`}).join('');
+  $$('#schema [data-t]').forEach(b=>b.onclick=()=>{$('#sql').value=`SELECT *\nFROM ${b.dataset.t}\nLIMIT 20;`;run()})}
+function fmt(v){if(v===null)return null;if(typeof v==='number'&&!Number.isInteger(v))return String(Math.round(v*100)/100);return v}
+function run(){if(!db)return;const src=$('#sql').value;const {s,notes}=prep(src);lastSQL=s;lastRes=null;$('#judge').innerHTML='';
+  const t0=performance.now();
+  try{const res=db.exec(s);const ms=(performance.now()-t0).toFixed(1);
+    if(!res.length){$('#out').innerHTML=`<p>실행 완료 (결과 표 없음) · ${ms}ms</p>`+notes.map(n=>`<div class="note">${esc(n)}</div>`).join('')}
+    else{const r=res[res.length-1];lastRes=r;let html='';
+      if(r.columns.includes('detail')&&/EXPLAIN QUERY PLAN/i.test(s)){const lines=r.values.map(v=>v[r.columns.indexOf('detail')]);
+        html=`<p style="font-weight:700">실행계획 (SQLite)</p><pre class="code">${lines.map(esc).join('\n')}</pre>`+lines.map(l=>/^SCAN /.test(l)&&!/SCAN s$/.test(l)?`<div class="note"><b>${esc(l)}</b> ≈ PostgreSQL의 Seq Scan. 테이블을 처음부터 끝까지 읽어요.</div>`:/USING (COVERING )?INDEX/.test(l)?`<div class="note"><b>${esc(l)}</b> ≈ Index Scan. 인덱스로 조건 행만 바로 찾아요 (Index Cond).</div>`:/^MATERIALIZE/.test(l)?`<div class="note"><b>${esc(l)}</b> ≈ CTE 결과를 먼저 통째로 만들기 (MATERIALIZED).</div>`:/^SCAN s$/.test(l)?`<div class="note"><b>${esc(l)}</b> ≈ CTE Scan. 만들어 둔 CTE 결과를 처음부터 훑으며 거르기.</div>`:'').join('')}
+      else html=`<p class="small">${r.values.length.toLocaleString()}행 · ${ms}ms${res.length>1?' · 마지막 문장의 결과':''}</p>`+tbl(r.columns,r.values.slice(0,300).map(row=>row.map(fmt)))+(r.values.length>300?'<p class="small">처음 300행만 보여 줘요.</p>':'');
+      $('#out').innerHTML=html+notes.map(n=>`<div class="note">${esc(n)}</div>`).join('')}
+    drawSchema()}
+  catch(e){$('#out').innerHTML=`<p class="err">오류: ${esc(e.message)}</p>`+(/CHECK constraint failed/.test(e.message)?'<div class="note">CHECK 제약조건이 막았어요! 허용된 값의 규칙(예: status는 completed·cancelled만, quantity는 0보다 커야)을 어겼어요.</div>':'')+(/FOREIGN KEY constraint failed/.test(e.message)?'<div class="note">외래키가 막았어요! 참조하는 표(customers)에 없는 번호예요.</div>':'')+(/NOT NULL constraint failed/.test(e.message)?'<div class="note">NOT NULL 제약조건이 막았어요! 비워 두면 안 되는 칸이에요.</div>':'')+(/UNIQUE constraint failed/.test(e.message)?'<div class="note">PK 중복이라 DB가 막았어요! 이 표에는 이미 같은 키(짝)를 가진 행이 있어요. 한 주문 안의 같은 상품은 한 줄만, 더 사면 quantity를 바꿔요.</div>':'')+(/already exists/.test(e.message)?'<div class="note">이미 있는 테이블·인덱스예요. 처음부터 다시 하려면 DB 초기화!</div>':'')+(/no such table: orders_perf/.test(e.message)?'<div class="note">먼저 예제 「p39 · 10만 행 테이블 만들기」를 실행해 주세요.</div>':'')+notes.map(n=>`<div class="note">${esc(n)}</div>`).join('');try{drawSchema()}catch(_){}}}
+function drawMissions(){$('#misCount').textContent=`(${misOk.size}/${MIS.length} 클리어)`;
+  $('#missions').innerHTML=MIS.map((m,i)=>`<details class="mis" data-m="${i}"${i===curMis?' open':''}><summary>${i+1}. ${esc(m.t)} ${misOk.has(i)?'<span class="ok">✓ 클리어</span>':''}</summary><div><p>${esc(m.d)}</p>${m.ref?`<button class="btn" data-ans="${i}">정답 보기</button>`:''}</div></details>`).join('');
+  $$('#missions details').forEach(d=>d.ontoggle=()=>{if(d.open){curMis=+d.dataset.m;$$('#missions details').forEach(o=>{if(o!==d)o.open=false})}});
+  $$('#missions [data-ans]').forEach(b=>b.onclick=()=>{$('#sql').value=MIS[+b.dataset.ans].ref;$('#sql').focus()})}
+function check(){const m=MIS[curMis];let ok=false,msg='';
+  if(m.state){const idx=db.exec("SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND tbl_name='orders_perf' AND sql IS NOT NULL")[0].values[0][0];
+    ok=idx>0&&/EXPLAIN QUERY PLAN/i.test(lastSQL)&&lastRes&&lastRes.values.some(v=>/USING (COVERING )?INDEX/.test(String(v[v.length-1])));
+    msg=ok?'인덱스 덕분에 SCAN → SEARCH USING INDEX로 바뀌었어요!':idx?'인덱스는 있어요. 이제 고객 42 실행계획(EXPLAIN)을 실행한 뒤 채점하세요.':'아직 orders_perf에 인덱스가 없어요. ①~③을 먼저!'}
+  else{if(!lastRes){msg='먼저 쿼리를 실행해서 결과 표를 만든 뒤 채점하세요.'}
+    else if(m.live&&/AVG\(\s*x\.amount\s*\)\s*FROM/i.test(lastSQL)){msg='이건 아직 상관 서브쿼리예요. CTE + JOIN이나 윈도우 함수로 바꿔 보세요!'}
+    else{let ref;try{const r=(m.live?db:refDb).exec(prep(m.ref).s);ref=norm(r[r.length-1])}catch(e){msg=/orders_perf/.test(e.message)?'먼저 p39 예제로 orders_perf를 만들어 주세요.':'채점용 정답 실행 실패: '+e.message}
+      if(ref){const me=norm(lastRes);ok=me.n===ref.n&&me.rows.length===ref.rows.length&&me.rows.every((v,i)=>v===ref.rows[i]);
+        msg=ok?'정답과 결과가 똑같아요!':me.n!==ref.n?`열 개수가 달라요 (내 결과 ${me.n}개, 정답 ${ref.n}개).`:me.rows.length!==ref.rows.length?`행 개수가 달라요 (내 결과 ${me.rows.length}행, 정답 ${ref.rows.length}행). 조건이나 JOIN을 확인!`:'행 수는 같은데 값이 달라요. 계산식이나 조건을 확인!'}}}
+  if(ok){misOk.add(curMis);store.set('mis',[...misOk]);drawMissions()}
+  $('#judge').innerHTML=`<div class="judge" style="background:var(${ok?'--oksoft':'--nosoft'})">${ok?'미션 클리어! ':'아직이에요. '}${esc(msg)}</div>`}
+$('#run').onclick=run;$('#check').onclick=check;$('#reset').onclick=()=>{freshDb();$('#out').innerHTML='<span class="small">DB를 처음 상태로 되돌렸어요.</span>';lastRes=null};
+$('#sql').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();run()}});
+
+drawScore();show();
+}
+</script>
+</body>
+</html>
