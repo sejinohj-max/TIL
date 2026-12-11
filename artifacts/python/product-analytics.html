@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>프로덕트 분석 깔때기 놀이터</title>
+<meta name="claude:search" content="온라인 쇼핑몰 예시로 프로덕트 분석을 쉽게 배우는 학습 페이지. KPI·보조 지표·허무 지표, 지표 트리, AARRR, 퍼널 분석, 코호트 리텐션, 세그멘테이션, 이벤트 로그, A/B 테스트 설계 오류를 그림과 계산기로 설명한다. 틀린 문제를 다시 내주는 반복 퀴즈 100문항이 들어 있다. 핑크 바탕에 청록·자주색 깔때기 그림이 있는 수업 노트 겸 문제집.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 친한 선배가 칠판에 그려주는 수업 — 쉽고 장난스럽지만 숫자는 정확
+   IDEA: 쇼핑몰 깔때기 — 사람들이 위에서 쏟아져 아래로 빠져나가는 계량 실험 도구
+   PICTURE: 첫 화면을 채우는 클릭형 구매 퍼널 (10,000명 → 900명)
+   COLOUR and TYPE: 연핑크 바탕, 잉크, 청록(전환), 자주(이탈) / Libre Franklin + Noto Sans KR
+   LAYOUT: 제목 위 → 큰 퍼널 → 챕터 줄 → 챕터별 띠 → 마지막 세뇌퀴즈 */
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--card:light-dark(#fff7f4,#2a201b);--ink:light-dark(#1a1817,#f6ede9);--mute:light-dark(#5e524d,#bcaca5);--teal:light-dark(#0d7680,#56c6cf);--cla:light-dark(#990f3d,#ff7ea6);--line:light-dark(#ecc9bf,#43342d);--soft:light-dark(#d9f0f1,#163235);--pink:light-dark(#fbd0d9,#3a1a24)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.65 "Libre Franklin","Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all}
+h1,h2,h3{line-height:1.12;text-wrap:balance;margin:0 0 .5em}h2{font-size:clamp(28px,4vw,40px);font-weight:800}h3{font-size:20px;font-weight:800;margin-top:1.4em}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1240px;margin:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.t{color:var(--teal);font-weight:800}.c{color:var(--cla);font-weight:800}.m{color:var(--mute)}
+.say{background:var(--soft);border-radius:14px;padding:14px 18px;margin:16px 0}.say b{color:var(--teal)}
+.warn{background:var(--pink);border-radius:14px;padding:14px 18px;margin:16px 0}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{font-weight:800}td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}.small{font-size:13px;color:var(--mute)}
+button,select,input{font:inherit;color:inherit}
+.btn{min-height:44px;padding:8px 16px;border-radius:999px;border:2px solid var(--ink);background:transparent;cursor:pointer;font-weight:700}.btn:hover{background:var(--ink);color:var(--bg)}.btn.on{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.f{font-family:Georgia,serif;font-style:italic;font-size:19px;background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:12px 16px;margin:12px 0;overflow-x:auto;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:700;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.hero h1{font-size:clamp(34px,5.5vw,56px);font-weight:800;margin-bottom:.25em}
+.fun{margin-top:24px;display:grid;gap:8px}
+.row{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) minmax(0,8.5em);gap:12px;align-items:center;cursor:pointer;border-radius:12px;padding:4px 6px;border:2px solid transparent;background:none;text-align:left;width:100%}
+.row:hover,.row.sel{border-color:var(--teal)}
+.row .lab{font-weight:700;font-size:15px}
+.trk{height:54px;display:flex;justify-content:center;align-items:center}
+.bar{height:100%;border-radius:10px;background:linear-gradient(180deg,var(--teal),color-mix(in oklab,var(--teal) 70%,#000));transition:width .8s cubic-bezier(.2,.8,.2,1);box-shadow:0 6px 0 color-mix(in oklab,var(--teal) 40%,transparent)}
+.row .num{font-variant-numeric:tabular-nums;font-weight:800;font-size:20px;text-align:right;white-space:nowrap}
+.drop{font-size:13px;color:var(--cla);font-weight:700;text-align:center;margin:-2px 0}
+#heroInfo{margin-top:16px;min-height:5.5em}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,6.5em) minmax(0,1fr) minmax(0,5em)}.row .num{font-size:16px}.trk{height:40px}}
+</style>
+<header class="band hero"><div class="wrap">
+  <h1>방문자 10,000명 중 왜 900명만 샀을까?</h1>
+  <p class="m" style="max-width:62ch;margin:0">Data Science Lv2 · 프로덕트 분석. 쇼핑몰 하나를 끝까지 따라가면서 지표 → 행동 분석 → 실험까지 다 꿰는 놀이터예요. 깔때기 칸을 눌러보세요.</p>
+  <div class="fun" id="fun"></div>
+  <div class="say" id="heroInfo"></div>
+</div></header>
+
+<style>.nav{display:flex;gap:8px;flex-wrap:wrap;padding:12px max(5vw,16px);border-block:1px solid var(--line);background:var(--card)}.nav a{flex:none;color:var(--ink);text-decoration:none;font-weight:700;font-size:14px;padding:8px 12px;border-radius:999px;border:1px solid var(--line);min-height:40px;display:inline-flex;align-items:center}.nav a:hover{border-color:var(--teal);color:var(--teal)}.nav a.q{background:var(--cla);color:#fff;border-color:var(--cla)}@media(min-width:900px){.nav{position:sticky;top:0;z-index:5}}</style>
+<nav class="nav">
+  <a href="#big">큰 그림</a><a href="#metric">지표</a><a href="#tree">지표 트리</a><a href="#aarrr">AARRR</a><a href="#funnel">퍼널</a><a href="#retention">리텐션·코호트</a><a href="#seg">세그멘테이션</a><a href="#log">이벤트 로그</a><a href="#ab">A/B 테스트</a><a href="#practice">종합 실습</a><a href="#formula">공식 모음</a><a class="q" href="#quiz">세뇌퀴즈 100</a>
+</nav>
+
+<style>.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;counter-reset:s}.flow div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;position:relative}.flow div b{display:block;font-size:17px}.flow div::before{counter-increment:s;content:counter(s);position:absolute;top:10px;right:12px;font-weight:800;font-size:28px;color:var(--line)}</style>
+<section class="band" id="big"><div class="wrap">
+  <h2>큰 그림: 프로덕트 분석은 6단계 무한 루프</h2>
+  <p>프로덕트 = 사용자의 문제를 풀어주거나 가치를 주는 제품·서비스 (쿠팡, 넷플릭스, 토스, Notion…). <b>프로덕트 분석</b>은 사람들이 그걸 쓰면서 남긴 행동 데이터를 보고 <span class="t">서비스를 고치는 데까지</span> 연결하는 일이에요. "방문자가 몇 명이네~"로 끝나면 그냥 현황 보고.</p>
+  <div class="flow">
+    <div><b>목표 정의</b>무엇을 개선해야 하나?</div>
+    <div><b>지표 설정</b>뭘 재서 개선을 판단하나?</div>
+    <div><b>행동 분석</b>AARRR · 퍼널 · 리텐션 · 세그</div>
+    <div><b>가설 수립</b>어디가 문제고 어떻게 고치나?</div>
+    <div><b>실험 검증</b>A/B 테스트로 효과 확인</div>
+    <div><b>의사결정</b>적용하고 계속 모니터링</div>
+  </div>
+  <div class="say"><b>주문처럼 외우기:</b> 데이터로 <b>What</b>(무슨 일?) → <b>Why</b>(왜?) → <b>What to do</b>(뭘 고치지?)</div>
+  <h3>현황 파악 vs 프로덕트 분석 관점</h3>
+  <div class="scroll"><table class="stack"><thead><tr><th>그냥 현황</th><th>프로덕트 분석가는 이렇게 물어요</th></tr></thead><tbody>
+    <tr><td>방문자 수가 늘었다</td><td>어떤 채널에서 <b>가치 있는</b> 사용자가 늘었지?</td></tr>
+    <tr><td>구매율이 떨어졌다</td><td>어떤 <b>단계</b>, 어떤 <b>사용자 집단</b>에서 떨어졌지?</td></tr>
+    <tr><td>신규 기능 사용자가 많다</td><td>그 기능 사용이 <b>유지·구매</b>랑 무슨 관계지?</td></tr>
+    <tr><td>디자인 바꾸고 매출 올랐다</td><td>디자인이 진짜 <b>원인</b>이야? (우연·계절 아니고?)</td></tr>
+  </tbody></table></div>
+  <h3>질문 → 분석 방법 짝꿍표</h3>
+  <div class="scroll"><table class="stack"><thead><tr><th>비즈니스 질문</th><th>분석 방법</th></tr></thead><tbody>
+    <tr><td>어디서 들어와?</td><td>유입 채널 분석</td></tr><tr><td>어떤 기능을 써?</td><td>이벤트 분석</td></tr><tr><td>어느 단계에서 나가?</td><td class="t">퍼널 분석</td></tr><tr><td>계속 다시 와?</td><td class="t">리텐션 분석</td></tr><tr><td>어떤 사람이 사?</td><td class="t">세그멘테이션</td></tr><tr><td>새 기능 진짜 효과 있어?</td><td class="t">A/B 테스트</td></tr>
+  </tbody></table></div>
+  <p class="m">데이터 기반 의사결정 = 경험·직관<b>에만</b> 기대지 않고 데이터 근거로 결정하는 것. 직관을 금지하는 게 아니에요! 데이터사이언티스트는 비즈니스 문제를 분석 가능한 문제로 바꾸고 → 지표 설계 → 패턴 발견 → 검증 가능한 가설 → 실험·통계로 검증 → 의사결정까지 <b>전달</b>하는 사람.</p>
+</div></section>
+
+<style>.tri .card h3{margin-top:0}.tri .tag{display:inline-block;font-size:13px;font-weight:800;padding:2px 10px;border-radius:999px;margin-bottom:8px}</style>
+<section class="band" id="metric" style="background:var(--card)"><div class="wrap">
+  <h2>지표 삼형제: KPI · 보조 지표 · 허무 지표</h2>
+  <p><b>지표(Metric)</b> = 서비스 상태를 숫자로 잰 것. 그중 "목표 달성했어?"를 판단하는 대장이 <b>KPI</b>예요. 예: 목표 "구매 성과 향상" → KPI <b>구매 전환율 9% → 11%</b>.</p>
+  <div class="grid tri">
+    <div class="card"><span class="tag" style="background:var(--teal);color:#fff">KPI · 대장</span><h3>목표 달성 여부를 판단</h3>구매 전환율, 매출액, 재구매율<p class="m">성적표의 최종 점수.</p></div>
+    <div class="card"><span class="tag" style="background:var(--soft)">보조 지표 · 진단의</span><h3>KPI가 왜 변했는지 설명</h3>상품 조회율, 장바구니 추가율, 결제 완료율<p class="m">과목별 점수 — 어디서 깎였는지 알려줌.</p></div>
+    <div class="card"><span class="tag" style="background:var(--cla);color:#fff">허무 지표 · 겉멋</span><h3>좋아 보이지만 판단 근거 없음</h3>실제 이용 안 하는 누적 가입자 수<p class="m">누적은 절대 안 줄어요. 가입자 2배인데 구매 고객은 줄 수도!</p></div>
+  </div>
+  <h3>좋은 KPI 5조건 — 「관측명행비」</h3>
+  <div class="scroll"><table class="stack"><thead><tr><th>조건</th><th>뜻</th></tr></thead><tbody>
+    <tr><td><b>관</b>련성 Relevance</td><td>비즈니스 목표와 직접 연결</td></tr>
+    <tr><td><b>측</b>정 가능성 Measurability</td><td>데이터로 객관적 계산 가능</td></tr>
+    <tr><td><b>명</b>확성 Clarity</td><td>정의·계산 방법·측정 기간이 명확</td></tr>
+    <tr><td><b>행</b>동 가능성 Actionability</td><td>변화가 구체적 분석·개선 행동으로 연결</td></tr>
+    <tr><td><b>비</b>교 가능성 Comparability</td><td>기간별·집단별로 일관되게 비교 가능</td></tr>
+  </tbody></table></div>
+  <div class="say"><b>행동 가능성 테스트 질문:</b> "이 지표가 나빠지면, 우리는 뭘 분석하고 뭘 고칠 수 있지?" → 대답이 바로 나오면 좋은 지표. 누적 페이지 조회 수는 대답 불가, 결제 단계 이탈률은 "결제 방식·배송비·오류 확인!" 바로 나옴.</div>
+</div></section>
+
+<style>.tree{display:grid;gap:14px;justify-items:center;text-align:center}.node{background:var(--card);border:2px solid var(--ink);border-radius:14px;padding:10px 16px;min-width:9em}.node b{display:block;font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}.node.dash{border-style:dashed;border-color:var(--mute);color:var(--mute)}.lvl{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;align-items:center}.op{font-size:24px;font-weight:800;color:var(--teal)}.ctrls{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin-bottom:20px}.ctrls label{font-weight:700;font-size:14px}.ctrls input[type=range]{width:100%;accent-color:var(--teal);height:32px}</style>
+<section class="band" id="tree"><div class="wrap">
+  <h2>지표 트리: 매출이 떨어지면 어느 가지가 범인?</h2>
+  <p>상위 지표를 하위 지표로 쪼갠 족보예요. <b>실선</b> = 곱하면 딱 계산되는 관계, <b>점선</b> = 영향은 줄 것 같아서 추가로 봐야 하는 관계(예: 페이지 로딩 시간). 슬라이더를 움직여 보세요.</p>
+  <div class="ctrls">
+    <div><label for="tv">방문자 수: <span id="tvO"></span></label><input id="tv" type="range" min="2000" max="20000" step="500" value="10000"></div>
+    <div><label for="tc">구매 전환율: <span id="tcO"></span></label><input id="tc" type="range" min="1" max="20" step="0.5" value="9"></div>
+    <div><label for="ta">구매 고객당 평균 구매 금액: <span id="taO"></span></label><input id="ta" type="range" min="10000" max="150000" step="5000" value="50000"></div>
+  </div>
+  <div class="tree">
+    <div class="node">매출액<b id="tR"></b></div>
+    <div class="lvl"><div class="node">구매 고객 수<b id="tB"></b></div><span class="op">×</span><div class="node">평균 구매 금액<b id="tA"></b></div></div>
+    <div class="lvl"><div class="node">방문자 수<b id="tV"></b></div><span class="op">×</span><div class="node">구매 전환율<b id="tC"></b></div></div>
+    <div class="lvl"><div class="node dash">페이지 로딩 시간</div><div class="node dash">결제 오류율</div></div>
+  </div>
+  <p class="small" style="text-align:center">평균 구매 금액 5만 원은 계산 연습용 예시 숫자예요.</p>
+  <div class="say"><b>매출 감소 수사 순서:</b> 매출↓ → 구매 고객 수↓ 확인 → 방문자는 그대로인데 전환율↓ 확인 → 로딩 시간·결제 오류율 추가 분석 → 원인 가설 → 개선안.</div>
+  <h3>활성 사용자 지표</h3>
+  <p><b>DAU</b> 일간 · <b>WAU</b> 주간 · <b>MAU</b> 월간 활성 사용자. <b>DAU/MAU</b> = 한 달에 한 번이라도 온 사람 중 "오늘도" 온 사람 비율 → <span class="t">얼마나 자주 쓰는지(이용 빈도)</span>를 간접적으로 보여줘요. DAU 30만, MAU 100만이면 30%.</p>
+</div></section>
+
+<style>.aar{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}.aar .card{padding:16px}.aar .L{font-size:46px;font-weight:800;line-height:1;color:var(--teal)}.aar h3{margin:.3em 0}</style>
+<section class="band" id="aarrr" style="background:var(--card)"><div class="wrap">
+  <h2>AARRR: 해적처럼 "아아르르르!"</h2>
+  <p>Dave McClure가 만든 프레임워크, 별명 <b>Pirate Metrics</b>. 사용자 여정(처음 알게 됨 → 핵심 가치 경험 → 계속 씀)을 다섯 영역으로 쪼개서 <b>어느 영역이 문제인지</b> 찾는 지도예요. 실제 행동이 꼭 이 순서는 아님(돈 낸 뒤 추천하는 서비스도 있음).</p>
+  <div class="aar">
+    <div class="card"><div class="L">A</div><h3>Acquisition 유입</h3>잘 데려오고 있나?<p class="small">신규 방문자, 채널별 전환율, CAC(고객 획득 비용)</p></div>
+    <div class="card"><div class="L">A</div><h3>Activation 활성화</h3>핵심 가치를 맛봤나?<p class="small">초기 핵심 행동 완료율, 첫 구매율, 첫 학습 완료율</p></div>
+    <div class="card"><div class="L">R</div><h3>Retention 유지</h3>계속 오나?<p class="small">재방문율, D7·D30 리텐션</p></div>
+    <div class="card"><div class="L">R</div><h3>Referral 추천</h3>친구를 데려오나?<p class="small">추천 참여율, 추천 통한 신규 가입자</p></div>
+    <div class="card"><div class="L">R</div><h3>Revenue 수익</h3>돈이 되나?<p class="small">구매 전환율, 매출, 고객당 매출, LTV(고객 생애 가치)</p></div>
+  </div>
+  <div class="warn"><b>함정!</b> Activation ≠ 회원가입. 가입은 문만 연 거고, Activation은 <b>핵심 가치를 처음 경험</b>한 순간이에요. 그 "오~ 이거 좋다!" 체감 순간이 <b>Aha Moment</b>. 쇼핑몰: 원하는 상품 발견·첫 구매 / 교육: 첫 강의 완료 / 음악: 원하는 곡 재생 / 협업툴: 팀원 초대 + 첫 공동 작업 / 생성형 AI: 첫 유용한 답변.</div>
+  <h3>AARRR은 「무엇을」, 분석 기법은 「어떻게」</h3>
+  <div class="scroll"><table class="stack"><thead><tr><th>기법</th><th>질문</th><th>AARRR 영역</th></tr></thead><tbody>
+    <tr><td>퍼널</td><td>어느 단계에서 나가?</td><td>유입·활성화·수익 등</td></tr>
+    <tr><td>리텐션</td><td>얼마나 계속 써?</td><td>유지</td></tr>
+    <tr><td>코호트</td><td>같은 시점·행동 집단별 패턴은?</td><td>유지 및 전 영역</td></tr>
+    <tr><td>세그멘테이션</td><td>특성별로 행동이 달라?</td><td>전 영역</td></tr>
+    <tr><td>A/B 테스트</td><td>개선안이 진짜 효과 있어?</td><td>전 영역</td></tr>
+  </tbody></table></div>
+  <div class="say"><b>Activation이 낮다면 콤보:</b> 퍼널로 이탈 지점 찾기 → 세그로 어떤 집단이 심한지 → 가설 → A/B 테스트로 검증.</div>
+</div></section>
+
+<style>.sim{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:center}.big{font-size:clamp(48px,9vw,84px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}.gauge{height:14px;background:var(--line);border-radius:99px;position:relative;margin-top:14px}.gauge i{position:absolute;inset:0 auto 0 0;background:var(--teal);border-radius:99px}.gauge s{position:absolute;top:-6px;bottom:-6px;width:3px;background:var(--cla)}</style>
+<section class="band" id="funnel"><div class="wrap">
+  <h2>퍼널 분석: 깔때기에서 누가 어디서 새나</h2>
+  <p>목표 행동(구매)까지 가는 단계를 정하고, 단계별 사람 수와 전환율을 보는 방법. 단계마다 사람이 줄어드는 모양이 깔때기(funnel) 같아서 이 이름.</p>
+  <h3>공식을 "사람"으로 이해하기</h3>
+  <div class="f">단계 전환율 = 다음 단계 사람 ÷ 지금 단계 사람 × 100</div>
+  <p><b>왜 이렇게 나눠요?</b> "지금 칸에 도착한 사람 중 몇 명이 다음 칸으로 넘어갔나"를 묻는 거라서요. 분모 = <b>기회를 받은 사람 전부</b>, 분자 = <b>그중 성공한 사람</b>. 상세 조회 6,000명 중 2,400명이 장바구니에 담았으면 2,400 ÷ 6,000 = 0.4 → 40%. 나머지 60%가 이탈률.</p>
+  <div class="f">이탈률 = 100% − 전환율　　　전체 전환율 = 마지막 단계 ÷ 첫 단계 × 100</div>
+  <div class="scroll"><table><thead><tr><th>단계</th><th class="n">사용자</th><th class="n">전환율</th><th class="n">이탈률</th><th class="n">이탈 인원</th></tr></thead><tbody id="ftab"></tbody></table></div>
+  <div class="warn"><b>두 가지 1등을 헷갈리지 마!</b> 이탈<b>률</b> 1등 = 상세 조회 → 장바구니 (60%). 이탈 <b>인원</b> 1등 = 방문 → 상세 조회 (4,000명). 그래서 개선 우선순위는 이탈률만 보면 안 되고 <b>이탈 인원, 최종 구매 영향, 개선 가능성, 비용</b>을 같이 봐요.</div>
+  <h3>퍼널 설계서 (이거 안 정하면 숫자가 매번 달라짐)</h3>
+  <div class="scroll"><table class="stack"><thead><tr><th>설계 요소</th><th>예시</th></tr></thead><tbody>
+    <tr><td>분석 대상</td><td>쇼핑몰 방문 사용자</td></tr><tr><td>시작 / 중간 / 종료 이벤트</td><td>방문 / 조회·장바구니·결제 시작 / 구매 완료</td></tr><tr><td>집계 단위</td><td>고유 사용자 (User ID)</td></tr><tr><td>이벤트 순서</td><td>정한 순서대로 완료해야 인정</td></tr><tr><td>전환 인정 기간</td><td>최초 방문 후 7일 이내</td></tr><tr><td>중복 행동</td><td>여러 번 해도 각 단계 <b>한 번</b>만 집계</td></tr>
+  </tbody></table></div>
+  <p class="m">퍼널은 <b>어디서</b> 새는지는 알려주지만 <b>왜</b>인지는 확정 못 해요. 이탈 지점 발견 → 원인 가설 → 추가 분석(가격대별 전환율, 기기별 버튼 클릭 로그 등) → 개선안 실험.</p>
+
+  <h3>개선 효과 시뮬레이터: 장바구니 단계만 고치면 KPI 11% 찍을까?</h3>
+  <div class="sim card">
+    <div class="ctrls" style="margin:0" id="simC"></div>
+    <div><div class="m">전체 구매 전환율</div><div class="big" id="simO"></div><div id="simB" class="m"></div><div class="gauge"><i id="simG"></i><s style="left:55%" title="목표 11%"></s></div><div class="small">빨간 선 = 목표 11% (게이지 끝 = 20%)</div></div>
+  </div>
+  <p class="m">다른 단계는 그대로 두면 상세→장바구니 전환율을 약 <b>48.9%</b>까지 올려야 11%에 닿아요. 이렇게 미리 시뮬레이션하면 어디에 돈과 시간을 먼저 쓸지 정하기 쉬워요.</p>
+</div></section>
+
+<style>.coh td.n{font-weight:700}.coh td.e{background:transparent;color:var(--mute)}</style>
+<section class="band" id="retention" style="background:var(--card)"><div class="wrap">
+  <h2>리텐션 · 코호트: 다시 오는 사람이 진짜 팬</h2>
+  <div class="f">Retention N = N일차에 활동한 사람 ÷ 처음 시작한 사람 × 100</div>
+  <p><b>왜 분모가 처음 사람?</b> "처음 온 100명 중 7일째에도 남은 게 몇 명?"을 묻는 거라서요. 100명 시작, D1 65%, D7 28% → 7일째에 28명이 돌아왔다는 뜻.</p>
+  <div class="grid">
+    <div class="card"><b>시작 행동</b><br>회원가입, 첫 방문, 첫 구매…</div>
+    <div class="card"><b>재이용 행동</b><br>로그인, 상품 조회, 시청, 재구매…</div>
+    <div class="card"><b>측정 간격·방식</b><br>일/주/월, "딱 그날 왔나" vs "그날 이후 왔나" → 기준 바뀌면 값도 바뀜</div>
+    <div class="card"><b>서비스 주기에 맞추기</b><br>메신저랑 여행 예약에 똑같은 일간 리텐션? 노노.</div>
+  </div>
+  <div class="say"><b>현업 메모 — 리텐션 단위는 목적 따라 조정.</b> 매일 쓰는 서비스(메신저, 게임)는 D1·D7, 주 단위 서비스(장보기, 배달)는 W1·W4, 가끔 쓰는 서비스(여행, 보험)는 월간·분기. 무엇을 「재방문」으로 칠지도 목적에 맞춰요. 쇼핑몰이 재구매가 궁금하면 로그인이 아니라 재구매를 기준으로 잡아요.</div>
+  <h3>코호트 = 같은 출발선에 선 동기들</h3>
+  <p>같은 기간이나 같은 경험·행동을 공유하는 사용자 집단을 묶어서 시간 흐름대로 추적하는 게 코호트 분석이에요. <b>왜 필요해?</b> 신규가 우르르 들어오면 기존 사람들이 빠져나가는 게 가려지거든요.</p>
+  <div class="scroll"><table style="max-width:520px"><thead><tr><th></th><th class="n">1월</th><th class="n">2월</th></tr></thead><tbody>
+    <tr><td>신규 활성</td><td class="n">1,000</td><td class="n">2,200</td></tr><tr><td>기존 활성</td><td class="n">2,000</td><td class="n c">1,300 ↓</td></tr><tr><td><b>전체 활성</b></td><td class="n">3,000</td><td class="n t">3,500 ↑</td></tr>
+  </tbody></table></div>
+  <div class="grid" style="margin-top:16px">
+    <div class="card"><b>유입 코호트</b><br>가입일, 최초 방문일</div>
+    <div class="card"><b>행동 코호트</b><br>첫 구매, 특정 기능 이용, 학습 완료</div>
+    <div class="card"><b>실험 코호트</b><br>특정 기능·실험 버전에 노출된 사람</div>
+  </div>
+  <h3>코호트 리텐션 테이블 읽는 법</h3>
+  <div class="scroll"><table class="coh"><thead><tr><th>가입 주차</th><th class="n">인원</th><th class="n">Week 1</th><th class="n">Week 2</th><th class="n">Week 3</th></tr></thead><tbody id="coh"></tbody></table></div>
+  <p class="small">표 숫자는 원리를 보여주기 위한 예시예요.</p>
+  <div class="say"><b>가로 →</b> 같은 집단이 시간 지나며 얼마나 남나. <b>세로 ↓</b> 다른 집단을 같은 경과 시점에서 비교 (최근 가입자 Week 1이 50% → 70%로 좋아짐!). 아직 시간이 안 지난 칸은 <b>0%가 아니라 빈칸</b> — 0%는 "다 떠남"이라는 뜻이라 완전 다른 말이 돼요. 1주차 가입자 200명 중 100명 활동 → 100 ÷ 200 = 50%.</div>
+</div></section>
+
+<section class="band" id="seg"><div class="wrap">
+  <h2>세그멘테이션: 평균 뒤에 숨은 집단 찾기</h2>
+  <p>전체 사용자를 공통 특성·행동으로 나눠서 집단별 차이를 보는 방법.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>기준</th><th>예시</th><th>왜 봐?</th></tr></thead><tbody>
+    <tr><td>인구통계</td><td>연령대, 지역</td><td>고객 특성별 차이</td></tr><tr><td>기술적 특성</td><td>모바일, PC, OS</td><td>이용 환경별 문제 발견</td></tr><tr><td>유입 경로</td><td>검색, 광고, 추천</td><td>채널별 사용자 품질</td></tr><tr><td>이용 행동</td><td>신규, 반복 방문</td><td>이용 패턴 차이</td></tr><tr><td>구매 행동</td><td>미구매, 첫 구매, 반복 구매</td><td>전환·고객 가치</td></tr><tr><td>이용 빈도</td><td>저·중·고빈도</td><td>참여 수준</td></tr>
+  </tbody></table></div>
+  <div class="say"><b>수업 예시:</b> 상품 조회 → 장바구니 단계를 기기별로 쪼갰더니 <b>모바일이 PC보다 약 16.7%p 낮음</b> → 모바일 상세 페이지·장바구니 기능부터 점검!</div>
+  <div class="warn"><b>%p (퍼센트포인트) 감 잡기:</b> 30% → 40%는 <b>10%p</b> 올랐다(그냥 뺄셈). 비율로 따지면 10 ÷ 30 ≈ <b>33%</b> 증가(상대 변화). 비율끼리의 차이를 말할 땐 %p를 써요.</div>
+</div></section>
+
+<style>.logs{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));align-items:start}code{font-family:ui-monospace,Menlo,monospace;font-size:.9em;background:var(--soft);padding:1px 6px;border-radius:6px;overflow-wrap:anywhere}</style>
+<section class="band" id="log" style="background:var(--card)"><div class="wrap">
+  <h2>이벤트 로그: 모든 분석의 원재료</h2>
+  <p><b>이벤트</b> = 사용자 행동 하나(또는 시스템 사건). <b>이벤트 로그</b> = 그걸 언제·누가·뭘 했는지 기록한 것. 퍼널·리텐션·세그 전부 이걸로 해요. 주요 컬럼: <code>event_id</code> <code>user_id</code> <code>session_id</code> <code>event_time</code> <code>event_name</code> <code>event_properties</code>(상품 ID, 금액, 기기 등 상세).</p>
+  <p>로그는 "한 줄 = 행동 하나"라 바로 못 써요. <b>사용자 / 세션 / 기간 단위</b>로 접어야 해요. 버튼을 눌러보세요.</p>
+  <button class="btn" id="foldBtn">사용자 단위로 접기</button>
+  <div class="logs" style="margin-top:16px">
+    <div class="scroll"><table id="logT"></table></div>
+    <div id="logR" class="say" style="margin:0"></div>
+  </div>
+  <div class="warn"><b>현업 메모 — 데이터는 싸워서 쟁취한다.</b> 로그 기록이나 검색어 같은 데이터는 처음부터 안 남아 있을 수 있어요. 기록 안 된 행동은 나중에 분석할 방법이 없어요. 그래서 데이터사이언티스트가 "이 이벤트를 이 속성과 함께 남겨야 퍼널·A/B 테스트가 된다"고 개발팀에 미리 요구하고 설득해야 해요. 이렇게 어떤 로그를 남길지 정리한 문서를 이벤트 트래킹 설계서(tracking plan)라고 불러요.</div>
+  <p class="m">U002는 <code>view_item</code>이 두 번이지만 사용자 단위 표에선 <b>1</b>. "봤냐 안 봤냐"만 세니까요. 그리고 분석 결과 믿을 만한지는 분석 방법뿐 아니라 <b>원천 데이터를 어떻게 수집·설계했는지</b>에도 달려 있어요.</p>
+</div></section>
+
+<style>.steps{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));counter-reset:a}.steps div{border-left:4px solid var(--teal);padding:6px 12px}.steps b{display:block}.err{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}summary{cursor:pointer;font-weight:800;min-height:28px}details p{margin:.5em 0 0}</style>
+<section class="band" id="ab"><div class="wrap">
+  <h2>A/B 테스트: "진짜 효과 있어?" 재판</h2>
+  <div class="steps">
+    <div><b>1 문제 발견</b>모바일 장바구니 추가율 낮음</div>
+    <div><b>2 가설</b>고정 버튼 주면 추가율 오를 것</div>
+    <div><b>3 설계</b>대상·무작위 배정·지표·표본 크기·기간</div>
+    <div><b>4 수행</b>기존 vs 신규 디자인</div>
+    <div><b>5 검증</b>데이터 품질·유의성·효과 크기·부작용</div>
+    <div><b>6 결정</b>적용 / 유지 / 재실험</div>
+  </div>
+  <h3>실험 설계서</h3>
+  <div class="scroll"><table class="stack"><thead><tr><th>요소</th><th>내용</th></tr></thead><tbody>
+    <tr><td>대상 · 단위</td><td>모바일 상품 상세 페이지 방문자 · 고유 사용자(User ID)</td></tr>
+    <tr><td>무작위 배정</td><td>대조군 : 실험군 = 50 : 50</td></tr>
+    <tr><td>핵심 지표 Primary</td><td class="t">장바구니 추가율 (기존 35%, 목표 +5%p)</td></tr>
+    <tr><td>보조 지표 Secondary</td><td>버튼 클릭률, 결제 시작률</td></tr>
+    <tr><td>가드레일 지표 Guardrail</td><td class="c">구매 전환율, 페이지 오류율, 로딩 시간</td></tr>
+    <tr><td>표본 크기</td><td>유의수준 · 검정력 · MDE로 <b>사전</b> 산정</td></tr>
+    <tr><td>실험 기간</td><td>필요 표본 수 · 이용 주기 · 요일별 변동 고려</td></tr>
+    <tr><td>성공 기준</td><td>통계적·실질적 유의성 + 가드레일 허용 기준 충족</td></tr>
+  </tbody></table></div>
+  <div class="say"><b>가드레일 = 안전펜스.</b> 장바구니 추가율이 올라도 구매 전환율이 폭락하면 성공 아님! 핵심 지표 고치다 다른 소중한 걸 망치지 않는지 감시해요.</div>
+  <div class="warn"><b>왜 무작위 배정?</b> A엔 신규 고객, B엔 우수 고객을 넣으면 차이가 디자인 때문인지 고객 때문인지 구분 불가. 랜덤으로 섞으면 고객 특성 영향이 두 집단에 <b>평균적으로 고르게</b> 나뉘어요.</div>
+  <h3>망한 실험 8종 세트 (눌러서 보기)</h3>
+  <div class="err" id="errs"></div>
+</div></section>
+
+<style>.kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}.kpis .card b{display:block;font-size:34px;font-variant-numeric:tabular-nums;white-space:nowrap}</style>
+<section class="band" id="practice" style="background:var(--card)"><div class="wrap">
+  <h2>종합 실습: 방문자는 25% 늘었는데 구매는 제자리</h2>
+  <div class="kpis">
+    <div class="card">방문자 수<b>10,000</b><span class="t">이전 대비 +25%</span></div>
+    <div class="card">구매 고객 수<b>900</b><span class="m">이전과 동일</span></div>
+    <div class="card">구매 전환율<b>9.0%</b><span class="c">이전 11.25%</span></div>
+    <div class="card">목표<b>11.0%</b><span class="c">2%p 부족</span></div>
+  </div>
+  <div class="say"><b>탐정 계산:</b> 이전 방문자 = 10,000 ÷ 1.25 = 8,000명. 900 ÷ 8,000 = 11.25%. 사람은 더 왔는데 산 사람 수는 같으니 전환율이 떨어진 것 → <b>방문자 수 증가만으로 "성장"이라 말하면 안 됨</b> (허무 지표 함정).</div>
+  <h3>결과 보고서 한 장 요약</h3>
+  <div class="scroll"><table class="stack"><thead><tr><th>항목</th><th>결과</th></tr></thead><tbody>
+    <tr><td>비즈니스 문제</td><td>방문자는 늘었는데 구매 고객 수는 그대로</td></tr><tr><td>KPI</td><td>구매 전환율 9% → 목표 11%</td></tr><tr><td>퍼널</td><td>상품 조회 → 장바구니에서 이탈률 60%</td></tr><tr><td>리텐션</td><td>최근 코호트 초기 리텐션 개선, 장기 유지율은 더 관찰 필요</td></tr><tr><td>세그멘테이션</td><td>모바일 장바구니 추가율이 PC보다 약 16.7%p 낮음</td></tr><tr><td>개선 가설</td><td>모바일 장바구니 버튼 접근성↑ → 추가율↑</td></tr><tr><td>검증</td><td>모바일 사용자 대상 A/B 테스트</td></tr><tr><td>최종 결정</td><td>실험 결과 + 구매 전환율·오류율 종합해 신규 UI 적용 여부 결정</td></tr>
+  </tbody></table></div>
+  <p class="m">수행 과제 8개: 지표 설정 → AARRR 분류 → 퍼널 계산 → 코호트 리텐션 → 모바일/PC 세그 → 개선 가설 → A/B 설계(오류 검토 포함) → 최종 보고서.</p>
+</div></section>
+
+<section class="band" id="formula"><div class="wrap">
+  <h2>공식 모음 (손으로 써서 외우기용)</h2>
+  <div class="grid">
+    <div class="card"><b>단계 전환율</b><div class="f">다음 단계 ÷ 현재 단계 × 100</div>기회받은 사람 중 성공한 사람</div>
+    <div class="card"><b>이탈률</b><div class="f">100% − 전환율</div>성공 못 한 나머지</div>
+    <div class="card"><b>전체 전환율</b><div class="f">마지막 ÷ 첫 단계 × 100</div>900 ÷ 10,000 = 9%</div>
+    <div class="card"><b>리텐션 N</b><div class="f">N일차 활동 ÷ 최초 사용자 × 100</div>시작 동기 중 살아남은 비율</div>
+    <div class="card"><b>구매 고객 수</b><div class="f">방문자 × 구매 전환율</div>지표 트리 실선</div>
+    <div class="card"><b>매출액</b><div class="f">구매 고객 수 × 평균 구매 금액</div>지표 트리 꼭대기</div>
+    <div class="card"><b>DAU/MAU</b><div class="f">일간 활성 ÷ 월간 활성</div>이용 빈도 간접 지표</div>
+    <div class="card"><b>%p</b><div class="f">새 비율 − 옛 비율</div>상대 변화(%)랑 구분!</div>
+  </div>
+</div></section>
+
+<style>
+#quiz{background:var(--ink);color:var(--bg)}#quiz .m{color:color-mix(in oklab,var(--bg) 70%,var(--ink))}
+.qbox{background:var(--bg);color:var(--ink);border-radius:20px;padding:clamp(18px,3vw,32px);margin-top:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.chips .btn{border-color:var(--bg);color:var(--bg);font-size:14px}.chips .btn.on,.chips .btn:hover{background:var(--bg);color:var(--ink)}
+.opts{display:grid;gap:10px;margin-top:16px}.opt{text-align:left;min-height:52px;padding:12px 16px;border-radius:14px;border:2px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}.opt:hover:not(:disabled){border-color:var(--teal)}.opt.ok{border-color:var(--teal);background:var(--soft)}.opt.no{border-color:var(--cla);background:var(--pink)}
+.qhead{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:14px;color:var(--mute);font-weight:700}
+.qq{font-size:clamp(19px,2.4vw,23px);font-weight:800;line-height:1.4;margin-top:10px}
+.prog{height:10px;background:var(--line);border-radius:99px;margin-top:10px;overflow:hidden}.prog i{display:block;height:100%;background:var(--teal);transition:width .3s}
+.exp{margin-top:14px;padding:14px 16px;border-radius:14px;background:var(--soft)}.exp.bad{background:var(--pink)}
+.qnav{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+</style>
+<section class="band" id="quiz"><div class="wrap">
+  <h2>세뇌퀴즈 100문항</h2>
+  <p class="m" style="margin:0">틀린 문제는 몇 문제 뒤에 <b>또</b> 나와요. 전부 한 번씩 맞혀야 끝. 그게 세뇌지.</p>
+  <div class="chips" id="chips"></div>
+  <div class="qbox" id="qbox"></div>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=n=>Math.round(n).toLocaleString('ko-KR');
+
+/* hero funnel */
+const F=[["서비스 방문",10000],["상품 상세 조회",6000],["장바구니 추가",2400],["결제 시작",1200],["구매 완료",900]];
+$("fun").innerHTML=F.map((s,i)=>{
+  const w=Math.max(s[1]/100,7);
+  const d=i<F.length-1?`<div class="drop">↓ 전환 ${Math.round(F[i+1][1]/s[1]*100)}% · ${fmt(s[1]-F[i+1][1])}명 이탈</div>`:"";
+  return `<button class="row" data-i="${i}"><span class="lab">${s[0]}</span><span class="trk"><span class="bar" style="width:0" data-w="${w}"></span></span><span class="num">${fmt(s[1])}</span></button>${d}`;
+}).join("");
+const heroTxt=[
+ "<b>입구.</b> 10,000명이 들어왔어요. 여기서 4,000명이 상품도 안 보고 나감 — <b>이탈 인원</b>으로는 1등이에요.",
+ "<b>상품 상세 조회 6,000명.</b> 그중 2,400명만 장바구니에 담음 → 전환율 40%, <b>이탈률 60%로 1등</b>. 프로덕트 분석가의 눈이 반짝이는 곳.",
+ "<b>장바구니 2,400명.</b> 절반인 1,200명이 결제를 시작했어요 (전환율 50%).",
+ "<b>결제 시작 1,200명.</b> 900명이 끝까지 구매 (75%). 300명은 결제 중에 도망 — 배송비? 결제 오류?",
+ "<b>구매 900명.</b> 전체 전환율 = 900 ÷ 10,000 = <b>9%</b>. 목표 11%까지 2%p 부족!"];
+const pick=i=>{document.querySelectorAll(".row").forEach(r=>r.classList.toggle("sel",+r.dataset.i===i));$("heroInfo").innerHTML=heroTxt[i]};
+document.querySelectorAll(".row").forEach(r=>r.addEventListener("click",()=>pick(+r.dataset.i)));
+pick(1);
+requestAnimationFrame(()=>setTimeout(()=>document.querySelectorAll(".bar").forEach(b=>b.style.width=b.dataset.w+"%"),60));
+
+/* funnel table */
+$("ftab").innerHTML=F.map((s,i)=>{const n=F[i+1];const c=n?n[1]/s[1]*100:null;
+ return `<tr><td>${s[0]}</td><td class="n">${fmt(s[1])}</td><td class="n t">${n?Math.round(c)+"%":"-"}</td><td class="n c">${n?Math.round(100-c)+"%":"-"}</td><td class="n">${n?fmt(s[1]-n[1]):"-"}</td></tr>`}).join("")+`<tr><td><b>전체 전환율</b></td><td></td><td class="n t"><b>9%</b></td><td></td><td></td></tr>`;
+
+/* tree */
+const tree=()=>{const v=+$("tv").value,c=+$("tc").value,a=+$("ta").value,b=v*c/100;
+ $("tvO").textContent=fmt(v)+"명";$("tcO").textContent=c+"%";$("taO").textContent=fmt(a)+"원";
+ $("tV").textContent=fmt(v);$("tC").textContent=c+"%";$("tA").textContent=fmt(a/10000)+"만 원";$("tB").textContent=fmt(b)+"명";
+ const r=b*a;$("tR").textContent=r>=1e8?(r/1e8).toFixed(2)+"억 원":fmt(r/10000)+"만 원"};
+["tv","tc","ta"].forEach(id=>$(id).addEventListener("input",tree));tree();
+
+/* simulator */
+const S=[["방문 → 상세",60],["상세 → 장바구니",40],["장바구니 → 결제",50],["결제 → 구매",75]];
+$("simC").innerHTML=S.map((s,i)=>`<div><label for="s${i}">${s[0]}: <span id="s${i}o">${s[1]}%</span></label><input id="s${i}" type="range" min="10" max="100" step="0.5" value="${s[1]}"></div>`).join("")+`<button class="btn" id="simR" style="justify-self:start">처음 값으로</button>`;
+const sim=()=>{let p=1;S.forEach((s,i)=>{const v=+$("s"+i).value;$("s"+i+"o").textContent=v+"%";p*=v/100});
+ const o=p*100;$("simO").textContent=o.toFixed(1)+"%";$("simO").style.color=o>=11?"var(--teal)":"var(--cla)";
+ $("simB").textContent=`구매 ${fmt(10000*p)}명 / 10,000명 · ${o>=11?"목표 달성!":"목표까지 "+(11-o).toFixed(1)+"%p"}`;
+ $("simG").style.width=Math.min(o/20*100,100)+"%"};
+S.forEach((s,i)=>$("s"+i).addEventListener("input",sim));
+$("simR").addEventListener("click",()=>{S.forEach((s,i)=>$("s"+i).value=s[1]);sim()});sim();
+
+/* cohort */
+const C=[["1주차",200,[50,38,30]],["2주차",220,[58,42,null]],["3주차",180,[64,null,null]],["4주차",210,[70,null,null]]];
+$("coh").innerHTML=C.map(c=>`<tr><td>${c[0]}</td><td class="n">${c[1]}</td>${c[2].map(v=>v==null?'<td class="n e">　</td>':`<td class="n" style="background:color-mix(in oklab,var(--teal) ${v}%,transparent);color:${v>55?"#fff":"inherit"}">${v}%</td>`).join("")}</tr>`).join("");
+
+/* log fold */
+const L=[["U001","view_item"],["U001","add_to_cart"],["U001","purchase"],["U002","view_item"],["U002","view_item"],["U003","view_item"],["U003","add_to_cart"]];
+let folded=false;
+const drawLog=()=>{
+ if(!folded){$("logT").innerHTML=`<thead><tr><th>user_id</th><th>event_name</th></tr></thead><tbody>${L.map(r=>`<tr><td>${r[0]}</td><td><code>${r[1]}</code></td></tr>`).join("")}</tbody>`;
+  $("logR").innerHTML="<b>원천 로그 7줄.</b> 행동 하나 = 한 줄. 이대로는 「몇 명이 장바구니에 담았지?」를 바로 답하기 어려워요.";$("foldBtn").textContent="사용자 단위로 접기"}
+ else{const us=["U001","U002","U003"],ev=["view_item","add_to_cart","purchase"];
+  const has=(u,e)=>L.some(r=>r[0]===u&&r[1]===e)?1:0;
+  $("logT").innerHTML=`<thead><tr><th>user_id</th><th class="n">조회</th><th class="n">장바구니</th><th class="n">구매</th></tr></thead><tbody>${us.map(u=>`<tr><td>${u}</td>${ev.map(e=>`<td class="n">${has(u,e)}</td>`).join("")}</tr>`).join("")}<tr><td><b>합계</b></td>${ev.map(e=>`<td class="n"><b>${us.reduce((a,u)=>a+has(u,e),0)}</b></td>`).join("")}</tr></tbody>`;
+  $("logR").innerHTML="<b>사용자 단위 3줄.</b><br>조회자 중 장바구니 추가율 = 2 ÷ 3 = <b>66.7%</b><br>조회자 중 구매 전환율 = 1 ÷ 3 = <b>33.3%</b>";$("foldBtn").textContent="원래 로그로 펼치기"}};
+$("foldBtn").addEventListener("click",()=>{folded=!folded;drawLog()});drawLog();
+
+/* errors */
+const E=[["선택 편향 Selection Bias","A엔 신규, B엔 우수 고객","차이가 디자인 덕인지 고객 덕인지 모름. 해결: 무작위 배정."],
+ ["교란변수 Confounding","A는 평일, B는 주말","요일 효과랑 개선 효과가 뒤섞임. 같은 기간에 동시에 돌려야."],
+ ["집단 오염 Contamination","같은 사람이 A, B 둘 다 봄","누가 어떤 처치를 받았는지 구분 불가. 사용자 단위로 고정 배정."],
+ ["표본 크기 부족","집단별 30명","진짜 효과가 있어도 못 잡아낼 가능성↑. 사전에 표본 크기 산정."],
+ ["조기 종료 Peeking","p < 0.05 되는 순간 멈춤","왔다갔다하는 p값을 계속 훔쳐보다 멈추면 제1종 오류(가짜 효과를 진짜라 판단)↑."],
+ ["다중검정 Multiple Testing","20개 지표 중 유의한 것만 골라 발표","20번 던지면 우연히 하나쯤 걸림. 우연을 실제 효과로 착각."],
+ ["표본 비율 불일치 SRM","50:50 계획인데 실제 40:60","배정·노출·데이터 수집 어딘가 고장 신호. 결과 믿기 전에 점검."],
+ ["지표 선택 오류","구매율 개선이 목적인데 클릭률만 봄","실험 결과와 비즈니스 목표가 따로 놂."]];
+$("errs").innerHTML=E.map(e=>`<details><summary>${e[1]}</summary><p><b class="c">${e[0]}</b></p><p>${e[2]}</p></details>`).join("");
+
+/* QUIZ */
+const OX=["O","X"];
+const Q=[
+["big","프로덕트 분석이 데이터로 탐구하는 3단계 순서는?",["What → Why → What to do","Why → What → When","Who → What → How much","What → Where → Who"],0,"무슨 일이 일어났나(What) → 왜(Why) → 뭘 고칠까(What to do)."],
+["big","프로덕트 분석의 목적은 서비스 이용 현황을 파악하는 것 자체다.",OX,1,"현황 파악은 시작일 뿐. 사용자 행동을 이해하고 서비스 개선으로 연결하는 게 목적."],
+["big","「디자인 변경 후 매출이 증가했다」를 프로덕트 분석 관점으로 바꾸면?",["디자인 변경이 실제 매출 증가의 원인인가?","매출이 몇 % 늘었나?","디자인 담당자는 누구인가?","매출을 더 늘리려면 광고를 늘려야 하나?"],0,"선후 관계 ≠ 인과 관계. 진짜 원인인지 묻는 게 분석가의 시선."],
+["big","「사용자는 어느 단계에서 이탈하는가?」에 맞는 분석 방법은?",["퍼널 분석","리텐션 분석","세그멘테이션","유입 채널 분석"],0,"단계별 전환·이탈 = 퍼널."],
+["big","「신규 기능은 실제로 효과적인가?」에 맞는 분석 방법은?",["A/B 테스트","이벤트 분석","리텐션 분석","퍼널 분석"],0,"기존 vs 신규를 나눠 비교해 인과 효과를 검증 = A/B 테스트."],
+["big","「사용자는 지속적으로 서비스를 이용하는가?」에 맞는 분석 방법은?",["리텐션 분석","퍼널 분석","세그멘테이션","유입 채널 분석"],0,"재방문·반복 이용 = 리텐션."],
+["big","「어떤 유형의 사용자가 구매하는가?」에 맞는 분석 방법은?",["세그멘테이션","퍼널 분석","A/B 테스트","리텐션 분석"],0,"사용자 특성·행동별로 나눠서 보기 = 세그멘테이션."],
+["big","데이터 기반 의사결정은 경험과 직관을 완전히 금지한다.",OX,1,"직관에 「만」 의존하지 않는다는 뜻. 데이터 근거를 활용하는 게 핵심."],
+["metric","쇼핑몰에서 「실제 이용으로 이어지지 않는 누적 가입자 수」는?",["허무 지표","KPI","보조 지표","가드레일 지표"],0,"누적은 계속 올라가기만 해서 좋아 보이지만 판단 근거가 약함 = Vanity Metric."],
+["metric","KPI가 구매 전환율일 때 「장바구니 추가율」은?",["보조 지표","허무 지표","KPI","가드레일 지표"],0,"KPI가 왜 변했는지 설명·진단하는 지표 = 보조 지표."],
+["metric","수업 표에서 KPI 예시가 아닌 것은?",["상품 조회율","구매 전환율","매출액","재구매율"],0,"상품 조회율은 보조 지표 예시. 나머지 셋이 KPI 예시."],
+["metric","「이 지표가 악화되면 무엇을 분석하고 개선할 수 있나?」는 좋은 KPI의 어떤 조건을 묻나?",["행동 가능성","측정 가능성","비교 가능성","명확성"],0,"Actionability: 변화가 구체적 행동으로 연결돼야 함."],
+["metric","「정의, 계산 방법, 측정 기간이 명확해야 한다」는 조건은?",["명확성","목표 관련성","행동 가능성","비교 가능성"],0,"Clarity. 사람마다 다르게 계산하면 안 됨."],
+["metric","「기간별, 집단별로 일관되게 비교할 수 있어야」는 조건은?",["비교 가능성","측정 가능성","목표 관련성","명확성"],0,"Comparability."],
+["metric","「비즈니스 목표와 직접 연결되어야 한다」는 조건은?",["목표 관련성","행동 가능성","명확성","비교 가능성"],0,"Relevance. 「관측명행비」의 관!"],
+["metric","행동 가능성이 가장 낮은 지표는?",["누적 페이지 조회 수","결제 단계 이탈률","상품 조회 후 장바구니 추가율","신규 고객 7일 리텐션"],0,"조회 수가 늘어도 경험이 좋아졌는지 알 수 없어 할 행동이 안 나옴."],
+["metric","지표 트리에서 「실선」의 의미는?",["하위 지표를 수학적으로 결합하면 상위 지표가 계산됨","영향이 있을 수 있어 추가 분석 필요","지표 간 관계 없음","KPI와 허무 지표의 구분선"],0,"예: 방문자 수 × 구매 전환율 = 구매 고객 수."],
+["metric","지표 트리에서 「점선」(예: 페이지 로딩 시간 ↔ 구매 전환율)의 의미는?",["상위 지표에 영향을 줄 가능성이 있어 추가 분석이 필요한 관계","곱하면 정확히 계산되는 관계","이미 검증된 인과 관계","삭제해야 할 지표"],0,"진단 지표·요인. 계산식이 아니라 의심 관계."],
+["metric","구매 고객 수 = ?",["방문자 수 × 구매 전환율","매출액 × 방문자 수","방문자 수 ÷ 구매 전환율","평균 구매 금액 × 방문자 수"],0,"10,000명 × 9% = 900명."],
+["metric","매출액 = ?",["구매 고객 수 × 구매 고객당 평균 구매 금액","방문자 수 × 구매 고객 수","구매 전환율 × 평균 구매 금액","방문자 수 ÷ 구매 고객 수"],0,"지표 트리 꼭대기 공식."],
+["metric","방문자 10,000명, 구매 전환율 9%, 평균 구매 금액 5만 원이면 매출액은?",["4,500만 원","450만 원","5억 원","9,000만 원"],0,"구매 고객 900명 × 5만 원 = 4,500만 원."],
+["metric","DAU/MAU가 간접적으로 나타내는 것은?",["이용 빈도","매출 규모","신규 가입 속도","이탈 단계"],0,"월간 활성 중 오늘도 온 비율 → 얼마나 자주 쓰나."],
+["metric","DAU 30만, MAU 100만이면 DAU/MAU는?",["30%","3%","300%","70%"],0,"30만 ÷ 100만 = 0.3 = 30%."],
+["metric","매출이 줄었을 때 지표 트리로 먼저 확인할 세 가지에 들어가지 않는 것은?",["누적 가입자 수","방문자 수","구매 전환율","구매 고객당 평균 구매 금액"],0,"매출 = 방문자 × 전환율 × 객단가. 누적 가입자는 트리 밖(그리고 허무 지표)."],
+["aarrr","AARRR 프레임워크를 제안한 사람과 별명은?",["Dave McClure · Pirate Metrics","Steve Blank · Lean Metrics","Eric Ries · Growth Loop","Sean Ellis · North Star"],0,"아아르르르 = 해적 소리. Pirate Metrics!"],
+["aarrr","AARRR의 올바른 순서는?",["Acquisition → Activation → Retention → Referral → Revenue","Activation → Acquisition → Revenue → Retention → Referral","Acquisition → Activation → Revenue → Referral → Retention","Awareness → Activation → Retention → Revenue → Referral"],0,"유입 → 활성화 → 유지 → 추천 → 수익."],
+["aarrr","CAC(고객 획득 비용)는 어느 단계 지표?",["Acquisition","Activation","Retention","Revenue"],0,"고객을 「획득」하는 비용 = 유입 단계."],
+["aarrr","LTV(고객 생애 가치)는 어느 단계 지표?",["Revenue","Retention","Referral","Acquisition"],0,"고객이 평생 가져다주는 돈 = 수익."],
+["aarrr","D7·D30 리텐션은 어느 단계 지표?",["Retention","Activation","Revenue","Referral"],0,"계속 오는지 = 유지."],
+["aarrr","온라인 교육 플랫폼에서 「첫 강의 완료」는 어느 단계?",["Activation","Acquisition","Referral","Revenue"],0,"핵심 가치를 처음 경험 = 활성화 (Aha Moment)."],
+["aarrr","Activation은 회원가입 완료를 의미한다.",OX,1,"가입은 문 열기일 뿐. 핵심 가치를 처음 경험하는 단계가 Activation."],
+["aarrr","실제 사용자 행동은 반드시 AARRR 순서대로 진행된다.",OX,1,"수익 발생 후 추천이 일어나는 서비스도 있음."],
+["aarrr","AARRR과 퍼널·리텐션·세그멘테이션의 관계로 맞는 것은?",["AARRR은 무엇을 분석할지, 기법들은 어떻게 분석할지","둘은 같은 말","기법들이 무엇을, AARRR이 어떻게","AARRR은 A/B 테스트의 한 종류"],0,"AARRR = 지도, 분석 기법 = 도구."],
+["aarrr","Activation 지표가 낮을 때 올바른 진행 순서는?",["퍼널로 이탈 지점 → 세그로 문제 집단 → 가설 → A/B 테스트","A/B 테스트 → 퍼널 → 가설 → 세그","광고 예산 증액 → 퍼널","세그 → A/B 테스트 → 끝"],0,"어디서 → 누가 → 왜(가설) → 검증."],
+["aarrr","협업 서비스의 Aha Moment로 가장 알맞은 행동은?",["팀원을 초대하고 첫 공동 작업 완료","회원가입 버튼 클릭","앱 설치","요금제 페이지 방문"],0,"혼자 쓰면 협업툴의 가치를 못 느낌!"],
+["aarrr","「추천을 통한 신규 가입자 수」는 어느 단계 지표?",["Referral","Acquisition","Retention","Activation"],0,"기존 사용자가 신규 확보에 기여 = 추천."],
+["aarrr","코호트 분석이 관련된 AARRR 영역은?",["유지 및 전 영역","수익만","유입만","추천만"],0,"리텐션은 유지, 코호트는 유지 + 전 영역."],
+["funnel","단계별 전환율 공식은?",["다음 단계 사용자 수 ÷ 현재 단계 사용자 수 × 100","현재 단계 ÷ 다음 단계 × 100","최종 단계 ÷ 최초 단계 × 100","이탈 인원 ÷ 전체 × 100"],0,"분모 = 기회를 받은 사람(현재 단계), 분자 = 성공한 사람(다음 단계)."],
+["funnel","상품 상세 조회 6,000명 → 장바구니 2,400명. 전환율은?",["40%","60%","24%","2.5%"],0,"2,400 ÷ 6,000 = 0.4 = 40%. 이탈률은 60%."],
+["funnel","방문 10,000명 → 구매 900명. 전체 전환율은?",["9%","90%","0.9%","11%"],0,"900 ÷ 10,000 = 0.09 = 9%."],
+["funnel","수업 퍼널에서 이탈「률」이 가장 높은 단계는?",["상품 상세 조회 → 장바구니 추가 (60%)","서비스 방문 → 상세 조회 (40%)","장바구니 → 결제 시작 (50%)","결제 시작 → 구매 (25%)"],0,"비율 1등은 60%짜리."],
+["funnel","수업 퍼널에서 이탈 「인원」이 가장 많은 단계는?",["서비스 방문 → 상세 조회 (4,000명)","상세 조회 → 장바구니 (3,600명)","장바구니 → 결제 시작 (1,200명)","결제 시작 → 구매 (300명)"],0,"10,000명의 40% = 4,000명. 비율 1등과 인원 1등은 다를 수 있음!"],
+["funnel","개선 우선순위는 이탈률만 보고 정하면 된다.",OX,1,"이탈 인원, 최종 구매 영향, 개선 가능성, 비용까지 함께 고려."],
+["funnel","퍼널 분석만으로 이탈의 원인을 확정할 수 있다.",OX,1,"위치는 찾지만 원인은 확정 불가 → 가설 → 추가 분석 → 실험."],
+["funnel","결제 시작 1,200명 중 900명이 구매했다. 이탈 사용자 수와 이탈률은?",["300명, 25%","900명, 75%","300명, 75%","1,200명, 100%"],0,"1,200 − 900 = 300명, 300 ÷ 1,200 = 25%."],
+["funnel","이탈률 공식은?",["100% − 전환율","전환율 ÷ 100","전환율 × 2","1 ÷ 전환율"],0,"성공 못 한 나머지."],
+["funnel","퍼널 설계에서 동일 사용자가 같은 행동을 여러 번 하면?",["각 단계에서 한 번만 집계","한 번 할 때마다 모두 집계","데이터에서 삭제","다음 단계로 자동 이동"],0,"고유 사용자 단위라 중복은 1회."],
+["funnel","같은 데이터라도 퍼널 결과를 달라지게 하는 요인으로 수업에서 강조한 것은?",["이벤트 발생 순서와 전환 인정 기간","폰트 크기","대시보드 색깔","서버 위치"],0,"「7일 이내」 vs 「30일 이내」면 전환율이 바뀜."],
+["funnel","「장바구니 버튼을 찾기 어렵다」는 추정 원인을 확인하기 위한 추가 데이터는?",["기기별 전환율, 버튼 노출·클릭 로그","가격대별 전환율","배송 안내 조회","누적 가입자 수"],0,"버튼 문제면 버튼이 보였는지·눌렸는지를 봐야."],
+["funnel","상세→장바구니만 바꿔서(다른 단계 그대로) 전체 전환율 11%를 만들려면 대략?",["약 48.9%","약 60%","약 41%","약 75%"],0,"0.6 × r × 0.5 × 0.75 = 0.225r = 0.11 → r ≈ 48.9%."],
+["funnel","퍼널(funnel)이라는 이름의 유래는?",["단계마다 사용자가 줄어드는 깔때기 모양","개발자 이름","통계 분포 이름","데이터베이스 구조"],0,"위는 넓고 아래는 좁은 깔때기."],
+["ret","리텐션 N 공식은?",["N일차에 활동한 사용자 수 ÷ 최초 사용자 수 × 100","최초 사용자 ÷ N일차 활동 × 100","N일차 신규 가입자 ÷ 전체 × 100","DAU ÷ MAU × 100"],0,"처음 시작한 동기 중 N일째에도 남은 비율."],
+["ret","신규 100명, D7 리텐션 28%. 7일째 활동한 사람은?",["28명","72명","7명","65명"],0,"100 × 0.28 = 28명."],
+["ret","메신저와 여행 예약 서비스에 같은 일간 리텐션 기준을 쓰는 게 적절하다.",OX,1,"여행 예약은 매일 쓰는 서비스가 아님. 이용 주기에 맞춰야."],
+["ret","재방문 기준(「딱 그날」 vs 「그날 이후」)이 바뀌어도 리텐션 값은 같다.",OX,1,"측정 방식이 바뀌면 값도 바뀜."],
+["ret","코호트(Cohort)의 정의는?",["특정 기간 또는 경험·행동을 공유하는 사용자 집단","전체 사용자의 평균","하나의 이벤트 로그","A/B 테스트의 대조군만"],0,"같은 출발선의 동기들."],
+["ret","1월 신규 1,000/기존 2,000, 2월 신규 2,200/기존 1,300. 숨은 문제는?",["기존 활성 사용자 감소","신규 사용자 감소","전체 활성 사용자 감소","문제 없음"],0,"전체는 3,000→3,500으로 늘었지만 기존은 2,000→1,300. 신규 유입이 이탈을 가림."],
+["ret","「첫 구매」를 기준으로 묶은 코호트는?",["행동 코호트","유입 코호트","실험 코호트","인구 코호트"],0,"특정 행동 공유 = Behavioral Cohort."],
+["ret","「가입일」 기준 코호트는?",["유입 코호트","행동 코호트","실험 코호트","세그먼트 코호트"],0,"Acquisition Cohort: 가입일·최초 방문일."],
+["ret","「특정 실험 버전에 노출된 사용자」 코호트는?",["실험 코호트","유입 코호트","행동 코호트","허무 코호트"],0,"Experiment Cohort."],
+["ret","코호트 리텐션 테이블에서 아직 관측되지 않은 기간은?",["빈 값으로 표시","0%로 표시","100%로 표시","직전 값 복사"],0,"0%는 「다 떠남」이라는 전혀 다른 의미!"],
+["ret","코호트 테이블을 가로로 읽으면?",["같은 집단의 시간 경과에 따른 유지율 변화","다른 집단끼리 같은 시점 비교","매출 변화","퍼널 단계 비교"],0,"가로 = 한 집단의 인생, 세로 = 동기들끼리 비교."],
+["ret","코호트 테이블을 세로로 읽으면?",["서로 다른 집단의 같은 경과 시점 리텐션 비교","같은 집단의 시간 변화","전체 매출 합계","이벤트 순서"],0,"예: 최근 가입자 Week 1이 50% → 70%로 개선."],
+["ret","1주차 가입자 200명 중 첫 주간 구간에 다시 활동한 사람 100명. Week 1 리텐션은?",["50%","200%","100%","20%"],0,"100 ÷ 200 = 50%."],
+["seg","모바일, PC, 운영체제 기준 세분화는?",["기술적 특성","인구통계적 특성","유입 경로","구매 행동"],0,"이용 환경별 문제 발견용."],
+["seg","검색, 광고, 추천으로 나누는 세그먼트의 분석 목적은?",["채널별 사용자 품질 분석","고객 연령 분석","참여 수준 분석","서버 오류 분석"],0,"유입 경로 기준."],
+["seg","미구매·첫 구매·반복 구매로 나누는 기준은?",["구매 행동","이용 빈도","기술적 특성","인구통계"],0,"구매 전환 및 고객 가치 분석."],
+["seg","수업 예시에서 모바일 장바구니 추가율은 PC보다?",["약 16.7%p 낮음","약 16.7%p 높음","같음","약 60%p 낮음"],0,"그래서 모바일 상세 페이지·장바구니부터 점검."],
+["seg","전환율이 30%에서 40%로 올랐다. 맞는 표현은?",["10%p 상승 (상대적으로 약 33% 상승)","10% 상승","40%p 상승","33%p 상승"],0,"%p는 뺄셈(40−30), %는 상대 변화(10÷30)."],
+["log","이벤트 로그가 핵심 데이터로 쓰이는 분석이 아닌 것은?",["누적 가입자 자랑하기","퍼널 분석","리텐션 분석","세그멘테이션"],0,"이벤트 로그는 퍼널·리텐션·세그의 원재료."],
+["log","상품 ID, 구매 금액, 접속 기기 같은 상세 정보가 담기는 컬럼은?",["event_properties","event_name","user_id","session_id"],0,"이벤트 관련 상세 정보 = properties."],
+["log","U001(조회·장바구니·구매), U002(조회만), U003(조회·장바구니). 조회자 중 장바구니 추가율은?",["66.7%","33.3%","100%","50%"],0,"장바구니 2명 ÷ 조회 3명."],
+["log","같은 데이터에서 조회자 중 구매 전환율은?",["33.3%","66.7%","50%","14.3%"],0,"구매 1명 ÷ 조회 3명."],
+["log","U002가 view_item을 두 번 했을 때 사용자 단위 표의 「상품 조회」 값은?",["1","2","0","3"],0,"사용자 단위에선 했냐(1) 안 했냐(0)."],
+["log","분석 결과의 신뢰성은 분석 방법에만 달려 있다.",OX,1,"원천 데이터의 수집·설계 품질에도 영향을 받음."],
+["log","처음부터 기록하지 않은 사용자 행동은 나중에 필요해지면 과거 것까지 분석할 수 있다.",OX,1,"기록 안 된 행동은 되살릴 수 없음. 그래서 필요한 로그를 미리 「싸워서 쟁취」해야 함."],
+["ret","여행 예약 서비스의 리텐션 측정 단위로 가장 알맞은 것은?",["월간 또는 분기 단위","1일 단위(D1)","1시간 단위","측정할 필요 없음"],0,"리텐션 단위는 서비스 이용 주기와 목적에 맞춰 조정."],
+["log","이벤트 로그를 분석에 쓰려면 어떻게 가공하나?",["목적에 맞게 사용자·세션·기간 단위로","그대로 사용","무작위로 삭제","이벤트 이름만 남기기"],0,"한 줄 = 행동 하나인 로그를 분석 단위로 접어야 함."],
+["ab","가드레일 지표의 역할은?",["핵심 지표를 개선하다 다른 중요한 성과가 악화되지 않는지 감시","핵심 지표를 대신함","실험 기간을 정함","표본 크기를 정함"],0,"안전펜스."],
+["ab","수업 실험 설계서에서 구매 전환율은 어떤 지표였나?",["가드레일 지표","핵심 지표","보조 지표","허무 지표"],0,"핵심 = 장바구니 추가율, 보조 = 버튼 클릭률·결제 시작률, 가드레일 = 구매 전환율·오류율·로딩 시간."],
+["ab","표본 크기를 사전 산정할 때 고려하는 세 가지는?",["유의수준, 검정력, MDE","평균, 중앙값, 최빈값","DAU, WAU, MAU","CAC, LTV, ROI"],0,"MDE = 잡아내고 싶은 최소 효과 크기."],
+["ab","A에는 신규 고객, B에는 우수 고객을 배정했다. 오류는?",["선택 편향","교란변수","다중검정","SRM"],0,"집단 구성부터 다름."],
+["ab","A는 평일, B는 주말에 실험했다. 오류는?",["교란변수","선택 편향","집단 오염","조기 종료"],0,"요일 효과와 개선 효과가 뒤섞임."],
+["ab","동일 사용자가 A와 B를 모두 경험했다. 오류는?",["집단 오염","표본 크기 부족","다중검정","지표 선택 오류"],0,"Contamination: 처치 효과 구분 불가."],
+["ab","p-value가 0.05보다 작아지는 순간 실험을 끝냈다. 오류와 결과는?",["조기 종료(Peeking) · 제1종 오류 증가","SRM · 배정 오류","다중검정 · 제2종 오류 감소","교란변수 · 요일 효과"],0,"훔쳐보다 멈추면 가짜 효과를 진짜라 할 확률이 커짐."],
+["ab","20개 지표 중 유의한 결과만 골라 보고했다. 오류는?",["다중검정","선택 편향","집단 오염","SRM"],0,"많이 검정하면 우연히 유의한 게 나옴."],
+["ab","50:50 배정 계획이 실제로 40:60으로 관찰됐다. 오류는?",["표본 비율 불일치(SRM)","교란변수","조기 종료","지표 선택 오류"],0,"배정·노출·데이터 수집 과정 어딘가 고장 신호."],
+["ab","구매율 개선이 목적인데 클릭률만 평가했다. 오류는?",["지표 선택 오류","표본 크기 부족","다중검정","집단 오염"],0,"실험 결과와 비즈니스 목표 불일치."],
+["ab","집단별 30명만으로 실험했다. 생길 수 있는 문제는?",["실제 효과를 탐지하지 못할 가능성 증가","제1종 오류만 확실히 0이 됨","SRM 자동 발생","가드레일 지표 소멸"],0,"표본이 작으면 검정력이 낮음."],
+["ab","무작위 배정을 하는 이유는?",["고객 특성의 영향을 집단 간 평균적으로 균형 있게 나누려고","실험을 빨리 끝내려고","표본을 줄이려고","가드레일을 없애려고"],0,"그래야 차이를 처치 효과로 볼 수 있음."],
+["ab","A/B 테스트 「효과 검증」 단계에서 보는 네 가지가 아닌 것은?",["누적 가입자 수","데이터 품질","통계적 유의성","효과 크기와 부작용"],0,"데이터 품질·통계적 유의성·효과 크기·부작용."],
+["ab","실험 기간을 정할 때 고려 요소가 아닌 것은?",["팀원 휴가 일정","필요 표본 수","이용 주기","요일별 변동"],0,"필요 표본 수·이용 주기·요일별 변동."],
+["ab","통계적으로 유의하면 실험 설계가 엉망이어도 결론은 믿을 만하다.",OX,1,"설계가 잘못되면 유의해도 잘못된 결론으로 이어질 수 있음."],
+["prac","방문자가 25% 늘어 10,000명이 됐다. 이전 기간 방문자는?",["8,000명","7,500명","12,500명","9,750명"],0,"10,000 ÷ 1.25 = 8,000. (×0.75 하면 틀림!)"],
+["prac","이전 기간 구매 고객도 900명이었다면 이전 구매 전환율은?",["11.25%","9%","12.5%","10%"],0,"900 ÷ 8,000 = 11.25%."],
+["prac","방문자 수만 늘었고 구매 고객 수는 그대로다. 「서비스가 성장했다」고 판단해도 될까?",["안 됨 — 전환율이 떨어졌고 방문자 수만 보면 허무 지표 함정","됨 — 방문자가 늘었으니까","됨 — 구매 고객이 줄지 않았으니까","판단할 필요 없음"],0,"KPI(구매 전환율)는 9%로 목표 11%에 2%p 부족."],
+["prac","종합 실습 보고서의 개선 가설은?",["모바일 장바구니 버튼 접근성을 높이면 추가율이 증가할 것","광고비를 늘리면 방문자가 늘 것","가격을 올리면 매출이 늘 것","PC 화면 색을 바꾸면 리텐션이 늘 것"],0,"퍼널(장바구니 단계) + 세그(모바일 16.7%p 낮음)에서 나온 가설."],
+["prac","프로덕트 분석 프로세스에서 「개선 가설 수립」 단계의 산출물은?",["검증 가능한 개선 가설","KPI 및 보조 지표","A/B 테스트 결과","비즈니스 문제 명세"],0,"문제 정의 → 문제 명세, 지표 설정 → KPI, 실험 → A/B 결과."],
+["prac","프로덕트 분석은 개별 기법을 한 번 수행하고 끝나는 과정이다.",OX,1,"문제 발견 → 개선 → 효과 검증을 반복하는 과정."]
+];
+const CH=[["all","전체"],["big","큰 그림"],["metric","지표"],["aarrr","AARRR"],["funnel","퍼널"],["ret","리텐션·코호트"],["seg","세그"],["log","로그"],["ab","A/B"],["prac","실습"]];
+let ch="all",queue=[],done=0,total=0,tries=0,wrongs=0,cur=null,answered=false,streak=0;
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const start=c=>{ch=c;const pool=Q.map((q,i)=>i).filter(i=>c==="all"||Q[i][0]===c);queue=shuf(pool);total=pool.length;done=0;tries=0;wrongs=0;streak=0;
+ document.querySelectorAll("#chips .btn").forEach(b=>b.classList.toggle("on",b.dataset.c===c));next()};
+$("chips").innerHTML=CH.map(c=>`<button class="btn" data-c="${c[0]}">${c[1]} ${c[0]==="all"?Q.length:Q.filter(q=>q[0]===c[0]).length}</button>`).join("");
+document.querySelectorAll("#chips .btn").forEach(b=>b.addEventListener("click",()=>start(b.dataset.c)));
+const next=()=>{answered=false;
+ if(!queue.length){const acc=tries?Math.round((tries-wrongs)/tries*100):0;
+  $("qbox").innerHTML=`<div class="qq">세뇌 완료! ${total}문제 전부 한 번씩 맞혔어요.</div><p>총 시도 ${tries}번 · 첫 시도 포함 정답률 ${acc}% · 틀렸다 다시 푼 횟수 ${wrongs}번</p><div class="qnav"><button class="btn" id="again">한 번 더 세뇌</button></div>`;
+  $("again").addEventListener("click",()=>start(ch));return}
+ const id=queue[0],q=Q[id];const order=shuf(q[2].map((o,i)=>i));if(q[2]===OX)order.sort();cur={id,order};
+ $("qbox").innerHTML=`<div class="qhead"><span>${CH.find(c=>c[0]===q[0])[1]} · 남은 문제 ${queue.length}</span><span>완료 ${done}/${total} · 연속 정답 ${streak}</span></div><div class="prog"><i style="width:${done/total*100}%"></i></div><div class="qq">${q[1]}</div><div class="opts">${order.map(i=>`<button class="opt" data-i="${i}">${q[2]===OX?(i===0?"O (맞다)":"X (틀리다)"):q[2][i]}</button>`).join("")}</div><div id="qe"></div>`;
+ document.querySelectorAll(".opt").forEach(b=>b.addEventListener("click",()=>answer(+b.dataset.i)))};
+const answer=i=>{if(answered)return;answered=true;tries++;const q=Q[cur.id],ok=i===q[3];
+ document.querySelectorAll(".opt").forEach(b=>{const k=+b.dataset.i;b.disabled=true;if(k===q[3])b.classList.add("ok");else if(k===i)b.classList.add("no")});
+ queue.shift();
+ if(ok){done++;streak++}else{wrongs++;streak=0;queue.splice(Math.min(3,queue.length),0,cur.id)}
+ $("qe").innerHTML=`<div class="exp ${ok?"":"bad"}"><b>${ok?["정답!","딩동댕!","완벽해요.","세뇌 성공."][tries%4]:"아깝다! 이 문제는 곧 다시 나와요."}</b> ${q[4]}</div><div class="qnav"><button class="btn" id="nx">다음 문제</button></div>`;
+ $("nx").addEventListener("click",next);$("nx").focus({preventScroll:true})};
+start("all");
+}
+</script>
+</body>
+</html>
