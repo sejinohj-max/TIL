@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>지정학 리스크와 데이터</title>
+<meta name="claude:search" content="전쟁·제재 같은 불가항력 사건이 데이터 분석을 어떻게 깨뜨리는지, 그리고 지정학 리스크를 숫자로 바꾸는 GPR 지수와 BGRI를 쉽게 설명하는 학습 페이지. 구조적 변화를 직접 눌러보는 예측 데모와 틀린 문제를 다시 내는 퀴즈가 있다. 짙은 남색 바탕에 하늘색 그래프와 분홍 사건 표시가 있는 지도첩 같은 수업 노트.">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;700;800&family=Noto+Sans+KR:wght@300;400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 지정학 전공자가 데이터 쪽에 다리를 놓는 차분하고 쉬운 노트
+   IDEA: 지도첩 도판 — 같은 시간축 위에 사건이 핀처럼 꽂힌 한 장
+   PICTURE: 1900년대부터 튀는 GPR 스타일 곡선 스케치와 사건 핀
+   COLOUR and TYPE: 심해 남색 바탕, 하늘색 선, 흰 글자, 시그널 핑크 사건 / Hanken Grotesk + Noto Sans KR
+   LAYOUT: 큰 그래프 띠 → 질문과 답 → 대응법 → 누가 하나 → GPR → 데모 → 퀴즈 */
+:root{color-scheme:dark;--bg:#0a2540;--bg2:#0f2f50;--ink:#f3f8ff;--mute:#a9c3dc;--sky:#8fd3ff;--pink:#ff5c8a;--line:#244a70}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.65 "Hanken Grotesk","Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all}
+h1,h2,h3{line-height:1.1;text-wrap:balance;margin:0 0 .5em}h2{font-size:clamp(28px,4vw,40px);font-weight:800}h3{font-size:20px;margin-top:1.4em}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1240px;margin:auto}.alt{background:var(--bg2)}
+.card{background:rgba(143,211,255,.06);border:1px solid var(--line);border-radius:16px;padding:20px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.m{color:var(--mute)}.s{color:var(--sky);font-weight:800}.p{color:var(--pink);font-weight:800}.small{font-size:13px;color:var(--mute)}
+.say{border-left:4px solid var(--sky);background:rgba(143,211,255,.08);border-radius:0 14px 14px 0;padding:14px 18px;margin:16px 0}
+.btn{min-height:44px;padding:8px 16px;border-radius:999px;border:2px solid var(--sky);background:transparent;color:var(--ink);cursor:pointer;font:inherit;font-weight:700}.btn:hover,.btn.on{background:var(--sky);color:var(--bg)}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>.hero h1{font-size:clamp(34px,5.5vw,54px);font-weight:800}.hero .fig{min-height:380px;margin-top:20px}</style>
+<header class="band hero"><div class="wrap">
+  <h1>전쟁이 터지면 데이터는 쓸모없어질까?</h1>
+  <p class="m" style="max-width:64ch;margin:0">2026-12-14 프로덕트 분석 수업 중 튜터님께 드린 질문에서 시작한 노트. 불가항력 사건, 구조적 변화, 그리고 지정학을 숫자로 바꾸는 GPR 지수.</p>
+  <div class="fig" id="hero"><svg id="hs" role="img" aria-label="1900년부터 현재까지 지정학 리스크가 큰 사건마다 튀는 모양의 스케치 그래프"></svg></div>
+  <p class="small">모양만 보여주는 스케치예요. 실제 GPR 값이 아니며, 튀는 위치만 실제 지수에서 크게 튀는 사건 시점에 맞췄어요.</p>
+</div></header>
+
+<section class="band alt"><div class="wrap">
+  <h2>튜터님 말씀도, 내 생각도 둘 다 맞다</h2>
+  <div class="grid">
+    <div class="card"><h3 style="margin-top:0">튜터님: "데이터가 설득력을 잃는다"</h3>과거 데이터로 만든 모델은 <b>"세상이 앞으로도 비슷하게 돌아간다"</b>는 가정 위에 서 있어요. 전쟁·제재·팬데믹이 터지면 그 가정이 깨지고, 사건 전후 데이터를 같은 잣대로 보면 엉뚱한 결론이 나와요.</div>
+    <div class="card"><h3 style="margin-top:0">나: "그런 사건을 분석하는 사람들이 있다"</h3>사건 자체를 측정하고 해석하는 분야가 따로 있고, 사기업도 적극적으로 써요. 정치 리스크 컨설팅, 금융사 내부 지정학 팀, 그리고 지정학을 숫자로 바꾼 지수들.</div>
+  </div>
+  <div class="say"><b class="s">구조적 변화 (structural break)</b> = 어떤 사건 때문에 데이터가 움직이는 규칙 자체가 바뀌는 지점. 튜터님 말씀은 "데이터를 버려라"가 아니라 "과거 패턴만 믿는 모델은 이 지점에서 무너진다"는 뜻.</div>
+</div></section>
+
+<style>.demo{display:grid;gap:20px;grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:center}.demo .fig{min-height:300px}.big{font-size:clamp(40px,7vw,64px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}.btns{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}@media(max-width:760px){.demo{grid-template-columns:1fr}}</style>
+<section class="band"><div class="wrap">
+  <h2>직접 눌러보기: 사건을 무시하면 예측이 얼마나 틀릴까</h2>
+  <p class="m">어느 쇼핑몰의 해외 직구 주문 수예요(예시 숫자). 18주차에 수출 규제가 터졌다고 해볼게요.</p>
+  <div class="btns"><button class="btn on" data-m="0">과거 평균으로 예측</button><button class="btn" data-m="1">사건 이후만 따로 보기</button></div>
+  <div class="demo">
+    <div class="fig" id="dfig"><svg id="ds" role="img" aria-label="주별 주문 수와 예측선"></svg></div>
+    <div><div class="m">사건 이후 평균 예측 오차</div><div class="big" id="derr"></div><p id="dtxt" class="m"></p></div>
+  </div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>그럼 실무에서는 어떻게 하나: 세 가지 무기</h2>
+  <div class="grid">
+    <div class="card"><h3 style="margin-top:0">1. 이벤트 변수로 표시하기</h3>사건이 있었던 기간에 표시(0/1)를 달아서 "평소 효과"와 "사건 효과"를 따로 떼어 봐요. 위 데모의 "사건 이후만 따로 보기"가 이 원리예요.</div>
+    <div class="card"><h3 style="margin-top:0">2. 시나리오 분석</h3>지정학 전문가가 "제재 강화 / 현상 유지 / 완화" 같은 시나리오를 짜면, 데이터 쪽에서 시나리오별 영향을 계산해요. 한 개의 정답 대신 여러 미래를 준비.</div>
+    <div class="card"><h3 style="margin-top:0">3. 텍스트를 숫자로 바꾸기</h3>뉴스·보고서에 지정학 얘기가 얼마나 나오는지 세서 지표로 만들면 모델에 넣을 수 있어요. GPR과 BGRI가 이 방식.</div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>누가 이 일을 하나</h2>
+  <div class="grid">
+    <div class="card"><b class="s">정치 리스크 컨설팅</b><br>Eurasia Group, Control Risks처럼 기업에 지정학 리스크 분석을 파는 게 본업인 회사들.</div>
+    <div class="card"><b class="s">금융사 내부 팀 · 블랙록 BGRI</b><br>증권사 리포트와 금융 뉴스에 특정 리스크가 얼마나 자주 나오는지로 "시장이 이 리스크에 얼마나 주목하나"를 잰 지표. 10대 리스크별로 점수를 내고, 리스크별 예상 시장 충격과 민감한 자산을 고르는 데 씀.</div>
+    <div class="card"><b class="s">학계 · GPR 지수</b><br>연준 경제학자 Caldara와 Iacoviello가 만든 뉴스 기반 지정학 리스크 지수. 무료로 공개.</div>
+  </div>
+</div></section>
+
+<style>.f{font-family:Georgia,serif;font-style:italic;font-size:19px;border:1px dashed var(--line);border-radius:12px;padding:12px 16px;margin:12px 0;overflow-x:auto;white-space:nowrap}table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.scroll{overflow-x:auto}</style>
+<section class="band alt"><div class="wrap">
+  <h2>GPR = 신문 속 "지정학 이벤트 로그"</h2>
+  <p>아이디어는 단순해요. 신문이 전쟁·군사 긴장·테러 얘기를 얼마나 많이 하는지 세요.</p>
+  <div class="f">GPR ∝ 그달 지정학 관련 기사 수 ÷ 그달 전체 기사 수</div>
+  <p><b>왜 전체 기사로 나눠요?</b> 신문 지면이 늘면 지정학 기사도 덩달아 늘어나요. 그래서 개수가 아니라 비율로 봐야 "진짜 관심이 커졌는지" 알 수 있어요. 수업의 전환율 공식이 "기회를 받은 전체 중 몇 %"를 보는 것과 같은 원리.</p>
+  <div class="scroll"><table><thead><tr><th>구분</th><th>내용</th></tr></thead><tbody>
+    <tr><td>최근 지수 Recent GPR</td><td>신문 10곳, 1985년부터</td></tr>
+    <tr><td>역사 지수 Historical GPR</td><td>신문 3곳, 1900년부터</td></tr>
+    <tr><td>국가별 지수</td><td>39개국 따로 제공</td></tr>
+    <tr><td>위협 vs 행동</td><td>위협(threat)과 실제 사건(act)을 나눈 하위 지수</td></tr>
+    <tr><td>업데이트</td><td>매달 초, 엑셀·Stata 무료 다운로드</td></tr>
+  </tbody></table></div>
+  <div class="say">크게 튀는 곳: 두 차례 세계대전, 한국전쟁 발발, 쿠바 미사일 위기, 9/11. 그리고 GPR이 높아지면 이후 <b>투자와 고용이 줄어드는</b> 경향이 있고, 위협만으로도 실제 사건만큼 나쁜 영향이 생긴다는 게 논문의 핵심 결과.</div>
+  <h3>숫자가 말 못 하는 것 = 내 자리</h3>
+  <p>GPR이 똑같은 높이로 튀어도 실제 전쟁일 수도, 말뿐인 긴장일 수도 있어요. <b>왜 튀었는지, 얼마나 심각한지</b>는 숫자만으로 알 수 없어요. 그 해석이 지정학 전공자의 몫이고, 데이터 팀에서 인정받는 방법은 그 해석을 <b class="p">숫자와 연결해서 보여주는 것</b>.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>나중에 해볼 포트폴리오 아이디어</h2>
+  <div class="grid">
+    <div class="card">한국 GPR 그래프를 그리고 크게 튄 지점마다 무슨 사건이었는지 주석 달기</div>
+    <div class="card">GPR이 튄 시점 전후로 환율·코스피가 어떻게 움직였는지 이벤트 변수로 비교</div>
+    <div class="card">제재 발표 시점을 GPR 위에 겹쳐 보기 → 제재·금융범죄 분석 프로젝트와 연결</div>
+  </div>
+</div></section>
+
+<style>#quiz{background:#06182b}.qbox{background:var(--bg2);border:1px solid var(--line);border-radius:20px;padding:clamp(18px,3vw,32px);margin-top:16px}.opts{display:grid;gap:10px;margin-top:16px}.opt{text-align:left;min-height:52px;padding:12px 16px;border-radius:14px;border:2px solid var(--line);background:rgba(143,211,255,.05);color:var(--ink);cursor:pointer;font:inherit;font-weight:600}.opt:hover:not(:disabled){border-color:var(--sky)}.opt.ok{border-color:var(--sky);background:rgba(143,211,255,.2)}.opt.no{border-color:var(--pink);background:rgba(255,92,138,.18)}.qhead{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:14px;color:var(--mute);font-weight:700}.qq{font-size:clamp(19px,2.4vw,23px);font-weight:800;line-height:1.4;margin-top:10px}.prog{height:10px;background:var(--line);border-radius:99px;margin-top:10px;overflow:hidden}.prog i{display:block;height:100%;background:var(--sky);transition:width .3s}.exp{margin-top:14px;padding:14px 16px;border-radius:14px;background:rgba(143,211,255,.12)}.exp.bad{background:rgba(255,92,138,.15)}</style>
+<section class="band" id="quiz"><div class="wrap">
+  <h2>세뇌퀴즈</h2>
+  <p class="m" style="margin:0">틀리면 몇 문제 뒤에 또 나와요. 전부 한 번씩 맞혀야 끝.</p>
+  <div class="qbox" id="qbox"></div>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+/* hero sketch */
+const ev=[[1914,"1차 대전",.75],[1939,"2차 대전",1],[1950,"한국전쟁",.55],[1962,"쿠바 미사일 위기",.5],[2001,"9/11",.85]];
+const hs=$("hs");
+const drawHero=()=>{const W=hs.clientWidth,H=hs.clientHeight,pad=24,x0=1900,x1=2026;
+ const X=y=>pad+(y-x0)/(x1-x0)*(W-pad*2),Y=v=>H-36-v*(H-110);
+ let pts=[];for(let y=x0;y<=x1;y+=.5){let v=.12+.04*Math.sin(y*1.7)+.03*Math.sin(y*.37);for(const e of ev){const d=y-e[0];v+=e[2]*Math.exp(-(d*d)/(e[0]===1939||e[0]===1914?6:1.2))}pts.push([X(y),Y(Math.min(v,1.05))])}
+ const path="M"+pts.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join("L");
+ const narrow=W<520;
+ let pins=ev.map((e,i)=>{const x=X(e[0]),y=Y(e[2]+.12);const ly=26+(i%2)*22;return `<line x1="${x}" y1="${ly+6}" x2="${x}" y2="${y}" stroke="#ff5c8a" stroke-dasharray="3 3"/><circle cx="${x}" cy="${y}" r="5" fill="#ff5c8a"/>${narrow?"":`<text x="${x}" y="${ly}" fill="#f3f8ff" font-size="13" text-anchor="middle">${e[1]}</text>`}`}).join("");
+ let ticks=[1900,1925,1950,1975,2000,2025].map(y=>`<text x="${X(y)}" y="${H-12}" fill="#a9c3dc" font-size="12" text-anchor="middle">${y}</text>`).join("");
+ hs.innerHTML=`<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd3ff" stop-opacity=".45"/><stop offset="1" stop-color="#8fd3ff" stop-opacity="0"/></linearGradient></defs><path d="${path}L${X(x1)},${H-36}L${X(x0)},${H-36}Z" fill="url(#g)"/><path d="${path}" fill="none" stroke="#8fd3ff" stroke-width="2.5"/><line x1="${pad}" x2="${W-pad}" y1="${H-36}" y2="${H-36}" stroke="#244a70"/>${pins}${ticks}`};
+const ro1=new ResizeObserver(drawHero);ro1.observe(hs);
+
+/* break demo */
+const D=[120,124,118,126,122,128,125,121,127,130,126,129,124,131,128,127,132,84,78,81,76,80,77,79,75,78];
+const B=17;let mode=0;const ds=$("ds");
+const pre=D.slice(0,B).reduce((a,b)=>a+b,0)/B,post=D.slice(B).reduce((a,b)=>a+b,0)/(D.length-B);
+const drawDemo=()=>{const W=ds.clientWidth,H=ds.clientHeight,p=30;const X=i=>p+i/(D.length-1)*(W-p*2),Y=v=>H-p-(v-60)/(140-60)*(H-p*2);
+ const line="M"+D.map((v,i)=>X(i).toFixed(1)+","+Y(v).toFixed(1)).join("L");
+ const pred=mode?`<line x1="${X(0)}" x2="${X(B-1)}" y1="${Y(pre)}" y2="${Y(pre)}" stroke="#ff5c8a" stroke-width="2" stroke-dasharray="6 4"/><line x1="${X(B)}" x2="${X(D.length-1)}" y1="${Y(post)}" y2="${Y(post)}" stroke="#ff5c8a" stroke-width="2" stroke-dasharray="6 4"/>`:`<line x1="${X(0)}" x2="${X(D.length-1)}" y1="${Y(pre)}" y2="${Y(pre)}" stroke="#ff5c8a" stroke-width="2" stroke-dasharray="6 4"/>`;
+ ds.innerHTML=`<rect x="${X(B)-4}" y="${p}" width="${X(D.length-1)-X(B)+8}" height="${H-p*2}" fill="#ff5c8a" opacity=".08"/><text x="${X(B)}" y="${p-8}" fill="#ff5c8a" font-size="13">수출 규제</text><path d="${line}" fill="none" stroke="#8fd3ff" stroke-width="2.5"/>${D.map((v,i)=>`<circle cx="${X(i)}" cy="${Y(v)}" r="3" fill="#8fd3ff"/>`).join("")}${pred}<text x="${p}" y="${H-8}" fill="#a9c3dc" font-size="12">1주</text><text x="${W-p}" y="${H-8}" fill="#a9c3dc" font-size="12" text-anchor="end">${D.length}주</text>`;
+ const err=D.slice(B).reduce((a,v)=>a+Math.abs(v-(mode?post:pre)),0)/(D.length-B);
+ $("derr").textContent="±"+err.toFixed(1)+"건";$("derr").style.color=mode?"var(--sky)":"var(--pink)";
+ $("dtxt").textContent=mode?"사건 이후를 별도 구간으로 떼어 보니 오차가 확 줄었어요. 이게 이벤트 변수의 원리.":"사건 전 평균(약 "+Math.round(pre)+"건)을 그대로 쓰면 규제 이후엔 계속 크게 빗나가요. 튜터님이 말한 「데이터가 설득력을 잃는」 상황."};
+const ro2=new ResizeObserver(drawDemo);ro2.observe(ds);
+document.querySelectorAll("[data-m]").forEach(b=>b.addEventListener("click",()=>{mode=+b.dataset.m;document.querySelectorAll("[data-m]").forEach(x=>x.classList.toggle("on",x===b));drawDemo()}));
+
+/* quiz */
+const OX=["O","X"];
+const Q=[
+["전쟁·제재처럼 데이터가 움직이는 규칙 자체를 바꾸는 지점을 뭐라고 부르나?",["구조적 변화 (structural break)","허무 지표","표본 비율 불일치","Aha Moment"],0,"사건 전후로 규칙이 바뀌는 지점."],
+["불가항력 사건이 생기면 데이터 분석은 아예 버려야 한다.",OX,1,"과거 패턴만 믿는 모델이 무너질 뿐, 사건을 표시하거나 따로 분석하면 데이터는 여전히 쓸모 있음."],
+["과거 데이터 기반 모델이 깔고 있는 숨은 가정은?",["세상이 앞으로도 비슷하게 돌아간다","데이터는 항상 정규분포다","사용자는 모두 같다","표본은 클수록 나쁘다"],0,"이 가정이 깨지는 게 불가항력 사건."],
+["사건 기간에 0/1 표시를 달아 평소 효과와 사건 효과를 떼어 보는 방법은?",["이벤트 변수","시나리오 분석","다중검정","세그멘테이션"],0,"데모의 「사건 이후만 따로 보기」가 이 원리."],
+["전문가가 「제재 강화 / 현상 유지 / 완화」 같은 미래를 짜고 각각의 영향을 계산하는 방법은?",["시나리오 분석","A/B 테스트","코호트 분석","퍼널 분석"],0,"정답 하나 대신 여러 미래를 준비."],
+["GPR 지수의 기본 재료는?",["신문 기사","주가","설문조사","위성 사진"],0,"신문에 지정학 얘기가 얼마나 나오는지 셈."],
+["GPR을 만든 사람들의 소속은?",["미국 연방준비제도(연준)","블랙록","유엔","IMF"],0,"연준 경제학자 Caldara와 Iacoviello."],
+["GPR은 지정학 기사 「개수」를 그대로 쓴다.",OX,1,"전체 기사 수로 나눈 비율을 씀. 지면이 늘어난 효과를 없애려고."],
+["GPR에서 전체 기사 수로 나누는 이유와 같은 원리를 쓰는 수업 공식은?",["전환율 (다음 단계 ÷ 현재 단계)","매출 = 고객 × 객단가","DAU − MAU","이탈 인원 = 현재 − 다음"],0,"둘 다 「전체 중 몇 %」를 보는 비율."],
+["최근 GPR 지수(Recent GPR)의 시작 연도와 신문 수는?",["1985년, 10곳","1900년, 3곳","2000년, 50곳","1945년, 1곳"],0,"역사 지수는 1900년부터 3곳."],
+["역사 GPR 지수(Historical GPR)는 언제부터?",["1900년","1985년","1945년","2001년"],0,"신문 3곳으로 1900년부터."],
+["GPR 국가별 지수는 몇 개국?",["39개국","10개국","195개국","3개국"],0,"국가별로 따로 제공."],
+["GPR이 크게 튀는 시점이 아닌 것은?",["2008년 아이폰 출시","쿠바 미사일 위기","9/11","한국전쟁 발발"],0,"나머지는 모두 대표적인 급등 시점."],
+["GPR 논문에 따르면 지정학 리스크가 높아지면 이후 어떻게 되는 경향이 있나?",["투자와 고용이 줄어든다","투자와 고용이 늘어난다","아무 변화 없다","금리가 반드시 0이 된다"],0,"높은 GPR → 투자·고용 감소 경향."],
+["GPR 논문에서 나쁜 영향은 실제 사건이 터졌을 때만 생긴다.",OX,1,"위협만으로도 나쁜 영향이 생김. 그래서 threat와 act를 나눠 제공."],
+["블랙록 BGRI가 측정하는 것은?",["증권사 리포트·금융 뉴스에 특정 리스크가 나오는 빈도","군사 예산","유가","여론조사 지지율"],0,"시장이 그 리스크에 얼마나 주목하나."],
+["블랙록이 BGRI를 쓰는 목적으로 맞는 것은?",["리스크별 예상 시장 충격을 조정하고 민감한 자산을 고르기","직원 채용","광고 집행","회원가입 늘리기"],0,"투자 판단에 지정학을 숫자로 반영."],
+["GPR과 BGRI의 공통 방식은?",["텍스트를 숫자로 바꿔 지표로 만든다","위성 데이터를 쓴다","설문으로만 만든다","주가만 쓴다"],0,"둘 다 뉴스·리포트 텍스트 기반."],
+["GPR 숫자만으로 알기 어려운 것은?",["왜 튀었는지, 얼마나 심각한 사건인지","그달 지수 값","1985년 이후 추세","어느 달이 높았는지"],0,"이 해석이 지정학 전공자의 몫."],
+["데이터 팀에서 지정학 센스가 인정받기 가장 좋은 방법은?",["해석을 숫자와 연결해서 보여주기","숫자 없이 직관만 말하기","데이터를 무시하기","학위만 강조하기"],0,"「이 지표가 이렇게 움직였고, 이유는 이 맥락」."],
+["기업에 지정학 리스크 분석을 파는 게 본업인 업계는?",["정치 리스크 컨설팅","이커머스","게임","광고 대행"],0,"예: Eurasia Group, Control Risks."],
+["데모에서 과거 평균으로 규제 이후를 예측하면 생기는 일은?",["계속 크게 빗나간다","오차가 0이 된다","규제 효과가 자동 반영된다","표본이 늘어난다"],0,"규칙이 바뀌었는데 옛 규칙으로 예측했기 때문."]
+];
+let queue=[],done=0,cur=null,answered=false,tries=0,wrongs=0;
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const start=()=>{queue=shuf(Q.map((q,i)=>i));done=0;tries=0;wrongs=0;next()};
+const next=()=>{answered=false;
+ if(!queue.length){$("qbox").innerHTML=`<div class="qq">세뇌 완료! ${Q.length}문제 전부 맞혔어요.</div><p class="m">총 시도 ${tries}번 · 다시 푼 횟수 ${wrongs}번</p><button class="btn" id="again">한 번 더</button>`;$("again").addEventListener("click",start);return}
+ const id=queue[0],q=Q[id];const order=q[1]===OX?[0,1]:shuf([0,1,2,3]);cur=id;
+ $("qbox").innerHTML=`<div class="qhead"><span>남은 문제 ${queue.length}</span><span>완료 ${done}/${Q.length}</span></div><div class="prog"><i style="width:${done/Q.length*100}%"></i></div><div class="qq">${q[0]}</div><div class="opts">${order.map(i=>`<button class="opt" data-i="${i}">${q[1]===OX?(i===0?"O (맞다)":"X (틀리다)"):q[1][i]}</button>`).join("")}</div><div id="qe"></div>`;
+ document.querySelectorAll(".opt").forEach(b=>b.addEventListener("click",()=>answer(+b.dataset.i)))};
+const answer=i=>{if(answered)return;answered=true;tries++;const q=Q[cur],ok=i===q[2];
+ document.querySelectorAll(".opt").forEach(b=>{const k=+b.dataset.i;b.disabled=true;if(k===q[2])b.classList.add("ok");else if(k===i)b.classList.add("no")});
+ queue.shift();if(ok)done++;else{wrongs++;queue.splice(Math.min(3,queue.length),0,cur)}
+ $("qe").innerHTML=`<div class="exp ${ok?"":"bad"}"><b>${ok?"정답!":"아깝다! 곧 다시 나와요."}</b> ${q[3]}</div><div style="margin-top:14px"><button class="btn" id="nx">다음 문제</button></div>`;
+ $("nx").addEventListener("click",next);$("nx").focus({preventScroll:true})};
+start();
+}
+</script>
+</body>
+</html>
