@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SVM 놀이터</title>
+<meta name="claude:search" content="서포트 벡터 머신(SVM)을 직접 만져보며 배우는 한국어 학습 페이지. 동그랗게 섞인 점을 위로 들어 올려 평평한 판으로 나누는 커널 트릭 애니메이션, 마진과 서포트 벡터를 보여주는 판, C와 gamma를 바꾸면 경계가 변하는 RBF 놀이판, 타이타닉 생존 예측 실습 결과 비교, 퀴즈가 있다. 흰 바탕에 콘크리트 회색과 안전 노랑을 쓴 건축 도면 같은 스타일의 머신러닝 연습장.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* ML 1·3 놀이터와 같은 건축가 작업 노트: 흰 바탕, 먹색, 콘크리트, 안전 노랑 하나. 생존/클래스 A = 노랑, 클래스 B = 파랑. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ededea);--mute:light-dark(#5d5d58,#a5a5a0);--con:light-dark(#d8d8d4,#3a3a37);--con2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#111;--line:light-dark(#111,#ededea);--ok:light-dark(#0b6b3a,#2f9e63);--bad:light-dark(#b3261e,#d9473d);--blue:#2f6fdf}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.65 "Hanken Grotesk","Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-family:ui-monospace,Menlo,monospace;font-size:.92em;background:var(--con2);padding:1px 5px;border-radius:4px}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 10px;font-weight:800;text-wrap:balance}
+h2{font-size:clamp(28px,3.6vw,40px);line-height:1.1;margin:0 0 8px;font-weight:800;text-wrap:balance}
+h3{font-size:19px;margin:22px 0 6px;font-weight:700}
+p{margin:0 0 12px;max-width:68ch}.mute{color:var(--mute)}.small{font-size:14px}
+.hl{background:var(--y);color:var(--yi);padding:0 4px;border-radius:2px}
+</style>
+</head>
+<body>
+<style>
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:clamp(20px,3vw,44px);row-gap:6px;align-items:start}
+.hero .fig{min-height:460px;background:var(--con2);border:1.5px solid var(--line);align-self:stretch}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:12px 0}
+label{font-weight:600;font-size:15px}
+input[type=range]{width:min(320px,100%);accent-color:#111;height:44px}
+button{font:600 15px/1.1 inherit;font-family:inherit;min-height:44px;padding:10px 16px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;cursor:pointer}
+button:hover{background:var(--con)}button.on,button.pri{background:var(--ink);color:var(--bg)}
+button.yel{background:var(--y);color:var(--yi);border-color:#111}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.big{font-size:clamp(26px,3.6vw,38px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.readout{border-left:6px solid var(--y);padding:8px 14px;margin:10px 0;background:var(--bg)}
+.why{border:1.5px dashed var(--line);padding:12px 14px;margin:14px 0;background:var(--bg)}
+.why>b:first-child{display:block;margin-bottom:4px}
+@media(max-width:760px){.hero,.two{grid-template-columns:minmax(0,1fr)}.hero .fig{min-height:360px}}
+</style>
+<header class="band wrap" style="padding-bottom:20px">
+  <p class="mute small" style="margin-bottom:6px">Data Science Lv1 · ML 3 · 12월 16일 · SVM · 커널 트릭 · 타이타닉 실습</p>
+  <h1>SVM은 언제나 선을 긋는다. 커널은 그 선을 그을 자리를 만든다</h1>
+  <p>오늘의 주인공은 <span class="hl">서포트 벡터 머신(SVM)</span>. 두 무리 사이에 <b>가장 넓은 길</b>을 내는 모델이에요. 직선으로 안 나뉘는 데이터는 위로 들어 올려서(차원 확장) 평평한 판으로 나누고, 다시 내려다보면 곡선이 돼요. 직접 들어 올려 보고, C와 gamma를 만져 보고, 타이타닉 결과를 읽고, 퀴즈로 마무리해요.</p>
+</header>
+
+<div class="band wrap" style="padding-top:0">
+  <div class="hero">
+    <div>
+      <h2 style="font-size:28px">들어 올리기 판</h2>
+      <p>노랑 점들이 가운데, 파랑 점들이 바깥을 빙 둘러싸고 있어요. 종이 위에서는 <b>직선 하나로 못 나눠요.</b> 슬라이더를 오른쪽으로 밀어서 각 점에 높이 <code>z = x² + y²</code>를 줘 보세요. 가운데 있던 노랑은 낮게, 바깥 파랑은 높게 올라가요.</p>
+      <label for="lt">들어 올린 정도 <span id="ltV">0</span>%</label><br>
+      <input id="lt" type="range" min="0" max="100" value="0">
+      <div class="ctrl"><button id="lt0">종이 위(2차원)</button><button id="lt1" class="yel">옆에서 보기(높이 추가)</button><button id="ltA" class="pri">왔다 갔다 ▶</button></div>
+      <div class="readout"><div class="big" id="ltBig" style="font-size:24px"></div><div class="small mute" id="ltTxt"></div></div>
+    </div>
+    <div class="fig"><svg id="liftSvg" role="img" aria-label="점을 들어 올려 평면으로 나누는 그림"></svg></div>
+  </div>
+</div>
+
+<style>
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-block:1.5px solid var(--line);background:var(--bg);white-space:nowrap}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:999px;font-weight:600;font-size:15px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--con)}
+nav.scroll a.q{background:var(--y);color:var(--yi)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+section.band:nth-of-type(even){background:var(--con2)}
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,44px);align-items:start}
+.panel{background:var(--bg);border:1.5px solid var(--line);padding:16px}
+section.band:nth-of-type(odd) .panel{background:var(--con2)}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}
+.card{border:1.5px solid var(--line);padding:14px;background:var(--bg)}
+.card>b:first-child{display:block;font-size:17px;margin-bottom:4px}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0}
+th,td{border-bottom:1px solid var(--con);padding:8px 10px;text-align:left}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+th{font-weight:700;border-bottom:1.5px solid var(--line)}
+pre{background:var(--con2);border:1.5px solid var(--line);padding:12px 14px;font:14px/1.6 ui-monospace,Menlo,monospace;margin:10px 0}
+.calc{font:15px/1.8 ui-monospace,Menlo,monospace;background:var(--bg);border:1.5px solid var(--line);padding:10px 14px;margin:10px 0;overflow-x:auto;white-space:pre-wrap}
+.calc b{background:var(--y);color:#111;padding:0 3px}
+.bar{height:20px;background:var(--con);border:1.5px solid var(--line);position:relative}.bar i{position:absolute;inset:0 auto 0 0;background:var(--y);transition:width .25s}
+.rank{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.2em;gap:6px 10px;align-items:center;font-size:14px;margin-top:6px;font-variant-numeric:tabular-nums}.rank .n{text-align:right}
+@media(max-width:600px){table{font-size:13px}td,th{word-break:normal}.calc{font-size:13.5px}}
+</style>
+<nav class="scroll" aria-label="섹션">
+  <a href="#clu">0. 오늘 앞부분: 군집 해석</a><a href="#margin">1. 가장 넓은 길</a><a href="#kernel">2. 커널: 선형이야 비선형이야</a><a href="#play">3. C·gamma 놀이판</a><a href="#titanic">4. 타이타닉 실습</a><a href="#quiz" class="q">퀴즈 46</a>
+</nav>
+
+<main>
+<section class="band" id="clu"><div class="wrap two">
+  <div>
+    <h2>0. 묶는 건 시작일 뿐</h2>
+    <p>오늘 수업은 ML 3 클러스터링 복습으로 시작했어요. 튜터님이 강조한 한 줄: <span class="hl">군집화는 묶는 게 끝이 아니라, 묶은 뒤의 해석과 비즈니스적 해석이 중요하다.</span></p>
+    <p>모델이 주는 건 0, 1, 2 같은 번호표뿐이에요. "2번 군집 = 소득은 높은데 안 쓰는 고객 → 왜 안 사는지 조사" 처럼 <b>이름과 행동</b>까지 붙여야 쓸모가 생겨요.</p>
+    <p class="small"><a href="https://sejinohj-max.github.io/TIL/artifacts/ml/ml3-clustering-association-pca.html">ML 3 놀이터</a>의 엘보·활용 섹션에도 오늘 내용을 추가했어요.</p>
+  </div>
+  <div>
+    <div class="cards">
+      <div class="card"><b>엘보가 확 꺾일 때</b>K를 늘릴수록 이너셔가 뚝뚝 떨어지다가 어느 순간 완만해져요. 그 팔꿈치가 답. 이번 수업 데이터가 이렇게 "감동적으로" 꺾이는 케이스였어요.</div>
+      <div class="card"><b>안 꺾일 때 = 돌려봐야 함</b>곡선이 매끄럽게 쭉 내려가면 표만으로는 K를 못 정해요. 후보 K(예: 3, 4, 5)로 하나씩 돌려 보고, 실루엣 점수와 <b>해석이 되는지</b>를 같이 봐요.</div>
+      <div class="card"><b>마지막 심판</b>숫자 지표가 비슷하면, 나온 군집이 비즈니스적으로 설명되고 쓸모 있는 쪽을 골라요.</div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="margin"><div class="wrap two">
+  <div>
+    <h2>1. 가장 넓은 길을 내는 모델</h2>
+    <p>노랑과 파랑을 나누는 선은 수없이 많아요. SVM은 그중 <b>양쪽 점에서 가장 멀리 떨어진 선</b>, 즉 길(마진)이 가장 넓은 선을 골라요. 길이 넓을수록 새 데이터가 조금 흔들려 들어와도 덜 틀려요.</p>
+    <div class="why"><b>서포트 벡터 = 길가에 붙은 점들</b>길의 가장자리에 딱 닿아 있는 점들이 경계 위치를 정해요. 이 점들이 경계를 "받치고(support)" 있어서 서포트 벡터예요. 멀리 있는 점은 조금 옮겨도 경계가 안 바뀌어요.</div>
+    <h3>C = 길에 들어온 점에 주는 벌점</h3>
+    <p>현실 데이터엔 말썽꾼(반대편 깊숙이 들어온 점)이 있어요. 그래서 몇 점은 길 안에 들어오거나 넘어가도 <b>벌점을 내고 봐주는</b> 소프트 마진을 써요.</p>
+    <table>
+      <tbody>
+        <tr><td><b>C 큼</b></td><td>벌점이 무서움 → 하나라도 더 맞히려고 길을 좁힘 → 훈련 데이터는 잘 맞지만 <b>과적합</b> 위험</td></tr>
+        <tr><td><b>C 작음</b></td><td>벌점이 가벼움 → 몇 개 틀려도 넓은 길 → 단순하지만 너무 작으면 <b>과소적합</b></td></tr>
+      </tbody>
+    </table>
+    <p class="small mute">노트북 주석대로 C=1.0에서 출발해서 0.1, 10, 100처럼 10배 단위로 바꿔 가며 성능을 비교해요.</p>
+  </div>
+  <div class="panel">
+    <h3 style="margin-top:0">C를 바꿔 보세요</h3>
+    <p class="small">실선 = 경계, 점선 = 길 가장자리, 테두리 굵은 점 = 서포트 벡터(길가에 닿았거나 길 안으로 들어온 점). "말썽꾼 넣기"를 누르면 노랑 점 하나가 파랑 쪽에 들어가요.</p>
+    <div class="fig" style="min-height:360px"><svg id="mSvg" role="img" aria-label="마진과 서포트 벡터"></svg></div>
+    <div class="ctrl" id="cBtns"><b>C =</b></div>
+    <div class="ctrl"><button id="mOut">말썽꾼 넣기</button></div>
+    <div class="calc" id="mCalc"></div>
+  </div>
+</div></section>
+
+<section class="band" id="kernel"><div class="wrap two">
+  <div>
+    <h2>2. 커널: 그래서 선형이야, 비선형이야?</h2>
+    <p>튜터님 필기: <b>"커널 함수 → 차원 공간을 확장해서 비선형 표현을 하는 거지, (긋는 건) 선형임."</b></p>
+    <div class="cards">
+      <div class="card"><b>늘린 공간에서 보면: 선형</b>맨 위 판에서 옆으로 본 모습. SVM은 거기서 평평한 판(초평면) 하나를 그을 뿐이에요.</div>
+      <div class="card"><b>원래 공간에서 보면: 비선형</b>그 판을 다시 종이 위에서 내려다보면 동그란 경계. 그래서 RBF SVM은 <span class="hl">비선형 분류 모델</span>이라고 불러요.</div>
+    </div>
+    <p>시험에서 "RBF 커널 SVM은 선형? 비선형?" 하고 물으면 <b>비선형</b>. 원리를 물으면 "고차원으로 옮겨서 선형으로 나눈다".</p>
+    <div class="why"><b>커널 트릭 = 들어 올린 척만 하기</b>진짜로 모든 점에 새 열을 수백 개 만들면 계산이 터져요. SVM은 점과 점 사이의 <b>내적(얼마나 닮았나)</b>만 알면 되는데, 커널 함수는 고차원에서의 내적 값을 원래 좌표로 바로 계산해 줘요. 들어 올린 것과 같은 효과, 계산은 그대로.</div>
+  </div>
+  <div>
+    <div class="scroll"><table>
+      <thead><tr><th>kernel</th><th>경계 모양(원래 공간)</th><th>언제</th></tr></thead>
+      <tbody>
+        <tr><td><code>'linear'</code></td><td>직선 · 평면 · 초평면</td><td>원래도 선으로 꽤 나뉠 때, 특성이 아주 많을 때</td></tr>
+        <tr><td><code>'rbf'</code> (기본값)</td><td>둥글고 구불구불한 곡선</td><td>선으로 안 나뉘는 복잡한 관계</td></tr>
+      </tbody>
+    </table></div>
+    <h3>RBF = Radial Basis Function (방사형 기저 함수)</h3>
+    <div class="calc">K(a, b) = exp( −gamma × (a와 b 사이 거리)² )
+
+거리 0  → K = 1   (완전 닮음)
+거리 멂 → K ≈ 0   (남남)</div>
+    <p>점 하나하나가 자기 주변에 <b>언덕</b>을 하나씩 쌓는다고 생각하면 돼요. gamma는 그 언덕의 폭을 정해요.</p>
+    <table>
+      <tbody>
+        <tr><td><b>gamma 큼</b></td><td>언덕이 뾰족하고 좁음 → 점마다 자기 섬을 만듦 → 경계가 복잡, 과적합 위험</td></tr>
+        <tr><td><b>gamma 작음</b></td><td>언덕이 넓고 완만 → 여러 점이 같이 영향 → 경계가 부드럽고 단순</td></tr>
+        <tr><td><code>gamma='scale'</code></td><td>기본값. 특성 개수와 데이터 분산으로 자동 계산(1 ÷ (특성 수 × 분산))</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div></section>
+
+<style>
+.seg{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.seg b{width:5.2em;font-size:14px}
+.seg button{min-height:40px;padding:8px 13px}
+</style>
+<section class="band" id="play"><div class="wrap two">
+  <div>
+    <h2>3. C · gamma 놀이판</h2>
+    <p>데이터 모양, 커널, C, gamma를 골라서 SVM을 실제로 학습시켜요. 배경색이 모델의 판정이에요(노랑 땅 = 노랑으로 예측). 빨간 테두리 = 틀린 점.</p>
+    <p class="small">해볼 것</p>
+    <ul class="small">
+      <li><b>동심원 + linear</b> → 아무리 해도 반반 땅. 직선의 한계.</li>
+      <li><b>동심원 + rbf</b> → 가운데 노랑 섬이 생겨요. 들어 올리기 판과 같은 그림.</li>
+      <li><b>gamma 50</b> → 점마다 작은 섬. 훈련은 잘 맞는데 새 점엔 위험(과적합).</li>
+      <li><b>gamma 0.5 + C 0.1</b> → 너무 밋밋해서 동심원도 못 잡아요(과소적합).</li>
+      <li><b>두 덩어리</b> → linear로도 충분. 타이타닉에서 선형과 RBF 차이가 작았던 이유와 같아요.</li>
+    </ul>
+  </div>
+  <div class="panel">
+    <div class="fig" style="min-height:380px"><svg id="pSvg" role="img" aria-label="SVM 결정 경계"></svg></div>
+    <div class="seg ctrl" id="sData"><b>데이터</b></div>
+    <div class="seg ctrl" id="sKer"><b>kernel</b></div>
+    <div class="seg ctrl" id="sC"><b>C</b></div>
+    <div class="seg ctrl" id="sG"><b>gamma</b></div>
+    <div class="readout"><div class="big" id="pAcc" style="font-size:26px"></div><div class="small mute" id="pTxt"></div></div>
+    <p class="small mute">페이지 안에서 간단한 방식(Pegasos)으로 학습해서 사이킷런 SVC와 숫자는 조금 달라요. 모양과 경향을 보는 용도예요.</p>
+  </div>
+</div></section>
+
+<style>
+.cm{display:grid;grid-template-columns:auto repeat(2,minmax(0,1fr));gap:4px;max-width:420px;margin:10px 0;font-variant-numeric:tabular-nums}
+.cm div{padding:12px 8px;text-align:center;border:1.5px solid var(--line);background:var(--bg)}
+.cm .h{border:0;background:transparent;font-size:13px;color:var(--mute);display:flex;align-items:center;justify-content:center}
+.cm .ok{background:var(--y);color:#111}.cm .no{background:var(--con)}
+.cm div b{display:block;font-size:26px;line-height:1.1}
+.steps{counter-reset:s;display:grid;gap:8px;margin:12px 0;padding:0;list-style:none}
+.steps li{display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:8px;align-items:start}
+.steps li::before{counter-increment:s;content:counter(s);background:var(--ink);color:var(--bg);font-weight:800;border-radius:50%;width:1.9em;height:1.9em;display:grid;place-items:center;font-size:14px}
+</style>
+<section class="band" id="titanic"><div class="wrap">
+  <h2>4. 타이타닉: 선형 0.7821 vs RBF 0.7989</h2>
+  <p>실습 파일 <code>2.05.SVM_Titanic.ipynb</code>. 같은 데이터, 같은 C=10으로 커널만 바꿔서 비교했어요. 테스트 179명 중 <b>선형 140명, RBF 143명</b>을 맞혔어요. 차이는 3명이에요.</p>
+  <div class="two">
+    <div>
+      <ol class="steps">
+        <li><span><b>불필요한 열 제거</b> deck, embark_town, alive, class, who, adult_male. 특히 <code>alive</code>는 survived와 똑같은 정답이라 넣으면 답을 보고 푸는 셈이에요.</span></li>
+        <li><span><b>결측치 처리</b> age는 중앙값, embarked는 최빈값 <code>mode()[0]</code>으로 채움.</span></li>
+        <li><span><b>인코딩</b> LabelEncoder로 sex(female 0, male 1, 알파벳순)와 embarked를 숫자로.</span></li>
+        <li><span><b>특성 7개</b> pclass, sex, age, sibsp, parch, fare, embarked → 정답 survived.</span></li>
+        <li><span><b>정규화</b> SVM은 거리·내적 기반이라 StandardScaler 필수. 요금(0~512)이 나이보다 범위가 커서 그대로 두면 경계를 독차지해요.</span></li>
+        <li><span><b>분할</b> 학습 80%, 테스트 20%(179명), random_state=42.</span></li>
+        <li><span><b>학습·예측·평가</b> 정확도, 혼동행렬, classification_report.</span></li>
+      </ol>
+      <pre>svm_model_linear = SVC(kernel='linear', C=10, random_state=42)
+svm_model = SVC(kernel='rbf', C=10, gamma='scale', random_state=42)</pre>
+      <div class="why"><b>더 엄격하게 하려면</b>노트북은 분할 전에 전체 데이터로 <code>scaler.fit_transform(X)</code>을 했어요. 테스트 데이터의 평균·분산이 살짝 섞이는 데이터 누수라, 정석은 <b>분할 먼저</b> → train으로 fit → test는 transform만이에요. 스케일링 수업에서 배운 "test로 fit하면 누수"와 같은 이야기예요.</div>
+    </div>
+    <div class="panel">
+      <div class="ctrl" id="tBtns"><button data-k="lin">선형</button><button data-k="rbf" class="on">RBF</button></div>
+      <p class="small mute">행 = 실제, 열 = 예측 (사이킷런 혼동행렬 순서)</p>
+      <div class="cm" id="cm"></div>
+      <div class="calc" id="tCalc"></div>
+      <div class="scroll"><table>
+        <thead><tr><th></th><th class="n">정밀도</th><th class="n">재현율</th><th class="n">F1</th><th class="n">support</th></tr></thead>
+        <tbody id="tRep"></tbody>
+      </table></div>
+      <p class="small mute">support = 테스트셋의 실제 인원(사망 105명, 생존 74명). 서포트 벡터 수가 아니에요.</p>
+    </div>
+  </div>
+  <h3>결과 해석</h3>
+  <div class="cards">
+    <div class="card"><b>선형으로도 꽤 설명됨</b>성별, 객실 등급, 요금 조합만으로 생존 여부를 상당 부분 가를 수 있어서, 복잡한 비선형 경계를 더해도 개선 폭이 작았어요.</div>
+    <div class="card"><b>RBF가 줄인 실수</b>죽은 사람을 살았다고 한 실수가 17 → 13. 대신 산 사람을 놓친 실수는 22 → 23으로 그대로예요. 생존 재현율(0.70 → 0.69)은 오히려 살짝 낮아요.</div>
+    <div class="card"><b>표현력 ≠ 정확도</b>RBF는 더 복잡한 모양을 그릴 수 있지만, 그 능력이 모든 데이터에서 정확도로 그대로 나오진 않아요. C, gamma, 스케일링에 따라 성능이 달라져요.</div>
+  </div>
+</div></section>
+
+<style>
+#quiz{background:var(--ink)!important;color:var(--bg)}
+#quiz .mute{color:light-dark(#b5b5b0,#5d5d58)}
+.qbox{background:var(--bg);color:var(--ink);border:1.5px solid var(--line);padding:clamp(16px,3vw,32px);max-width:860px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+#quiz .chips button{background:transparent;color:var(--bg);border-color:var(--bg)}
+#quiz .chips button.on{background:var(--y);color:#111;border-color:var(--y)}
+.qhead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-bottom:8px}
+.prog{height:8px;background:var(--con);margin-bottom:18px}.prog i{display:block;height:100%;background:var(--y);transition:width .3s}
+.qq{font-size:clamp(19px,2.4vw,23px);font-weight:700;line-height:1.4;margin:0 0 16px}
+.opts{display:grid;gap:10px}
+.opt{text-align:left;border-radius:10px;padding:14px 16px;line-height:1.45;font-weight:500;min-height:52px}
+.opt.right{background:var(--ok);color:#fff;border-color:var(--ok)}
+.opt.wrong{background:var(--bad);color:#fff;border-color:var(--bad)}
+.expl{margin-top:14px;padding:12px 14px;background:var(--con2);border-left:6px solid var(--y)}
+.qnav{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.score{font-size:clamp(48px,8vw,80px);font-weight:800;line-height:1}
+footer{padding:28px max(5vw,16px);font-size:14px;color:var(--mute)}
+</style>
+<section class="band" id="quiz"><div class="wrap">
+  <h2>퀴즈 46문제</h2>
+  <p class="mute">주제를 고르면 그 주제만, "전체"는 다 섞어서. 틀린 문제는 끝나고 다시 풀 수 있어요.</p>
+  <div class="chips" id="qChips"></div>
+  <div class="qbox" id="qBox"></div>
+</div></section>
+</main>
+
+<footer class="wrap">Data Science Lv1 · ML 3 · 2026-12-16 수업 필기와 2.05.SVM_Titanic 실습을 바탕으로 만든 연습장 · 이전: ML 3 놀이터(군집·연관규칙·PCA)</footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const Y='#ffe600',B='#2f6fdf',RED='#ff3b30';
+function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){let u=0,v=0;while(!u)u=r();while(!v)v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function mapper(svg,pad){const W=svg.clientWidth,H=svg.clientHeight;const s=Math.min(W,H)-2*pad;const ox=(W-s)/2,oy=(H-s)/2;return{W,H,s,x:v=>ox+(v+1)/2*s,y:v=>oy+(1-v)/2*s}}
+const f2=x=>(Math.round(x*100)/100).toString();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- LIFT ---------- */
+const LR=rng(11),LP=[];
+for(let i=0;i<38;i++){const a=LR()*6.2832,r=Math.sqrt(LR())*0.42;LP.push([r*Math.cos(a),r*Math.sin(a),1])}
+for(let i=0;i<46;i++){const a=LR()*6.2832,r=0.63+LR()*0.3;LP.push([r*Math.cos(a),r*Math.sin(a),-1])}
+const PL=0.28;
+function drawLift(){const t=+$('lt').value/100;$('ltV').textContent=Math.round(t*100);const s=$('liftSvg'),m=mapper(s,22);
+ const V=(x,y)=>[m.x(x),m.y((1-t)*y+t*((x*x+y*y)*2-1))];let h='';
+ h+=`<line x1="${m.x(-1)}" y1="${m.y(-1)}" x2="${m.x(1)}" y2="${m.y(-1)}" stroke="var(--mute)"/><line x1="${m.x(0)}" y1="${m.y(-1)}" x2="${m.x(0)}" y2="${m.y(1)}" stroke="var(--con)"/>`;
+ h+=`<text x="${m.x(1)-4}" y="${m.y(-1)-8}" text-anchor="end" font-size="13" fill="var(--mute)">x →</text><text x="${m.x(0)+8}" y="${m.y(1)+14}" font-size="13" fill="var(--mute)">${t<.5?'↑ y (종이의 세로)':'↑ 높이 z = x² + y²'}</text>`;
+ if(t>.5){const yy=m.y(PL*2-1);h+=`<rect x="${m.x(-1)}" y="${yy-3}" width="${m.s}" height="6" fill="${Y}" opacity="${(t-.5)*1.6}"/><text x="${m.x(-1)+6}" y="${yy-10}" font-size="14" font-weight="800" fill="var(--ink)" opacity="${(t-.5)*2}">평평한 판 (선형 경계)</text>`}
+ const pts=[];for(let k=0;k<=120;k++){const a=k/120*6.2832,r=Math.sqrt(PL);pts.push(V(r*Math.cos(a),r*Math.sin(a)))}
+ h+=`<polygon points="${pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}" fill="${Y}" fill-opacity=".14" stroke="var(--ink)" stroke-width="3" ${t<.5?'':'stroke-dasharray="7 5"'}/>`;
+ LP.forEach(p=>{const q=V(p[0],p[1]);h+=`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="6.5" fill="${p[2]>0?Y:B}" stroke="var(--line)" stroke-width="1.3"/>`});
+ if(t<.06)h+=`<text x="${m.x(0)}" y="${m.y(-1)-24}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">내려다보면: 동그란 경계 (비선형)</text>`;
+ s.innerHTML=h;
+ $('ltBig').textContent=t<.06?'종이 위: 직선으로는 불가능':t<.95?'들어 올리는 중…':'옆에서 보면: 판 하나로 끝';
+ $('ltTxt').textContent=t<.06?'굵은 원이 SVM이 찾은 경계를 원래 종이에서 본 모습이에요. 곡선이죠.':t<.95?'가운데 노랑은 z가 작아서 아래에, 바깥 파랑은 z가 커서 위에 모여요.':'높이를 추가한 공간에선 노랑 판 하나(선형)로 깔끔히 나뉘어요. 이 판을 다시 내려다보면 원이에요.'}
+let ltTimer=null;
+function stopLift(){if(ltTimer){clearInterval(ltTimer);ltTimer=null;$('ltA').textContent='왔다 갔다 ▶'}}
+function goLift(to){stopLift();if(reduce){$('lt').value=to;drawLift();return}ltTimer=setInterval(()=>{let v=+$('lt').value;v+=to>v?4:-4;if(Math.abs(v-to)<4)v=to;$('lt').value=v;drawLift();if(v===to)stopLift()},30)}
+$('lt').addEventListener('input',()=>{stopLift();drawLift()});
+$('lt0').onclick=()=>goLift(0);$('lt1').onclick=()=>goLift(100);
+$('ltA').onclick=()=>{if(ltTimer){stopLift();return}let dir=+$('lt').value>50?-1:1;$('ltA').textContent='멈춤 ■';ltTimer=setInterval(()=>{let v=+$('lt').value+dir*2;if(v>=100){v=100;dir=-1}if(v<=0){v=0;dir=1}$('lt').value=v;drawLift()},reduce?200:30)};
+const liftRO=new ResizeObserver(drawLift);liftRO.observe($('liftSvg'));
+
+/* ---------- MARGIN ---------- */
+const MR=rng(5),MP=[];
+for(let i=0;i<14;i++)MP.push([-0.42+gauss(MR)*0.15,0.34+gauss(MR)*0.15,1]);
+for(let i=0;i<14;i++)MP.push([0.4+gauss(MR)*0.15,-0.32+gauss(MR)*0.15,-1]);
+const OUT=[0.22,-0.2,1];let useOut=false,mC=1;
+function fitLin(P,C){let best=null;for(let a=0;a<360;a+=3){const t=a*Math.PI/180,u=[Math.cos(t),Math.sin(t)];const p=P.map(q=>q[0]*u[0]+q[1]*u[1]);for(let bi=0;bi<=50;bi++){const b=-1+bi*0.04;for(let si=0;si<36;si++){const s=0.4*Math.pow(1.15,si);let h=0;for(let i=0;i<p.length;i++){const mg=P[i][2]*s*(p[i]-b);if(mg<1)h+=1-mg}const obj=0.5*s*s+C*h;if(!best||obj<best.obj)best={obj,u,b,s}}}}return best}
+let mFit=null;
+function refit(){const P=useOut?MP.concat([OUT]):MP;mFit={P,f:fitLin(P,mC)};drawMargin()}
+function drawMargin(){if(!mFit)return;const s=$('mSvg'),m=mapper(s,14),{P,f}=mFit,u=f.u,pr=[-u[1],u[0]];
+ const seg=(c)=>{const a=[c*u[0]+3*pr[0],c*u[1]+3*pr[1]],b=[c*u[0]-3*pr[0],c*u[1]-3*pr[1]];return[a,b]};
+ const L0=seg(f.b),L1=seg(f.b+1/f.s),L2=seg(f.b-1/f.s);let h='';
+ h+=`<polygon points="${[L1[0],L1[1],L2[1],L2[0]].map(q=>m.x(q[0])+','+m.y(q[1])).join(' ')}" fill="var(--con)" opacity=".7"/>`;
+ [L1,L2].forEach(L=>{h+=`<line x1="${m.x(L[0][0])}" y1="${m.y(L[0][1])}" x2="${m.x(L[1][0])}" y2="${m.y(L[1][1])}" stroke="var(--line)" stroke-width="1.6" stroke-dasharray="6 5"/>`});
+ h+=`<line x1="${m.x(L0[0][0])}" y1="${m.y(L0[0][1])}" x2="${m.x(L0[1][0])}" y2="${m.y(L0[1][1])}" stroke="var(--line)" stroke-width="3"/>`;
+ let sv=0,inM=0,wrong=0;
+ P.forEach((q,i)=>{const mg=q[2]*f.s*(q[0]*u[0]+q[1]*u[1]-f.b);const isSV=mg<=1.02;if(isSV)sv++;if(mg<0.98)inM++;if(mg<0)wrong++;const isOut=useOut&&i===P.length-1;
+  h+=`<circle cx="${m.x(q[0])}" cy="${m.y(q[1])}" r="${isSV?9:6.5}" fill="${q[2]>0?Y:B}" stroke="${mg<0?RED:'var(--line)'}" stroke-width="${isSV?3.5:1.3}"/>`;if(isOut)h+=`<text x="${m.x(q[0])+12}" y="${m.y(q[1])+4}" font-size="13" font-weight="700" fill="var(--ink)">말썽꾼</text>`});
+ s.innerHTML=h;
+ $('mCalc').innerHTML=`C = ${mC}\n길 폭(마진) = 2 ÷ |w| = 2 ÷ ${f2(f.s)} = <b>${f2(2/f.s)}</b>\n서포트 벡터 ${sv}개 · 길 안으로 들어온 점 ${inM}개 · 반대편으로 넘어간 점 ${wrong}개\n\n${mC<=0.1?'→ 벌점이 가벼워서 길을 넓게. 여러 점이 길 안에 들어와도 봐줘요.':mC>=10?'→ 벌점이 무거워서 길을 좁혀서라도 최대한 맞히려 해요.':'→ 중간. 넓은 길과 정확히 맞히기 사이에서 균형.'}`}
+$('cBtns').innerHTML+=[0.01,0.1,1,10,100].map(c=>`<button data-c="${c}" class="${c===1?'on':''}">${c}</button>`).join('');
+$('cBtns').addEventListener('click',e=>{const c=e.target.dataset.c;if(!c)return;mC=+c;[...$('cBtns').querySelectorAll('button')].forEach(b=>b.classList.toggle('on',b.dataset.c===c));refit()});
+$('mOut').onclick=()=>{useOut=!useOut;$('mOut').textContent=useOut?'말썽꾼 빼기':'말썽꾼 넣기';$('mOut').classList.toggle('on',useOut);refit()};
+const mRO=new ResizeObserver(drawMargin);mRO.observe($('mSvg'));
+refit();
+
+/* ---------- PLAYGROUND ---------- */
+function makeData(kind){const r=rng(kind==='ring'?21:kind==='moon'?33:44),P=[];
+ if(kind==='ring'){for(let i=0;i<34;i++){const a=r()*6.2832,d=Math.sqrt(r())*0.38;P.push([d*Math.cos(a),d*Math.sin(a),1])}for(let i=0;i<40;i++){const a=r()*6.2832,d=0.6+r()*0.32;P.push([d*Math.cos(a),d*Math.sin(a),-1])}}
+ else if(kind==='moon'){for(let i=0;i<36;i++){const a=r()*Math.PI;P.push([(Math.cos(a)-0.5)*0.85+gauss(r)*0.07,(Math.sin(a)-0.25)*0.95+gauss(r)*0.07,1])}for(let i=0;i<36;i++){const a=r()*Math.PI;P.push([(0.5-Math.cos(a))*0.85+gauss(r)*0.07,(0.25-Math.sin(a))*0.95+gauss(r)*0.07,-1])}}
+ else{for(let i=0;i<34;i++)P.push([-0.4+gauss(r)*0.2,0.3+gauss(r)*0.2,1]);for(let i=0;i<34;i++)P.push([0.4+gauss(r)*0.2,-0.3+gauss(r)*0.2,-1])}
+ return P.map(p=>[Math.max(-.97,Math.min(.97,p[0])),Math.max(-.97,Math.min(.97,p[1])),p[2]])}
+const PS={data:'ring',ker:'rbf',C:1,g:2};
+const OPT={data:[['ring','동심원'],['moon','초승달'],['blob','두 덩어리']],ker:[['linear','linear'],['rbf','rbf']],C:[[0.1,'0.1'],[1,'1'],[10,'10'],[100,'100']],g:[[0.5,'0.5'],[2,'2'],[10,'10'],[50,'50']]};
+const SEG={data:'sData',ker:'sKer',C:'sC',g:'sG'};
+Object.keys(SEG).forEach(k=>{const el=$(SEG[k]);el.innerHTML+=OPT[k].map(o=>`<button data-v="${o[0]}">${o[1]}</button>`).join('');el.addEventListener('click',e=>{const v=e.target.dataset.v;if(v===undefined)return;PS[k]=k==='C'||k==='g'?+v:v;trainPlay()})});
+let PF=null;
+function trainPlay(){Object.keys(SEG).forEach(k=>{[...$(SEG[k]).querySelectorAll('button')].forEach(b=>b.classList.toggle('on',b.dataset.v==String(PS[k])))});$(SEG.g).style.opacity=PS.ker==='rbf'?1:.4;
+ const P=makeData(PS.data),n=P.length,g=PS.g;const kern=PS.ker==='rbf'?(a,b)=>Math.exp(-g*((a[0]-b[0])**2+(a[1]-b[1])**2)):(a,b)=>a[0]*b[0]+a[1]*b[1]+1;
+ const K=P.map(a=>P.map(b=>kern(a,b)));const lam=1/(PS.C*n),T=5000,al=new Float64Array(n),r=rng(7);
+ for(let t=1;t<=T;t++){const i=Math.floor(r()*n);let f=0;for(let j=0;j<n;j++)if(al[j])f+=al[j]*P[j][2]*K[j][i];f/=lam*t;if(P[i][2]*f<1)al[i]++}
+ const sc=1/(lam*T);const F=x=>{let f=0;for(let j=0;j<n;j++)if(al[j])f+=al[j]*P[j][2]*kern(P[j],x);return f*sc};
+ PF={P,F,al};drawPlay()}
+function drawPlay(){if(!PF)return;const s=$('pSvg'),m=mapper(s,10),G=44,cw=m.s/G;let h='';const {P,F,al}=PF;
+ for(let i=0;i<G;i++)for(let j=0;j<G;j++){const x=-1+(i+.5)*2/G,y=1-(j+.5)*2/G;const v=F([x,y]);h+=`<rect x="${(m.x(-1)+i*cw).toFixed(1)}" y="${(m.y(1)+j*cw).toFixed(1)}" width="${(cw+.6).toFixed(1)}" height="${(cw+.6).toFixed(1)}" fill="${v>0?Y:B}" opacity="${(.12+.38*Math.min(1,Math.abs(v))).toFixed(2)}"/>`}
+ let ok=0,sv=0;P.forEach((p,i)=>{const v=F(p);const good=v*p[2]>0;if(good)ok++;if(al[i])sv++;h+=`<circle cx="${m.x(p[0])}" cy="${m.y(p[1])}" r="6" fill="${p[2]>0?Y:B}" stroke="${good?'var(--line)':RED}" stroke-width="${good?1.3:3.5}"/>`});
+ s.innerHTML=h;const acc=ok/P.length;$('pAcc').textContent='훈련 정확도 '+Math.round(acc*100)+'%';
+ const k=PS.ker;let tip;if(k==='linear')tip=PS.data==='blob'?'직선으로 충분히 나뉘는 데이터예요.':'직선 하나로는 이 모양을 못 나눠요. rbf로 바꿔 보세요.';else if(PS.g>=50)tip='gamma가 커서 점마다 작은 섬이 생겼어요. 훈련엔 잘 맞아도 새 데이터엔 위험(과적합).';else if(PS.g<=0.5&&PS.C<=1)tip='언덕이 넓고 벌점도 가벼워서 경계가 밋밋해요. 과소적합 쪽.';else tip='곡선 경계가 데이터 모양을 따라가요.';
+ $('pTxt').textContent=`kernel=${k}, C=${PS.C}${k==='rbf'?', gamma='+PS.g:''} · 경계를 받친 점(α>0) ${sv}개 / ${P.length}개 · ${tip}`}
+const pRO=new ResizeObserver(drawPlay);pRO.observe($('pSvg'));
+trainPlay();
+
+/* ---------- TITANIC ---------- */
+const TT={lin:{name:'선형',cm:[[88,17],[22,52]],acc:0.7821,rep:[[0.80,0.84,0.82,105],[0.75,0.70,0.73,74]]},rbf:{name:'RBF',cm:[[92,13],[23,51]],acc:0.7989,rep:[[0.80,0.88,0.84,105],[0.80,0.69,0.74,74]]}};
+function drawT(k){const d=TT[k],c=d.cm;[...$('tBtns').children].forEach(b=>b.classList.toggle('on',b.dataset.k===k));
+ $('cm').innerHTML=`<div class="h"></div><div class="h">예측: 사망(0)</div><div class="h">예측: 생존(1)</div><div class="h">실제: 사망(0)</div><div class="ok"><b>${c[0][0]}</b>맞힘</div><div class="no"><b>${c[0][1]}</b>죽었는데 생존 예측</div><div class="h">실제: 생존(1)</div><div class="no"><b>${c[1][0]}</b>살았는데 사망 예측</div><div class="ok"><b>${c[1][1]}</b>맞힘</div>`;
+ const tot=c[0][0]+c[0][1]+c[1][0]+c[1][1],hit=c[0][0]+c[1][1];
+ $('tCalc').innerHTML=`${d.name} 정확도 = 맞힌 수 ÷ 전체 = (${c[0][0]} + ${c[1][1]}) ÷ ${tot} = ${hit} ÷ ${tot} = <b>${d.acc}</b>\n생존 정밀도 = 생존이라 한 것 중 진짜 생존 = ${c[1][1]} ÷ (${c[1][1]} + ${c[0][1]}) = ${f2(c[1][1]/(c[1][1]+c[0][1]))}\n생존 재현율 = 진짜 생존자 중 맞힌 비율 = ${c[1][1]} ÷ (${c[1][1]} + ${c[1][0]}) = ${f2(c[1][1]/(c[1][1]+c[1][0]))}`;
+ $('tRep').innerHTML=d.rep.map((r,i)=>`<tr><td>${i?'생존(1)':'사망(0)'}</td><td class="n">${r[0].toFixed(2)}</td><td class="n">${r[1].toFixed(2)}</td><td class="n">${r[2].toFixed(2)}</td><td class="n">${r[3]}</td></tr>`).join('')+`<tr><td><b>정확도</b></td><td colspan="4"><div class="rank" style="margin:0"><span>선형</span><div class="bar"><i style="width:${(TT.lin.acc-0.7)/0.15*100}%"></i></div><span class="n">${TT.lin.acc}</span><span>RBF</span><div class="bar"><i style="width:${(TT.rbf.acc-0.7)/0.15*100}%"></i></div><span class="n">${TT.rbf.acc}</span></div><span class="small mute">막대는 0.70부터 0.85까지만 그렸어요(차이를 잘 보이게).</span></td></tr>`}
+$('tBtns').addEventListener('click',e=>{const k=e.target.dataset.k;if(k)drawT(k)});drawT('rbf');
+
+/* ---------- QUIZ ---------- */
+const T={s:'SVM 기본',k:'커널',c:'C·gamma',t:'타이타닉 실습',m:'평가 지표',u:'군집 해석'};
+const Q=[
+['s','SVM이 찾는 경계는?',['양쪽 점에서 가장 멀리 떨어진, 마진이 가장 넓은 경계','오차 제곱합이 가장 작은 경계','데이터 평균을 지나는 경계','가장 많은 점을 지나는 경계'],'가장 넓은 길을 내는 선이에요. 길이 넓을수록 새 데이터에 덜 흔들려요.'],
+['s','서포트 벡터(support vector)란?',['경계에 가장 가까이 붙어 경계 위치를 정하는 점들','모든 학습 데이터','이상치만 모은 것','군집의 중심점'],'길가에 붙어서 경계를 "받치는" 점들이에요.'],
+['s','마진(margin)이란?',['경계와 가장 가까운 점들 사이의 여유 폭','모델의 정확도','데이터 개수','학습 반복 횟수'],'경계 양쪽으로 비어 있는 길의 폭이에요.'],
+['s','서포트 벡터가 아닌, 경계에서 먼 점을 조금 옮기면?',['경계는 그대로','경계가 크게 바뀜','경계가 사라짐','경계가 두 개가 됨'],'경계는 서포트 벡터만 보고 정해져요.'],
+['s','SVM(SVC)은 어떤 학습일까요?',['지도 학습','비지도 학습','강화 학습','군집화'],'정답(survived)을 보고 배우는 분류 모델이에요.'],
+['s','2차원에선 선형 경계가 직선. 3차원 이상에서는?',['평면·초평면','원','점','지그재그 곡선'],'차원이 늘면 직선 → 평면 → 초평면이에요.'],
+['s','SVM 전에 StandardScaler로 정규화하는 이유는?',['거리·내적 기반이라 범위가 큰 변수가 경계를 좌우해서','결측치를 채우려고','범주형을 숫자로 바꾸려고','데이터 행을 늘리려고'],'요금(0~512)이 나이보다 범위가 커서 그대로 두면 요금이 경계를 독차지해요.'],
+['s','소프트 마진이란?',['일부 점이 길 안에 들어오거나 넘어가는 걸 벌점을 내고 허용하는 것','오류를 절대 허용하지 않는 것','마진을 0으로 만드는 것','커널을 쓰지 않는 것'],'현실 데이터엔 말썽꾼이 있어서 조금은 봐줘야 해요.'],
+['k','커널 트릭의 핵심은?',['실제로 고차원으로 변환하지 않고도 고차원 내적과 같은 효과를 계산','데이터 행을 줄이기','특성을 랜덤으로 고르기','결측치 처리'],'들어 올린 척만 하고 계산은 원래 좌표로 해요.'],
+['k','RBF 커널 SVM은 선형 모델일까 비선형 모델일까?',['비선형 분류 모델','선형 분류 모델','회귀 모델','군집 모델'],'원래 데이터 공간 기준으로 부르면 비선형이에요.'],
+['k','커널로 늘린 공간에서 SVM이 긋는 경계의 모양은?',['평평한 판(초평면), 즉 선형','구불구불한 곡선','원','경계가 없음'],'튜터님 필기: 차원을 확장해 비선형을 표현하지만 긋는 건 선형.'],
+['k','동심원 데이터에 높이 z = x² + y²를 추가하면?',['z 기준 평평한 판 하나로 나눌 수 있게 됨','여전히 나눌 수 없음','원래보다 더 어려워짐','K-means가 필요해짐'],'가운데 점은 낮고 바깥 점은 높아져요.'],
+['k','그 평평한 판을 원래 2차원 종이에서 내려다보면?',['원 모양 경계','직선','점 하나','아무것도 안 보임'],'그래서 원래 공간에선 비선형이에요.'],
+['k','RBF의 풀네임은?',['Radial Basis Function (방사형 기저 함수)','Random Boundary Filter','Regular Basis Fit','Rapid Binary Function'],'점 주위로 동심원처럼 퍼지는 함수예요.'],
+['k',"kernel='linear'의 경계는?",['직선·평면·초평면','원','점마다 작은 섬','계단 모양'],'원래 공간 그대로 선을 그어요.'],
+['k','원래 직선으로 꽤 나뉘는 데이터에 RBF를 쓰면?',['쓸 수는 있지만 개선이 작거나 없을 수 있음','항상 크게 좋아짐','에러가 남','정확도가 0이 됨'],'타이타닉이 그랬어요. 0.7821 → 0.7989.'],
+['k','사이킷런 SVC의 kernel 기본값은?',["'rbf'","'linear'","'poly'","'sigmoid'"],'노트북 출력도 SVC(C=10, random_state=42)로 kernel이 생략돼 있어요. 기본값이 rbf라서예요.'],
+['k','RBF 커널 값 K(a, b)가 1에 가깝다는 뜻은?',['두 점이 아주 가까움(닮음)','두 점이 아주 멂','두 점의 클래스가 다름','gamma가 0'],'거리 0이면 exp(0) = 1.'],
+['c','C의 의미는?',['마진을 침범한 점에 주는 벌점의 크기','클러스터 개수','반복 횟수','커널 종류'],'규제 강도를 조절하는 값이에요.'],
+['c','C가 크면?',['마진이 좁아지고 훈련 데이터를 최대한 맞추려 함, 과적합 위험 증가','마진이 넓어짐','오류를 더 많이 허용','커널이 바뀜'],'벌점이 무거우니 길을 좁혀서라도 맞히려 해요.'],
+['c','C가 작으면?',['마진이 넓고 오류를 좀 허용, 너무 작으면 과소적합','마진이 좁아짐','과적합만 심해짐','학습이 불가능'],'벌점이 가벼워 몇 개 틀려도 넓은 길을 택해요.'],
+['c','노트북이 제안한 C 튜닝 방법은?',['C=1.0에서 출발해 10배 단위로 바꾸며 성능 비교','항상 C=42','C=0으로 고정','데이터 개수만큼 C 설정'],'데이터 스케일, 표본 수, 불균형도 같이 고려해요.'],
+['c','gamma의 의미는?',['RBF에서 점 하나의 영향 범위(경계의 곡률) 조절','클러스터 개수','벌점 크기','학습률'],'점마다 쌓는 언덕의 폭이에요.'],
+['c','gamma가 크면?',['영향 범위가 좁아 경계가 복잡해짐, 과적합 위험','경계가 단순해짐','경계가 직선이 됨','아무 변화 없음'],'점마다 작은 섬을 만들어요.'],
+['c','gamma가 작으면?',['영향 범위가 넓어 경계가 부드럽고 단순','경계가 복잡해짐','점마다 섬이 생김','에러가 남'],'언덕이 넓고 완만해요.'],
+['c',"gamma='scale'은?",['특성 수와 데이터 분산으로 자동 계산된 값','항상 1','항상 0','매번 랜덤'],'1 ÷ (특성 수 × 분산). SVC 기본값이에요.'],
+['c','훈련 정확도는 아주 높은데 테스트 정확도가 낮다. gamma가 매우 크다면 의심할 것은?',['과적합','과소적합','데이터가 너무 적게 스케일링됨','정답 누락'],'훈련 점마다 섬을 만들어 외워 버린 거예요.'],
+['c',"kernel='linear'일 때 gamma는?",['쓰이지 않음','반드시 지정해야 함','C와 같은 값','기본 100'],'gamma는 RBF 같은 커널에서만 의미가 있어요.'],
+['t','alive 열을 꼭 지워야 하는 가장 중요한 이유는?',['survived와 같은 정보(정답)라 넣으면 답을 보고 푸는 셈','결측치가 많아서','숫자라서','이름이 짧아서'],'정답이 특성에 섞이면 데이터 누수예요.'],
+['t','age의 결측치는 무엇으로 채웠나요?',['중앙값','평균','최빈값','0'],"df['age'].median()."],
+['t','embarked의 결측치는 무엇으로 채웠나요?',['최빈값 mode()[0]','중앙값','평균','행 삭제'],'범주형이라 가장 많이 나온 값으로 채워요.'],
+['t','LabelEncoder로 sex를 바꾸면?',['female 0, male 1 (알파벳순)','male 0, female 1','1과 2','문자 그대로'],'f가 m보다 앞이라 female이 0이에요.'],
+['t','모델에 넣은 특성(feature)은 몇 개?',['7개','6개','8개','15개'],'pclass, sex, age, sibsp, parch, fare, embarked.'],
+['t','test_size=0.2로 나눴을 때 테스트 데이터 수는?',['179명','712명','891명','200명'],'891명의 20%를 올림해서 179명이에요(support 105 + 74).'],
+['t','노트북은 분할 전에 전체 X로 scaler를 fit했어요. 더 엄격한 방법은?',['분할 먼저, train으로 fit하고 test는 transform만','test로 fit','스케일링 생략','두 번 fit'],'테스트 정보가 섞이는 누수를 막아요.'],
+['t','선형 SVM의 테스트 정확도는?',['0.7821','0.7989','0.80','0.75'],'RBF는 0.7989.'],
+['t','선형과 RBF가 맞힌 인원 차이는 179명 중 몇 명?',['3명 (140 vs 143)','30명','1명','17명'],'(88+52)=140, (92+51)=143.'],
+['t','RBF로 바꿔도 개선 폭이 작았던 이유로 노트북이 든 것은?',['성별·객실 등급·요금 조합만으로 선형 경계가 상당 부분 설명해서','RBF가 고장 나서','데이터가 너무 많아서','스케일링을 안 해서'],'복잡한 경계를 더해도 얻을 게 적었어요.'],
+['m','사이킷런 혼동행렬의 행과 열은?',['행 = 실제, 열 = 예측','행 = 예측, 열 = 실제','둘 다 예측','둘 다 실제'],'[[TN, FP], [FN, TP]] 순서예요.'],
+['m','RBF 혼동행렬 [[92,13],[23,51]]에서 생존 재현율은?',['51 ÷ 74 ≈ 0.69','51 ÷ 64 ≈ 0.80','92 ÷ 105 ≈ 0.88','143 ÷ 179 ≈ 0.80'],'진짜 생존자 74명 중 51명을 맞혔어요.'],
+['m','같은 행렬에서 생존 정밀도는?',['51 ÷ 64 ≈ 0.80','51 ÷ 74 ≈ 0.69','13 ÷ 64 ≈ 0.20','92 ÷ 115 ≈ 0.80'],'생존이라고 한 64명 중 진짜 생존 51명.'],
+['m','선형 → RBF로 바꾸며 주로 줄어든 실수는?',['죽은 사람을 살았다고 한 실수 (17 → 13)','산 사람을 죽었다고 한 실수 (22 → 13)','두 실수 모두 크게 줄어듦','줄어든 실수 없음'],'산 사람을 놓친 실수는 22 → 23으로 그대로예요.'],
+['m','classification_report의 support 105, 74는?',['테스트셋의 실제 클래스별 인원 수','서포트 벡터 개수','맞힌 개수','틀린 개수'],'이름이 비슷해서 헷갈리는 함정이에요.'],
+['u','튜터님이 강조한 클러스터링에서 가장 중요한 것은?',['묶은 뒤의 해석과 비즈니스적 해석','클러스터 수를 최대한 늘리기','이너셔를 0으로 만들기','실행 속도'],'번호표에 이름과 행동을 붙여야 쓸모가 생겨요.'],
+['u','엘보 그래프가 뚜렷하게 안 꺾이면?',['후보 K 몇 개를 직접 돌려 보고 실루엣과 해석 가능성까지 보고 정함','가장 큰 K를 고름','K=1로 정함','클러스터링을 포기함'],'"그러지 않으면 돌려봐야 한다"가 이 뜻이에요.'],
+['u','지표가 비슷한 K 후보가 여럿일 때 마지막 판단 기준은?',['비즈니스적으로 설명되고 쓸모 있는 군집인지','이너셔가 가장 작은 K','알파벳순','무작위'],'숫자로 안 정해지면 해석이 심판이에요.']
+];
+let pool=[],qs=[],qi=0,score=0,wrongs=[],done=false,cur='all';
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function chips(){const ks=['all',...Object.keys(T)];$('qChips').innerHTML=ks.map(k=>`<button data-k="${k}" class="${k===cur?'on':''}">${k==='all'?'전체 '+Q.length:T[k]+' '+Q.filter(q=>q[0]===k).length}</button>`).join('')}
+function start(list){qs=shuf(list.slice());qi=0;score=0;wrongs=[];render()}
+function render(){const box=$('qBox');if(qi>=qs.length){box.innerHTML=`<div class="score">${score} / ${qs.length}</div><p>${score===qs.length?'전부 맞혔어요!':'틀린 '+wrongs.length+'문제만 다시 풀 수 있어요.'}</p><div class="qnav">${wrongs.length?'<button class="yel" id="qRetry">틀린 문제 다시</button>':''}<button id="qAgain">처음부터</button></div>`;if(wrongs.length)$('qRetry').onclick=()=>start(wrongs);$('qAgain').onclick=()=>start(pool);return}
+ const q=qs[qi];done=false;const order=shuf([0,1,2,3]);
+ box.innerHTML=`<div class="qhead"><span>${T[q[0]]}</span><span>${qi+1} / ${qs.length} · 맞힘 ${score}</span></div><div class="prog"><i style="width:${qi/qs.length*100}%"></i></div><p class="qq">${esc(q[1])}</p><div class="opts">${order.map(o=>`<button class="opt" data-o="${o}">${esc(q[2][o])}</button>`).join('')}</div><div id="qEx"></div>`;
+ box.querySelector('.opts').addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b||done)return;done=true;const o=+b.dataset.o;const right=o===0;if(right)score++;else wrongs.push(q);box.querySelectorAll('.opt').forEach(x=>{if(+x.dataset.o===0)x.classList.add('right');else if(x===b)x.classList.add('wrong')});$('qEx').innerHTML=`<div class="expl"><b>${right?'정답!':'아쉬워요.'}</b> ${esc(q[3])}</div><div class="qnav"><button class="yel" id="qNext">${qi+1<qs.length?'다음 문제':'결과 보기'}</button></div>`;$('qNext').onclick=()=>{qi++;render()};$('qNext').focus()})}
+$('qChips').addEventListener('click',e=>{const k=e.target.dataset.k;if(!k)return;cur=k;chips();pool=k==='all'?Q:Q.filter(q=>q[0]===k);start(pool)});
+chips();pool=Q;start(pool);
+}
+</script>
+</body>
+</html>
