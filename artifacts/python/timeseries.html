@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시계열 놀이터</title>
+<meta name="claude:search" content="시계열 데이터 분석을 직접 만져보며 배우는 한국어 학습 페이지. 추세·계절성·주기성·노이즈를 슬라이더로 섞어 그래프를 조립하고 차분 버튼으로 정상성을 만들어 보는 판, 정상/비정상 맞히기 게임, 차분 계산기, ARIMA·SARIMA·Prophet·LSTM 모델 동물원, 슬라이딩 윈도우 체험, 퀴즈가 있다. 흰 바탕에 콘크리트 회색과 안전 노랑을 쓴 건축 도면 같은 스타일의 머신러닝 연습장.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* ML 놀이터 시리즈와 같은 건축가 작업 노트: 흰 바탕, 먹색, 콘크리트, 안전 노랑 하나. 원본/X = 노랑, 차분/Y = 파랑 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ededea);--mute:light-dark(#5d5d58,#a5a5a0);--con:light-dark(#d8d8d4,#3a3a37);--con2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#111;--line:light-dark(#111,#ededea);--ok:light-dark(#0b6b3a,#2f9e63);--bad:light-dark(#b3261e,#d9473d);--blue:#2f6fdf}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.65 "Hanken Grotesk","Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-family:ui-monospace,Menlo,monospace;font-size:.92em;background:var(--con2);padding:1px 5px;border-radius:4px}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 10px;font-weight:800;text-wrap:balance}
+h2{font-size:clamp(28px,3.6vw,40px);line-height:1.1;margin:0 0 8px;font-weight:800;text-wrap:balance}
+h3{font-size:19px;margin:22px 0 6px;font-weight:700}
+p{margin:0 0 12px;max-width:68ch}.mute{color:var(--mute)}.small{font-size:14px}
+.hl{background:var(--y);color:var(--yi);padding:0 4px;border-radius:2px}
+</style>
+</head>
+<body>
+<style>
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);column-gap:clamp(20px,3vw,44px);row-gap:6px;align-items:start}
+.hero .fig{min-height:460px;background:var(--con2);border:1.5px solid var(--line);align-self:stretch}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:12px 0}
+label{font-weight:600;font-size:15px}
+input[type=range]{width:min(320px,100%);accent-color:#111;height:36px;display:block}
+button{font:600 15px/1.1 inherit;font-family:inherit;min-height:44px;padding:10px 16px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;cursor:pointer}
+button:hover{background:var(--con)}button.on,button.pri{background:var(--ink);color:var(--bg)}
+button.yel{background:var(--y);color:var(--yi);border-color:#111}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.big{font-size:clamp(24px,3.2vw,34px);font-weight:800;line-height:1.1}
+.readout{border-left:6px solid var(--y);padding:8px 14px;margin:10px 0;background:var(--bg)}
+.sl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:2px 16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;border:1.5px solid var(--line)}
+.chip.y{background:var(--y);color:var(--yi);border-color:#111}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}.hero .fig{min-height:340px}}
+</style>
+<header class="band wrap" style="padding-bottom:20px">
+  <p class="mute small" style="margin-bottom:6px">Data Science Lv2 · 실전 머신러닝 · 시계열 데이터 분석 · 정상성 · ARIMA · 슬라이딩 윈도우</p>
+  <h1>시계열은 네 가지 블록으로 조립된다. 정상성은 그걸 다 빼고 남은 잔잔함이다</h1>
+  <p>시계열 데이터는 <span class="hl">시간 순서대로 쌓인 데이터</span>예요. 순서를 섞으면 의미가 사라져요. 대부분의 시계열은 <b>추세 + 계절성 + 주기성 + 노이즈</b>가 섞인 모양이고, ARIMA 같은 통계 모델은 그중 "잔잔한(정상)" 데이터만 좋아해요. 오른쪽 판에서 블록을 직접 섞어 보세요.</p>
+</header>
+
+<div class="band wrap" style="padding-top:0">
+  <div class="hero">
+    <div>
+      <h2 style="font-size:28px">시계열 조립판</h2>
+      <div class="ctrl" style="margin-top:4px"><button data-p="white">잔잔한 바다(백색소음)</button><button data-p="tsla">테슬라 주가 같은</button><button data-p="air">AirPassengers 같은</button><button data-p="econ">경기 순환 같은</button></div>
+      <div class="sl">
+        <div><label for="sT">추세 <span id="vT"></span></label><input id="sT" type="range" min="0" max="100" value="0"></div>
+        <div><label for="sS">계절성 <span id="vS"></span></label><input id="sS" type="range" min="0" max="100" value="0"></div>
+        <div><label for="sC">주기성 <span id="vC"></span></label><input id="sC" type="range" min="0" max="100" value="0"></div>
+        <div><label for="sN">노이즈 <span id="vN"></span></label><input id="sN" type="range" min="0" max="100" value="40"></div>
+        <div><label for="sV">흔들림이 점점 커짐 <span id="vV"></span></label><input id="sV" type="range" min="0" max="100" value="0"></div>
+      </div>
+      <div class="ctrl"><button id="dif" class="yel">1차 차분하기 diff()</button><button id="sdif">계절 차분(12)</button><button id="raw" class="pri">원본으로</button></div>
+      <div class="readout"><div class="big" id="vd"></div><div class="chips" id="chips"></div><div class="small mute" id="vdTxt" style="margin-top:6px"></div></div>
+      <p class="small mute">판정은 놀이판용 간이 판정이에요(구간별 평균·흔들림·12칸 자기상관 비교). 실전에서는 ADF 검정을 써요.</p>
+    </div>
+    <div class="fig"><svg id="heroSvg" role="img" aria-label="추세, 계절성, 주기성, 노이즈를 섞은 시계열 그래프"></svg></div>
+  </div>
+</div>
+
+<style>
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-block:1.5px solid var(--line);background:var(--bg);white-space:nowrap}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:999px;font-weight:600;font-size:15px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--con)}
+nav.scroll a.q{background:var(--y);color:var(--yi)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+section.band:nth-of-type(even){background:var(--con2)}
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,44px);align-items:start}
+.panel{background:var(--bg);border:1.5px solid var(--line);padding:16px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}
+.card{border:1.5px solid var(--line);padding:14px;background:var(--bg)}
+.card>b:first-child{display:block;font-size:17px;margin-bottom:4px}
+.card svg{width:100%;height:60px;display:block;margin:6px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0}
+th,td{border-bottom:1px solid var(--con);padding:7px 8px;text-align:left;vertical-align:top}th{font-weight:700}
+</style>
+<nav class="scroll" aria-label="섹션">
+  <a href="#blocks">네 가지 블록</a><a href="#stat">정상성 · ADF</a><a href="#game">정상 맞히기</a><a href="#diff">차분 계산기</a><a href="#zoo">모델 동물원</a><a href="#win">슬라이딩 윈도우</a><a href="#flow">분석 순서</a><a href="#quiz" class="q">퀴즈</a>
+</nav>
+
+<section class="band" id="blocks"><div class="wrap">
+  <h2>네 가지 블록: 추세, 계절성, 주기성, 불규칙</h2>
+  <p>시계열을 보면 먼저 이 넷을 찾아요. 여기에 <b>자기상관</b>(오늘 기온은 어제와 비슷하다)과 <b>시간 종속성</b>(과거가 미래를 말해준다)이 시계열의 바탕 성질이에요.</p>
+  <div class="cards" id="blockCards"></div>
+  <div class="two" style="margin-top:20px">
+    <div>
+      <h3 style="margin-top:0">계절성 vs 주기성, 헷갈리는 쌍</h3>
+      <p>둘 다 오르락내리락 반복해요. 차이는 <b>간격이 정해져 있느냐</b>예요. 계절성은 달력처럼 정확하고(매년 겨울 난방 수요), 주기성은 언제 올지 모르는 파도예요(경기 호황·불황).</p>
+      <p class="small mute">추세를 볼 때 팁: "올라가냐 내려가냐"보다 <b>장기 평균 수준이 이동했냐</b>를 보세요.</p>
+    </div>
+    <div class="panel scroll">
+      <table>
+        <thead><tr><th>구분</th><th>추세</th><th>계절성</th><th>주기성</th></tr></thead>
+        <tbody>
+          <tr><td>반복</td><td>없음</td><td>있음, 고정 간격</td><td>있음, 불규칙 간격</td></tr>
+          <tr><td>시간 규모</td><td>장기</td><td>1년·1주·1일 등</td><td>중장기(보통 몇 년)</td></tr>
+          <tr><td>원인</td><td>구조적 변화</td><td>달력, 날씨, 요일</td><td>경기, 시장</td></tr>
+          <tr><td>예</td><td>인구 증가</td><td>당뇨약 월별 판매</td><td>경제 호황·불황</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.hyp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:12px 0}
+.hyp>div{border:1.5px solid var(--line);padding:14px;background:var(--bg)}
+.hyp>div.y{background:var(--y);color:var(--yi);border-color:#111}
+.meter{height:22px;border:1.5px solid var(--line);position:relative;background:var(--bg);margin:6px 0 2px}
+.meter i{position:absolute;inset:0 auto 0 0;background:var(--y)}
+.meter b{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--bad)}
+@media(max-width:600px){.hyp{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="stat"><div class="wrap">
+  <h2>정상성: 평균도, 흔들림도, 시간이 지나도 그대로</h2>
+  <div class="two">
+    <div>
+      <p><b>정상(stationary)</b> = 시간이 흘러도 평균·분산·공분산 같은 통계적 성질이 변하지 않는 상태.</p>
+      <p><code>5, 10, 15, 20, 25</code> → 평균이 계속 올라감 → <b>비정상</b>(추세 있음)<br><code>5, 6, 4, 5, 6, 5, 4, 6</code> → 평균 5 근처, 흔들림 일정 → <b>정상</b></p>
+      <p>왜 중요하냐면 <b>AR, MA, ARIMA 같은 전통 통계 모델은 정상성을 전제</b>로 하기 때문이에요. 비정상이면 차분이나 로그 변환으로 정상으로 만들어 주거나, 추세·계절성을 직접 모델링하는 다른 모델(Prophet, SARIMA)을 써요.</p>
+      <h3>눈으로 판단 vs 숫자로 판단</h3>
+      <table><thead><tr><th>시각적 판단</th><th>통계적 판단</th></tr></thead><tbody>
+        <tr><td>지속적 상승·하락 추세가 없다</td><td>평균이 일정</td></tr>
+        <tr><td>과거와 지금의 흔들림 폭이 같다</td><td>분산이 시점과 무관</td></tr>
+        <tr><td>계절성이 없다</td><td>공분산이 시차에만 의존, 시점과 무관</td></tr>
+      </tbody></table>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">ADF 검정 읽는 법</h3>
+      <div class="hyp">
+        <div><b>귀무가설 H₀</b><br>이 데이터는 <b>비정상</b>이다</div>
+        <div class="y"><b>대립가설 H₁</b><br>이 데이터는 <b>정상</b>이다</div>
+      </div>
+      <p class="small">기본값이 "비정상"이라는 게 핵심이에요. 증거(p-value가 작음)가 있어야 "정상"이라고 말할 수 있어요.</p>
+      <label for="pv">p-value를 움직여 보세요: <span id="pvV"></span></label>
+      <input id="pv" type="range" min="0" max="1000" value="629" style="width:100%">
+      <div class="meter" aria-hidden="true"><i id="pvBar"></i><b style="left:5%"></b></div>
+      <div class="small mute">빨간 선 = 0.05</div>
+      <div class="readout"><div class="big" id="pvBig" style="font-size:24px"></div><div class="small" id="pvTxt"></div></div>
+      <p class="small">또 하나의 기준: <b>ADF 통계량이 임계값보다 작으면</b>(더 음수면) 귀무가설 기각. 수업 예제 테슬라 주가는 <code>ADF Stats -1.30 &gt; 임계값 -2.86</code>이라 기각 못 함 → 비정상.</p>
+      <pre style="background:var(--con2);padding:10px;margin:0;font-size:14px"><code style="background:none;padding:0">from statsmodels.tsa.stattools import adfuller
+result = adfuller(df_tsla.values)
+print(result[0], result[1])  # 통계량, p-value</code></pre>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.gamegrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:14px}
+.gcard{border:1.5px solid var(--line);background:var(--bg);padding:12px}
+.gcard svg{width:100%;height:90px;display:block;background:var(--con2)}
+.gcard .ctrl{margin:8px 0 0}.gcard button{min-height:40px;padding:8px 14px}
+.gcard.right{outline:4px solid var(--ok)}.gcard.wrong{outline:4px solid var(--bad)}
+.gfb{font-size:14px;margin-top:6px;min-height:1.4em}
+</style>
+<section class="band" id="game"><div class="wrap">
+  <h2>정상일까, 비정상일까? 그래프 보고 맞히기</h2>
+  <p>수업 슬라이드의 "정상성을 나타내는 그래프 패턴은?" 문제를 게임으로 만들었어요. 각 그래프가 정상이면 <b>정상</b>, 아니면 <b>비정상</b>을 누르세요. 점수: <b id="gScore">0 / 8</b></p>
+  <div class="gamegrid" id="gameGrid"></div>
+  <div class="ctrl"><button id="gReset">다시 하기</button></div>
+</div></section>
+
+<style>
+.seq{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.seq span{min-width:52px;text-align:center;padding:8px 6px;border:1.5px solid var(--line);font-weight:700;font-variant-numeric:tabular-nums;background:var(--bg)}
+.seq span.d{background:var(--blue);color:#fff;border-color:var(--blue)}
+.seq span.n{color:var(--mute);border-style:dashed}
+input[type=text]{font:16px inherit;font-family:inherit;width:100%;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+</style>
+<section class="band" id="diff"><div class="wrap">
+  <h2>차분: 바로 앞 값을 빼면 추세가 사라진다</h2>
+  <div class="two">
+    <div>
+      <p><code>diff[t] = ts[t] − ts[t−1]</code>. "얼마나 올랐나"가 아니라 <b>"어제보다 얼마나 변했나"</b>만 남기는 거예요. 계단처럼 꾸준히 오르는 추세는 매일 비슷한 변화량이 되어 평평해져요.</p>
+      <p>첫 칸은 앞 값이 없어서 <code>NaN</code>이 돼요. 그래서 차분하면 데이터가 하나 줄어요.</p>
+      <h3>되돌리기도 할 수 있어요</h3>
+      <p>차분한 데이터로 예측하면 결과도 "변화량"이에요. 원래 스케일로 보려면 <b>마지막 실제 값에 변화량을 차례로 더해서(누적합)</b> 복원해요. 슬라이드의 "변형된 데이터로 분석한 결과를 원래 관점에서 어떻게 해석?"의 답이에요.</p>
+    </div>
+    <div class="panel">
+      <label for="dIn">숫자를 쉼표로 넣어 보세요</label>
+      <input id="dIn" type="text" value="10, 13, 12, 20">
+      <div class="ctrl"><button data-d="10, 13, 12, 20">수업 예제</button><button data-d="5, 10, 15, 20, 25">계단 추세</button><button data-d="100, 102, 101, 105, 107">주가 5일</button></div>
+      <div class="small mute">원본 ts</div><div class="seq" id="dRaw"></div>
+      <div class="small mute">ts.diff()</div><div class="seq" id="dOut"></div>
+      <div class="small mute">복원: 첫 값 + 누적합</div><div class="seq" id="dBack"></div>
+      <div class="readout small" id="dTxt"></div>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.zoo{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:14px}
+.ani{border:1.5px solid var(--line);background:var(--bg);padding:16px;display:flex;flex-direction:column;gap:6px}
+.ani h3{margin:0;font-size:22px}
+.ani .tag{font-size:13px;font-weight:700;color:var(--mute)}
+.ani ul{margin:0;padding-left:18px;font-size:15px}
+.arima{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.arima button{border-radius:0;min-height:76px;font-size:28px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.arima button small{font-size:13px;font-weight:600}
+.ladder{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-weight:700;margin:10px 0}
+.ladder span{padding:8px 12px;border:1.5px solid var(--line);background:var(--bg)}
+.ladder span.y{background:var(--y);color:var(--yi);border-color:#111}
+</style>
+<section class="band" id="zoo"><div class="wrap">
+  <h2>모델 동물원: 까칠한 ARIMA부터 기억력 좋은 LSTM까지</h2>
+  <div class="two">
+    <div>
+      <h3 style="margin-top:0">ARIMA 이름 뜯어보기</h3>
+      <p>글자를 눌러 보세요. <code>ARIMA(p, d, q)</code>의 세 숫자가 각 글자에 하나씩 붙어요.</p>
+      <div class="arima" id="arimaBtns">
+        <button data-k="ar">AR<small>p</small></button>
+        <button data-k="i">I<small>d</small></button>
+        <button data-k="ma">MA<small>q</small></button>
+      </div>
+      <div class="readout" id="arimaTxt"></div>
+      <div class="ladder"><span>ARIMA</span>→<span>+ 계절성 = SARIMA</span>→<span class="y">+ 외생변수 X = SARIMAX</span></div>
+      <p class="small">AirPassengers 실습에서 ARIMA 예측이 안 좋았던 이유: 12개월마다 반복되는 <b>계절성을 반영 못 해서</b>예요. SARIMA로 계절성을 넣으면 나아져요.</p>
+    </div>
+    <div>
+      <h3 style="margin-top:0">추천 전략</h3>
+      <div class="ladder"><span class="y">① ARIMA로 기준선</span>→<span>② Prophet · XGBoost와 비교</span>→<span>③ 딥러닝으로 고도화</span></div>
+      <p>ARIMA는 까칠해요. 정상성을 요구하고, 데이터 모양을 바꾸기 어렵고, x 변수를 못 써요. 그래도 <b>간단하고 해석력이 높아서 기준선(baseline)</b>으로 딱이에요. 동물원에 아이들을 데려가면 신기한 동물보다 먼저 이름 알 만한 동물부터 보여주잖아요.</p>
+    </div>
+  </div>
+  <div class="zoo" id="zooCards"></div>
+</div></section>
+
+<style>
+.wbox{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.wbox span{width:52px;height:52px;display:grid;place-items:center;border:1.5px solid var(--line);font-weight:800;font-size:18px;font-variant-numeric:tabular-nums;background:var(--bg);transition:background .2s}
+.wbox span.x{background:var(--y);color:var(--yi);border-color:#111}
+.wbox span.t{background:var(--blue);color:#fff;border-color:var(--blue)}
+.pairs{font-family:ui-monospace,Menlo,monospace;font-size:14px}
+.pairs tr.cur td{background:var(--y);color:var(--yi)}
+</style>
+<section class="band" id="win"><div class="wrap">
+  <h2>슬라이딩 윈도우: 창문을 한 칸씩 밀며 문제집 만들기</h2>
+  <div class="two">
+    <div>
+      <p>시계열은 원래 X, Y가 따로 없어요. 그래서 <b>일정 길이의 창(window)을 잘라 X로</b>, <b>바로 다음 값을 Y로</b> 만들어요. 창을 한 칸씩 밀면 문제(X)와 정답(Y) 쌍이 계속 생겨요.</p>
+      <p>기온 실습에서는 <b>30일을 X로, 31일째를 Y로</b> 썼어요. 만들어지는 쌍의 개수는 <code>len(series) − window_size</code>개.</p>
+      <label for="wS">window_size: <span id="wSV"></span></label>
+      <input id="wS" type="range" min="2" max="6" value="3">
+      <div class="ctrl"><button id="wPrev">◀ 이전</button><button id="wNext" class="yel">다음 칸 ▶</button><button id="wPlay" class="pri">자동 재생</button></div>
+      <pre style="background:var(--con2);padding:10px;font-size:14px;margin:0"><code style="background:none;padding:0">def create_dataset(series, window_size):
+    X, Y = [], []
+    for i in range(len(series) - window_size):
+        X.append(series[i:i + window_size])
+        Y.append(series[i + window_size])
+    return np.array(X), np.array(Y)</code></pre>
+    </div>
+    <div class="panel">
+      <div class="small mute">series = [2, 4, 7, 10, 8, 4, 5, 6, 7, 1] · 노랑 = X, 파랑 = Y</div>
+      <div class="wbox" id="wBox"></div>
+      <div class="readout"><div class="big" id="wBig" style="font-size:22px"></div><div class="small mute" id="wTxt"></div></div>
+      <div class="scroll"><table class="pairs"><thead><tr><th>i</th><th>X</th><th>Y</th></tr></thead><tbody id="wTab"></tbody></table></div>
+      <p class="small"><b>외부 변수까지 쓰면?</b> 창 안의 기온 옆에 그날의 기후인자를 붙여요. <code>X = [10, 12, 15, 0.3, 0.3, 0.3, 0.3, 0.3] → y = 12</code>. 이건 ARIMA는 못 하고 NN·트리 모델이 잘해요.</p>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0;margin-top:14px;border:1.5px solid var(--line)}
+.steps>div{padding:16px;border-right:1.5px solid var(--line);background:var(--bg)}
+.steps>div:last-child{border-right:0}
+.steps b.n{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--y);color:var(--yi);font-size:17px;margin-bottom:6px}
+.steps ul{margin:4px 0 0;padding-left:18px;font-size:15px}
+@media(max-width:760px){.steps>div{border-right:0;border-bottom:1.5px solid var(--line)}}
+</style>
+<section class="band" id="flow"><div class="wrap">
+  <h2>다음날 기온 예측, 처음부터 끝까지</h2>
+  <p>같은 문제도 데이터가 y 하나뿐이냐, x(기후인자)도 있냐에 따라 고르는 모델이 달라져요.</p>
+  <div class="steps" id="steps"></div>
+  <h3>시퀀스는 시계열보다 넓은 말</h3>
+  <p>시계열 데이터 ⊂ 시퀀스 데이터. 순서가 의미 있으면 다 시퀀스예요. 영화 리뷰 "This movie was amazing"은 단어 하나하나가 RNN의 time step이 되고, 5일 주가나 1분 단위 GPS 좌표도 같은 방식으로 처리해요. 시간 축이 있는 것만 시계열이에요.</p>
+</div></section>
+
+<style>
+.qcard{border:1.5px solid var(--line);background:var(--bg);padding:18px;max-width:760px}
+.opts{display:grid;gap:8px;margin:12px 0}
+.opts button{border-radius:8px;text-align:left;justify-content:flex-start;line-height:1.4}
+.opts button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+.opts button.no{background:var(--bad);color:#fff;border-color:var(--bad)}
+.qbar{height:8px;background:var(--con);margin-bottom:14px}.qbar i{display:block;height:100%;background:var(--y);transition:width .3s}
+</style>
+<section class="band" id="quiz"><div class="wrap">
+  <h2>퀴즈로 마무리</h2>
+  <div class="qcard"><div class="qbar"><i id="qBar"></i></div><div id="qBody"></div></div>
+</div></section>
+
+<footer class="band wrap small mute">Data Science Lv2 · 실전 머신러닝 · 시계열 데이터 분석 수업 자료로 만든 연습 페이지. 그래프는 모두 놀이용으로 만든 가짜 데이터예요.</footer>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){return Math.sqrt(-2*Math.log(r()+1e-9))*Math.cos(2*Math.PI*r())}
+function gen(p,n=144,seed=7){const r=rng(seed),out=[];let cyc=0,ph=0;for(let t=0;t<n;t++){ph+=2*Math.PI/(30+12*Math.sin(t/23));const grow=1+p.V*3*t/n;out.push(p.T*6*t/n+p.S*2*Math.sin(2*Math.PI*t/12)*grow+p.C*2.2*Math.sin(ph)+p.N*1*gauss(r)*grow)}return out}
+const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
+const sd=a=>{const m=mean(a);return Math.sqrt(mean(a.map(x=>(x-m)**2)))||1e-9};
+function acf(a,k){const m=mean(a),v=a.reduce((s,x)=>s+(x-m)**2,0)||1e-9;let c=0;for(let i=k;i<a.length;i++)c+=(a[i]-m)*(a[i-k]-m);return c/v}
+function diagnose(a){const n=a.length,q=Math.floor(n/3),ch=[a.slice(0,q),a.slice(q,2*q),a.slice(2*q)];const ms=ch.map(mean),ss=ch.map(sd),s=sd(a);
+ const trend=(Math.max(...ms)-Math.min(...ms))/s>0.8,varc=Math.max(...ss)/Math.min(...ss)>1.8,seas=acf(a,12)-acf(a,6)>0.6;
+ return{trend,varc,seas,ok:!trend&&!varc&&!seas}}
+function line(svg,data,opt={}){const W=svg.clientWidth||300,H=svg.clientHeight||100,pd=opt.pad??8,lo=Math.min(...data),hi=Math.max(...data),rg=hi-lo||1;
+ const pts=data.map((v,i)=>`${(pd+i*(W-2*pd)/(data.length-1)).toFixed(1)},${(H-pd-(v-lo)/rg*(H-2*pd)).toFixed(1)}`).join(' ');
+ return`<polyline points="${pts}" fill="none" stroke="${opt.c||css('--ink')}" stroke-width="${opt.w||2}" stroke-linejoin="round"/>`}
+
+/* hero */
+const P={T:0,S:0,C:0,N:.4,V:0};let mode='raw';
+const presets={white:{T:0,S:0,C:0,N:.5,V:0},tsla:{T:.9,S:0,C:.4,N:.6,V:.4},air:{T:.8,S:.7,C:0,N:.15,V:.7},econ:{T:0,S:0,C:.9,N:.3,V:0}};
+const sk={T:'sT',S:'sS',C:'sC',N:'sN',V:'sV'};
+function heroDraw(){const svg=$('heroSvg'),W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+ let d=gen(P);if(mode==='d1')d=d.slice(1).map((v,i)=>v-d[i]);if(mode==='d12')d=d.slice(12).map((v,i)=>v-d[i]);
+ const dg=diagnose(d),lo=Math.min(...d),hi=Math.max(...d),pd=28,rg=hi-lo||1,yv=v=>H-pd-(v-lo)/rg*(H-2*pd),m=mean(d);
+ let g='';for(let i=0;i<=4;i++){const y=pd+i*(H-2*pd)/4;g+=`<line x1="${pd}" x2="${W-pd}" y1="${y}" y2="${y}" stroke="${css('--con')}"/>`}
+ const third=(W-2*pd)/3;const q=Math.floor(d.length/3);
+ for(let k=0;k<3;k++){const mm=mean(d.slice(k*q,(k+1)*q));g+=`<line x1="${pd+k*third}" x2="${pd+(k+1)*third}" y1="${yv(mm)}" y2="${yv(mm)}" stroke="${css('--bad')}" stroke-width="3" stroke-dasharray="6 4"/>`}
+ const col=mode==='raw'?css('--ink'):'#2f6fdf';
+ g+=line({clientWidth:W-2*pd+16,clientHeight:H-2*pd+16},d,{pad:8,c:col,w:2.2}).replace('<polyline',`<polyline transform="translate(${pd-8},${pd-8})"`);
+ g+=`<text x="${pd}" y="18" font-size="13" fill="${css('--mute')}">${mode==='raw'?'원본 시계열':mode==='d1'?'1차 차분 후':'계절 차분(12) 후'} · 빨간 점선 = 구간별 평균</text>`;
+ svg.innerHTML=g;
+ $('vd').textContent=dg.ok?'정상에 가까워요 ✓':'비정상이에요';
+ $('vd').style.color=dg.ok?css('--ok'):css('--bad');
+ $('chips').innerHTML=[['추세',dg.trend],['계절성',dg.seas],['흔들림 변화',dg.varc]].map(([k,v])=>`<span class="chip ${v?'y':''}">${k} ${v?'있음':'없음'}</span>`).join('');
+ let t='';
+ if(dg.ok)t=mode==='raw'?'평균도 흔들림도 일정해요. ARIMA가 좋아하는 데이터예요.':'차분으로 정상이 됐어요. 이 상태에서 ARIMA를 돌릴 수 있어요.';
+ else if(dg.varc)t='흔들림이 점점 커지면 차분만으로는 안 돼요. 먼저 로그 변환으로 흔들림을 눌러 주는 게 정석이에요.';
+ else if(dg.seas&&mode==='d1')t='1차 차분은 추세는 지워도 계절성은 남겨요. 계절 차분(12)을 해보거나 SARIMA를 쓰세요.';
+ else if(dg.trend)t='평균이 구간마다 달라요(빨간 점선 계단). 1차 차분을 눌러 보세요.';
+ else if(dg.seas)t='12칸마다 같은 모양이 반복돼요. 계절 차분이나 SARIMA·Prophet이 필요해요.';
+ $('vdTxt').textContent=t}
+function syncSliders(){for(const k in sk){$(sk[k]).value=Math.round(P[k]*100);$('v'+k).textContent=Math.round(P[k]*100)}}
+for(const k in sk)$(sk[k]).addEventListener('input',e=>{P[k]=e.target.value/100;$('v'+k).textContent=e.target.value;heroDraw()});
+document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{Object.assign(P,presets[b.dataset.p]);mode='raw';syncSliders();heroDraw()}));
+$('dif').onclick=()=>{mode='d1';heroDraw()};$('sdif').onclick=()=>{mode='d12';heroDraw()};$('raw').onclick=()=>{mode='raw';heroDraw()};
+Object.assign(P,presets.air);syncSliders();
+const heroRO=new ResizeObserver(heroDraw);heroRO.observe($('heroSvg'));
+
+/* block cards */
+const blocks=[
+ {n:'추세 Trend',p:{T:1,N:.15},t:'장기간에 걸친 상승·하락. 장기 평균 수준이 이동해요.',e:'인구 증가, 출생자 수'},
+ {n:'계절성 Seasonality',p:{S:1,N:.1},t:'고정된 간격으로 반복. 달력이 원인이에요.',e:'겨울 난방, 여름 냉방 수요'},
+ {n:'주기성 Cyclic',p:{C:1,N:.1},t:'반복은 하는데 간격이 들쭉날쭉한 파도.',e:'경기 호황과 불황'},
+ {n:'불규칙 Irregularity',p:{N:1},t:'예측할 수 없는 노이즈. 외부 이벤트로 생겨요.',e:'갑작스런 사건, 측정 오차'}];
+$('blockCards').innerHTML=blocks.map((b,i)=>`<div class="card"><b>${b.n}</b><svg id="bc${i}" aria-hidden="true"></svg><div>${b.t}</div><div class="small mute">예: ${b.e}</div></div>`).join('');
+function drawBlocks(){blocks.forEach((b,i)=>{const s=$('bc'+i);s.innerHTML=line(s,gen({T:0,S:0,C:0,N:0,V:0,...b.p},96,3+i))})}
+const blockRO=new ResizeObserver(drawBlocks);blockRO.observe($('blockCards'));
+
+/* p-value */
+function pvDraw(){const p=$('pv').value/1000;$('pvV').textContent=p.toFixed(3);$('pvBar').style.width=(p*100)+'%';
+ const rej=p<=.05;$('pvBig').textContent=rej?'귀무가설 기각 → 정상':'기각 못 함 → 비정상';$('pvBig').style.color=rej?css('--ok'):css('--bad');
+ $('pvTxt').textContent=rej?'p ≤ 0.05라서 "비정상"이라는 기본 가정을 버릴 증거가 충분해요.':(p>.9?'수업의 AirPassengers 예제(p = 0.9931)처럼 아주 커요. 확실한 비정상.':'p > 0.05라서 "비정상" 가정을 버릴 수 없어요. 수업의 테슬라 예제는 p = 0.6287이었어요.')}
+$('pv').addEventListener('input',pvDraw);pvDraw();
+
+/* game */
+const G=[
+ {p:{N:.6},a:1,w:'평균 0 근처, 흔들림 일정. 전형적인 정상(백색소음).'},
+ {p:{T:1,N:.3},a:0,w:'꾸준히 올라가요. 추세 → 비정상.'},
+ {p:{S:1,N:.2},a:0,w:'고정 간격으로 반복해요. 계절성 → 비정상.'},
+ {p:{N:.4,V:1},a:0,w:'평균은 그대로지만 흔들림이 점점 커져요. 분산 변화 → 비정상.'},
+ {p:{N:.3},a:1,w:'작게 흔들리지만 평균·폭이 그대로. 정상.'},
+ {p:{T:.8,S:.7,N:.15,V:.6},a:0,w:'추세 + 계절성 + 분산 증가. AirPassengers 모양. 비정상.'},
+ {p:{T:-1,N:.4},a:0,w:'내려가는 것도 추세예요. 비정상.'},
+ {p:{N:.9},a:1,w:'들쭉날쭉해 보여도 평균과 폭이 일정하면 정상이에요.'}];
+let gAns={};
+function gameBuild(){$('gameGrid').innerHTML=G.map((g,i)=>`<div class="gcard" id="gc${i}"><svg id="gs${i}" aria-label="그래프 ${i+1}"></svg><div class="ctrl"><button data-g="${i}" data-v="1">정상</button><button data-g="${i}" data-v="0">비정상</button></div><div class="gfb" id="gf${i}"></div></div>`).join('');gAns={};gameDraw();gScore()}
+function gameDraw(){G.forEach((g,i)=>{const s=$('gs'+i);if(s)s.innerHTML=line(s,gen({T:0,S:0,C:0,N:0,V:0,...g.p},120,20+i),{w:1.6})})}
+function gScore(){const c=Object.entries(gAns).filter(([i,v])=>G[i].a==v).length;$('gScore').textContent=`${c} / ${G.length}`}
+$('gameGrid').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;const i=b.dataset.g,v=+b.dataset.v;if(i in gAns)return;gAns[i]=v;const ok=G[i].a===v;
+ $('gc'+i).classList.add(ok?'right':'wrong');$('gf'+i).textContent=(ok?'정답! ':'아쉬워요. ')+G[i].w;gScore()});
+$('gReset').onclick=gameBuild;gameBuild();
+const gameRO=new ResizeObserver(gameDraw);gameRO.observe($('gameGrid'));
+
+/* diff */
+function fmt(x){return Number.isInteger(x)?x:+x.toFixed(2)}
+function diffDraw(){const a=$('dIn').value.split(/[,\s]+/).filter(x=>x).map(Number).filter(x=>!isNaN(x));
+ if(a.length<2){$('dTxt').textContent='숫자를 두 개 이상 넣어 주세요.';return}
+ const d=a.slice(1).map((v,i)=>v-a[i]);let acc=a[0];const back=[a[0],...d.map(x=>acc+=x)];
+ $('dRaw').innerHTML=a.map(x=>`<span>${fmt(x)}</span>`).join('');
+ $('dOut').innerHTML='<span class="n">NaN</span>'+d.map(x=>`<span class="d">${x>0?'+':''}${fmt(x)}</span>`).join('');
+ $('dBack').innerHTML=back.map(x=>`<span>${fmt(x)}</span>`).join('');
+ const same=d.every(x=>Math.abs(x-d[0])<1e-9);
+ $('dTxt').textContent=same?`변화량이 전부 ${fmt(d[0])}로 똑같아요. 일정한 추세가 차분 한 번에 평평해졌어요.`:`변화량의 평균은 ${fmt(mean(d))}. 원본의 오르막이 "변화량"으로 바뀌어 평균 근처에서 흔들려요.`}
+$('dIn').addEventListener('input',diffDraw);
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{$('dIn').value=b.dataset.d;diffDraw()});diffDraw();
+
+/* arima */
+const AR={ar:['AR · 자기회귀 (p)','과거 관측값 p개를 선형으로 섞어서 미래를 예측해요. "오늘 기온 ≈ 어제·그제 기온의 가중합". 자기상관을 이용하는 부분이에요.'],
+ i:['I · 누적/차분 (d)','비정상 데이터를 정상으로 만들려고 차분을 몇 번 할지예요. d=1이면 1차 차분. 이 I 덕분에 ARMA가 비정상 데이터도 다룰 수 있어요.'],
+ ma:['MA · 이동평균 (q)','이름과 달리 단순 평균이 아니에요! 과거 q개 시점의 예측 오차(잔차)의 가중합으로 예측해요. "어제 내가 얼마나 틀렸나"를 반영해요.']};
+function arimaShow(k){document.querySelectorAll('#arimaBtns button').forEach(b=>b.classList.toggle('yel',b.dataset.k===k));$('arimaTxt').innerHTML=`<b>${AR[k][0]}</b><div class="small">${AR[k][1]}</div>`}
+$('arimaBtns').addEventListener('click',e=>{const b=e.target.closest('button');if(b)arimaShow(b.dataset.k)});arimaShow('i');
+
+const zoo=[
+ {n:'ARIMA',t:'통계 모델 · 까칠한 기본기',g:['정상성 필요(차분으로 해결)','y 하나만 사용','간단, 해석력 높음 → baseline'],c:'ARIMA(df, order=(1,1,1))'},
+ {n:'SARIMA(X)',t:'통계 모델 · ARIMA 확장',g:['S = 계절성 반영','X = 외생 변수 반영','AirPassengers처럼 계절 있는 데이터'],c:'SARIMAX(..., seasonal_order=(1,1,1,12))'},
+ {n:'Prophet',t:'메타(Facebook) 예측 라이브러리',g:['추세·계절성을 알아서 분해','비즈니스 시계열을 빠르고 해석 가능하게','열 이름은 꼭 ds(날짜), y(값)'],c:'Prophet().fit(df); make_future_dataframe(periods=3)'},
+ {n:'LSTM · GRU',t:'딥러닝 · 기억력 좋은 모델',g:['장기 의존성 학습','여러 x 변수, 비선형 관계','데이터 적으면 과적합 위험'],c:'슬라이딩 윈도우로 X, Y를 만들어 학습'},
+ {n:'트리 · 회귀',t:'일반 ML을 시계열에',g:['월, 요일, 공휴일 같은 날짜 특징 + 기후인자','Random Forest, XGBoost, LightGBM','하이브리드: ARIMA 잔차를 딥러닝으로'],c:'날짜 피처 엔지니어링이 핵심'}];
+$('zooCards').innerHTML=zoo.map(z=>`<div class="ani"><span class="tag">${z.t}</span><h3>${z.n}</h3><ul>${z.g.map(x=>`<li>${x}</li>`).join('')}</ul><code>${z.c}</code></div>`).join('');
+
+/* window */
+const S=[2,4,7,10,8,4,5,6,7,1];let wi=0,wt=null;
+function wDraw(){const w=+$('wS').value,n=S.length-w;wi=Math.max(0,Math.min(wi,n-1));$('wSV').textContent=w;
+ $('wBox').innerHTML=S.map((v,j)=>`<span class="${j>=wi&&j<wi+w?'x':j===wi+w?'t':''}">${v}</span>`).join('');
+ $('wBig').textContent=`X = [${S.slice(wi,wi+w).join(', ')}] → Y = ${S[wi+w]}`;
+ $('wTxt').textContent=`${wi+1}번째 쌍 / 전체 ${n}쌍 (${S.length} − ${w} = ${n})`;
+ $('wTab').innerHTML=Array.from({length:n},(_,j)=>`<tr class="${j===wi?'cur':''}"><td>${j}</td><td>[${S.slice(j,j+w).join(', ')}]</td><td>${S[j+w]}</td></tr>`).join('')}
+$('wS').addEventListener('input',()=>{wi=0;wDraw()});
+$('wNext').onclick=()=>{wi=(wi+1)%(S.length-+$('wS').value);wDraw()};
+$('wPrev').onclick=()=>{const n=S.length-+$('wS').value;wi=(wi-1+n)%n;wDraw()};
+$('wPlay').onclick=()=>{if(wt){clearInterval(wt);wt=null;$('wPlay').textContent='자동 재생';return}$('wPlay').textContent='멈춤';wt=setInterval(()=>$('wNext').click(),900)};
+wDraw();
+
+/* steps */
+const steps=[
+ ['데이터 전처리',['이상치·결측치 처리','정규화·스케일링','요일, 주차, 월, 계절 특징 만들기']],
+ ['탐색적 분석 EDA',['추세, 계절성 확인','자기상관 ACF·PACF','정상성 확인(ADF)']],
+ ['모델 선택',['y만 있음 → ARIMA, Prophet, LSTM','X+Y 다변량 → 회귀·트리, LSTM·GRU, Transformer']],
+ ['평가 지표',['RMSE, MAE, MAPE','시계열 특화: sMAPE, WAPE']],
+ ['훈련 · 예측',['시간 순서를 지켜서 나누기','미래 값 예측, 원래 스케일로 복원']]];
+$('steps').innerHTML=steps.map((s,i)=>`<div><b class="n">${i+1}</b><div style="font-weight:700">${s[0]}</div><ul>${s[1].map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('');
+
+/* quiz */
+const Q=[
+ ['ADF 검정의 귀무가설은?',['데이터는 정상이다','데이터는 비정상이다','데이터에 계절성이 있다'],1,'ADF는 "비정상"을 기본으로 깔고, 증거가 충분하면(p ≤ 0.05) 정상이라고 말해요.'],
+ ['ADF 결과 p-value = 0.6287. 결론은?',['정상','비정상','판단 불가'],1,'0.05보다 훨씬 커서 귀무가설(비정상)을 기각할 수 없어요. 수업의 테슬라 주가 예제예요.'],
+ ['ts = [10, 13, 12, 20]의 ts.diff()는?',['[NaN, 3, -1, 8]','[3, -1, 8, NaN]','[10, 3, -1, 8]'],0,'현재 값 − 바로 앞 값. 첫 칸은 앞이 없어서 NaN이에요.'],
+ ['매년 12월마다 판매가 뛰는 건?',['추세','계절성','주기성'],1,'고정된 간격(1년)으로 반복되면 계절성. 간격이 들쭉날쭉하면 주기성이에요.'],
+ ['ARIMA의 MA는 무엇을 평균 내나요?',['과거 관측값의 단순 평균','과거 예측 오차(잔차)의 가중합','미래 값의 평균'],1,'이름 때문에 헷갈리지만, MA는 과거 오차들을 이용하는 부분이에요.'],
+ ['SARIMAX의 X는?',['eXtra 계절성','외생 변수(외부 x 변수)','eXponential 변환'],1,'ARIMA + 계절성(S) + 외생 변수(X). 기후인자 같은 외부 정보를 넣을 수 있어요.'],
+ ['길이 10인 시계열에 window_size=3이면 (X, Y) 쌍은 몇 개?',['10개','8개','7개'],2,'len(series) − window_size = 10 − 3 = 7개.'],
+ ['Prophet에 넣는 데이터프레임 열 이름은?',['date, value','ds, y','x, y'],1,'Prophet은 날짜 열을 ds, 값 열을 y로 이름 지어야 해요.'],
+ ['1차 차분 후에도 12칸마다 같은 모양이 남아 있다면?',['이미 정상이니 ARIMA 끝','계절 차분이나 SARIMA를 쓴다','데이터를 버린다'],1,'1차 차분은 추세는 지우지만 계절성은 남겨요. 조립판에서 계절성 슬라이더만 올리고 1차 차분을 눌러 확인해 보세요.']];
+let qi=0,qs=0,qd=false;
+function qDraw(){$('qBar').style.width=(qi/Q.length*100)+'%';
+ if(qi>=Q.length){$('qBody').innerHTML=`<div class="big">${qs} / ${Q.length}</div><p>${qs===Q.length?'완벽해요! 시계열 마스터.':qs>=6?'거의 다 왔어요. 틀린 건 위 섹션에서 한 번 더 만져 보세요.':'괜찮아요. 조립판과 게임을 한 번 더 해보고 다시 도전!'}</p><button class="yel" id="qAgain">다시 풀기</button>`;$('qAgain').onclick=()=>{qi=0;qs=0;qDraw()};return}
+ const [q,o]=Q[qi];qd=false;
+ $('qBody').innerHTML=`<div class="small mute">${qi+1} / ${Q.length}</div><h3 style="margin-top:4px">${q}</h3><div class="opts">${o.map((x,j)=>`<button data-o="${j}">${x}</button>`).join('')}</div><div id="qFb" class="small"></div>`}
+$('qBody').addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(b&&!qd){qd=true;const [,,a,w]=Q[qi],j=+b.dataset.o;
+ document.querySelectorAll('.opts button').forEach((x,k)=>{if(k===a)x.classList.add('ok');else if(k===j)x.classList.add('no')});
+ if(j===a)qs++;$('qFb').innerHTML=`<p><b>${j===a?'정답!':'아쉬워요.'}</b> ${w}</p><button class="pri" id="qNext">${qi===Q.length-1?'결과 보기':'다음 문제'}</button>`;$('qNext').onclick=()=>{qi++;qDraw()}}});
+qDraw();
+}
+</script>
+</body>
+</html>
