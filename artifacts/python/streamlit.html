@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Streamlit 놀이터</title>
+<meta name="claude:search" content="Streamlit으로 데이터 분석 웹앱을 만드는 법을 직접 만져보며 배우는 한국어 학습 페이지. 슬라이더를 움직이면 app.py가 처음부터 다시 실행되는 Rerun 시뮬레이터, 클라이언트·서버 구조, 출력 컴포넌트와 입력 위젯 체험판, 레이아웃 지도, CSV 업로드 후 head()와 describe() 미리보기, AirPassengers 날짜 변환기, session_state와 캐싱 데모, ARIMA 예측 웹앱 과제 정답 코드와 퀴즈, Windows에서 Python과 VS Code, 가상환경을 처음 설치하는 13단계 체크리스트와 에러별 문제 해결이 있다. 흰 바탕에 먹색과 안전 노랑을 쓴 건축 도면 같은 스타일의 머신러닝 연습장.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* ML 놀이터 시리즈: 흰 바탕, 먹색, 콘크리트, 안전 노랑. 브라우저 목업 안에서만 Streamlit 빨강·파랑 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ededea);--mute:light-dark(#5d5d58,#a5a5a0);--con:light-dark(#d8d8d4,#3a3a37);--con2:light-dark(#efefec,#232321);--y:#ffe600;--yi:#111;--line:light-dark(#111,#ededea);--ok:light-dark(#0b6b3a,#2f9e63);--bad:light-dark(#b3261e,#d9473d);--blue:#2f6fdf;--st:#ff4b4b;--stb:#0068c9;--app:light-dark(#ffffff,#0e1117);--appside:light-dark(#f0f2f6,#262730);--appink:light-dark(#31333f,#fafafa)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.65 "Hanken Grotesk","Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;background:var(--con2);padding:1px 5px;border-radius:4px}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 10px;font-weight:800;text-wrap:balance}
+h2{font-size:clamp(28px,3.6vw,40px);line-height:1.1;margin:0 0 8px;font-weight:800;text-wrap:balance}
+h3{font-size:19px;margin:22px 0 6px;font-weight:700}
+p{margin:0 0 12px;max-width:68ch}.mute{color:var(--mute)}.small{font-size:14px}
+.hl{background:var(--y);color:var(--yi);padding:0 4px;border-radius:2px}
+</style>
+</head>
+<body>
+<style>
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(18px,3vw,40px);align-items:stretch}
+pre.py{margin:0;background:#141413;color:#ecece6;font:13.5px/1.6 ui-monospace,Menlo,Consolas,monospace;padding:14px 16px;border:1.5px solid var(--line);position:relative;tab-size:4}
+pre.py .c{color:#9a9a92}pre.py .s{color:#ffe600}pre.py .k{color:#8fb6ff}pre.py .l{color:#ff8a7a}
+.codebox{position:relative}.codebox .cp{position:absolute;top:8px;right:8px;min-height:32px;padding:4px 10px;font-size:13px;background:#2a2a28;color:#ecece6;border-color:#555;z-index:2}
+#heroCode{counter-reset:ln;padding-left:0}
+#heroCode .ln{display:block;padding:0 12px 0 46px;position:relative;transition:background .08s}
+#heroCode .ln::before{counter-increment:ln;content:counter(ln);position:absolute;left:0;width:34px;text-align:right;color:#6d6d66}
+#heroCode .ln.run{background:#ffe600;color:#111}#heroCode .ln.run span{color:#111}
+#heroCode .ln.done{background:#2b2b20}
+.browser{border:1.5px solid var(--line);background:var(--app);color:var(--appink);display:flex;flex-direction:column;min-height:460px}
+.bbar{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1.5px solid var(--line);background:var(--con2);color:var(--ink);font-size:13px}
+.bbar i{width:11px;height:11px;border-radius:50%;background:var(--con);display:block}
+.url{flex:1;background:var(--bg);border:1px solid var(--con);border-radius:999px;padding:3px 12px;font-family:ui-monospace,monospace;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.running{font-size:12.5px;font-weight:700;color:var(--st);opacity:0;transition:opacity .15s;white-space:nowrap}.running.on{opacity:1}
+.bbody{padding:18px clamp(14px,3vw,28px);flex:1}
+.bbody h4{font-size:26px;line-height:1.15;margin:0 0 12px;font-weight:800}
+.stale{opacity:.35;transition:opacity .15s}
+.stslider{margin:6px 0 12px}.stslider label{font-size:14px;font-weight:500;display:flex;justify-content:space-between}
+.stslider input{width:100%;accent-color:var(--st);height:30px}
+.stslider output{color:var(--st);font-weight:700}
+.chart{width:100%;height:230px;display:block}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:12px 0}
+button{font:600 15px/1.1 inherit;font-family:inherit;min-height:44px;padding:10px 16px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;cursor:pointer}
+button:hover{background:var(--con)}button.on,button.pri{background:var(--ink);color:var(--bg)}
+button.yel{background:var(--y);color:var(--yi);border-color:#111}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.big{font-size:clamp(26px,3.4vw,38px);font-weight:800;line-height:1.05}
+.readout{border-left:6px solid var(--y);padding:8px 14px;margin:12px 0;background:var(--bg)}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="band wrap" style="padding-bottom:18px">
+  <p class="mute small" style="margin-bottom:6px">Data Science Lv2 · 실전 머신러닝 · Streamlit을 활용한 데이터 분석 웹앱 구현 · 실습 파일 app.py, Lv2.streamlit.ipynb</p>
+  <h1>Streamlit은 위젯을 건드릴 때마다 app.py를 처음부터 다시 읽는다</h1>
+  <p>Python으로 만든 분석과 모델을, 코드를 모르는 사람도 <span class="hl">웹 브라우저에서 바로 쓰게</span> 해 주는 도구가 Streamlit이에요. 그리고 Streamlit을 이해하는 열쇠는 딱 하나, <b>Rerun</b>이에요. 오른쪽 브라우저의 슬라이더를 움직여서 왼쪽 코드가 위에서 아래로 다시 실행되는 걸 보세요.</p>
+</header>
+
+<div class="band wrap" style="padding-top:0">
+  <div class="hero">
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="mute small">app.py · 슬라이드 21 회귀직선 시뮬레이션</div>
+      <pre class="py" id="heroCode" aria-label="회귀직선 시뮬레이션 app.py 코드"></pre>
+      <div class="readout"><div class="big"><span id="rerunN">1</span>번째 실행</div><div class="small mute" id="rerunTxt">처음 <code>streamlit run app.py</code>를 했을 때 한 번 실행됐어요.</div></div>
+    </div>
+    <div class="browser" aria-label="Streamlit 웹앱 미리보기">
+      <div class="bbar"><i></i><i></i><i></i><div class="url">http://localhost:8501</div><span class="running" id="running">● Running…</span></div>
+      <div class="bbody">
+        <h4 id="o_title">회귀직선 시뮬레이션</h4>
+        <div class="stslider"><label for="b0">절편 <output id="b0v">50</output></label><input id="b0" type="range" min="20" max="80" value="50"></div>
+        <div class="stslider"><label for="b1">기울기 <output id="b1v">3.00</output></label><input id="b1" type="range" min="-5" max="5" step="0.1" value="3"></div>
+        <p id="o_write" style="font-size:16px;margin:4px 0 6px">Y = 50 + (3.0)X</p>
+        <svg class="chart" id="o_chart" role="img" aria-label="회귀직선 그래프"></svg>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-block:1.5px solid var(--line);background:var(--bg);white-space:nowrap}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:999px;font-weight:600;font-size:15px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--con)}
+nav.scroll a.q{background:var(--y);color:var(--yi)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+section.band:nth-of-type(even){background:var(--con2)}
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,44px);align-items:start}
+.half{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,2.5vw,32px);align-items:start}
+.panel{background:var(--bg);border:1.5px solid var(--line);padding:16px}
+@media(max-width:820px){.two,.half{grid-template-columns:minmax(0,1fr)}}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}
+.card{border:1.5px solid var(--line);padding:14px;background:var(--bg)}
+.card>b:first-child{display:block;font-size:17px;margin-bottom:4px}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0}
+th,td{border-bottom:1px solid var(--con);padding:7px 8px;text-align:left;vertical-align:top}th{font-weight:700}
+td code,th code{white-space:nowrap}
+.vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center;margin:14px 0}
+.vs .arrow{font-size:30px;font-weight:800}
+@media(max-width:600px){.vs{grid-template-columns:minmax(0,1fr)}.vs .arrow{transform:rotate(90deg);justify-self:center}}
+.term{background:#141413;color:#ecece6;padding:12px 14px;font:13px/1.55 ui-monospace,monospace;border:1.5px solid var(--line);margin:0}
+.term b{color:#ffe600;font-weight:400}
+</style>
+<nav class="scroll" aria-label="섹션">
+  <a href="#why">왜 웹앱인가</a><a href="#arch">Client · Server</a><a href="#setup">설치 · 실행</a><a href="#comp">출력 컴포넌트</a><a href="#widget">입력 위젯</a><a href="#rerun">Rerun · 상태 · 캐시</a><a href="#layout">레이아웃</a><a href="#csv">CSV 업로드</a><a href="#air">AirPassengers</a><a href="#review">리뷰 · 배포</a><a href="#task">실습 과제</a><a href="#quiz" class="q">퀴즈</a>
+</nav>
+
+<section class="band" id="why"><div class="wrap">
+  <h2>분석 결과를 "코드 밖으로" 꺼내는 게 웹앱이다</h2>
+  <p>지금까지 Pandas, Scikit-learn, Statsmodels로 분석하고 예측 모델을 만들었어요. 그런데 결과를 쓰려면 Python을 돌릴 줄 알아야 하죠. <b>웹 애플리케이션(웹앱)</b>은 사용자가 웹 브라우저로 데이터를 넣고, 기능을 쓰고, 결과를 확인하게 만든 프로그램이에요.</p>
+  <div class="vs">
+    <div class="card"><b>Python 분석 환경</b>사용자가 <b>직접 코드를 쓰고 실행</b>해서 결과를 확인해요. Jupyter, VS Code 안의 세계.</div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="card" style="background:var(--y);color:var(--yi);border-color:#111"><b>데이터 분석 웹앱</b>사용자는 <b>웹 화면에서 데이터만 넣고</b> 결과를 봐요. 비개발자도 분석 기능과 예측 모델을 쓸 수 있어요.</div>
+  </div>
+  <div class="two" style="margin-top:22px">
+    <div>
+      <h3 style="margin-top:0">Streamlit이 뭐냐면</h3>
+      <p>Python 코드만으로 데이터 분석, 머신러닝, AI 서비스용 <b>인터랙티브 웹앱</b>을 쉽게 만들게 해 주는 <b>오픈소스 프레임워크</b>예요.</p>
+      <ul style="padding-left:20px;margin:0">
+        <li>Python만으로 웹앱 구성</li>
+        <li>HTML, CSS, JavaScript를 깊이 몰라도 웹 화면 구현</li>
+        <li>Pandas, Matplotlib, Plotly, Scikit-learn과 그대로 연동</li>
+        <li>버튼, 슬라이더, 파일 업로드 같은 입력 기능 제공</li>
+        <li>대시보드, 모델 <b>프로토타입</b>을 빠르게 만들 때 강함</li>
+      </ul>
+    </div>
+    <div class="panel scroll">
+      <table>
+        <thead><tr><th>활용 분야</th><th>웹앱 예시</th></tr></thead>
+        <tbody>
+          <tr><td>데이터 분석</td><td>CSV 업로드 기반 EDA 서비스</td></tr>
+          <tr><td>프로덕트 분석</td><td>KPI, 퍼널, 리텐션 대시보드</td></tr>
+          <tr><td>머신러닝</td><td>고객 이탈 예측, 주택 가격 예측</td></tr>
+          <tr><td>시계열 분석</td><td>매출액, 방문자 수 예측 <span class="hl">← 이번 과제</span></td></tr>
+          <tr><td>생성형 AI</td><td>챗봇, RAG 기반 질의응답 서비스</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.arch{display:grid;grid-template-rows:auto auto auto;gap:0;max-width:520px}
+.abox{border:2px solid var(--line);padding:12px 14px;background:var(--bg)}
+.abox h4{margin:0 0 8px;font-size:17px}
+.abox .row{display:flex;flex-wrap:wrap;gap:8px}
+.abox .row span{flex:1 1 120px;border:1.5px solid var(--con);padding:6px 8px;text-align:center;font-size:14px;background:var(--con2)}
+.abox .row span b{display:block}
+.alinks{display:grid;grid-template-columns:1fr 1fr;text-align:center;font-weight:700;font-size:14px;padding:8px 0}
+.alinks div{display:flex;flex-direction:column;align-items:center}
+.web{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:14px 0 6px}
+.web div{border:2px solid var(--line);padding:12px 6px;text-align:center;font-weight:700;font-size:14px;background:var(--bg);transition:background .15s}
+.web div small{display:block;font-weight:400;color:var(--mute);font-size:12.5px;margin-top:2px}
+.web div.act{background:var(--y);color:var(--yi);border-color:#111}.web div.act small{color:#333}
+@media(max-width:600px){.web{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="band" id="arch"><div class="wrap">
+  <h2>브라우저는 보여주고, Python은 계산하고, Streamlit은 둘을 잇는다</h2>
+  <div class="two">
+    <div class="arch" aria-label="Streamlit 작동 구조">
+      <div class="abox"><h4>Client · 웹 브라우저</h4><div class="row"><span>데이터 입력</span><span>결과 그래프</span></div></div>
+      <div class="alinks"><div>↓<br>사용자 입력</div><div>↑<br>실행 결과</div></div>
+      <div class="abox" style="border-color:var(--ink)"><h4>Server · Python 실행 환경</h4>
+        <div class="row" style="margin-bottom:8px"><span style="background:var(--y);color:var(--yi);border-color:#111"><b>Streamlit · app.py</b></span></div>
+        <div class="row"><span><b>pandas</b>데이터 처리</span><span><b>statsmodels</b>모델 학습</span><span><b>matplotlib</b>시각화</span></div></div>
+    </div>
+    <div class="panel scroll">
+      <table>
+        <tbody>
+          <tr><th>Client</th><td>사용자가 웹 화면으로 데이터를 입력하고 결과를 확인</td></tr>
+          <tr><th>Server</th><td>Python 코드를 실행하고 데이터를 처리하거나 모델을 학습</td></tr>
+          <tr><th style="background:var(--y);color:var(--yi)">Streamlit</th><td>사용자 입력을 Python 코드와 연결하고, 실행 결과를 웹 화면으로 전달</td></tr>
+        </tbody>
+      </table>
+      <p class="small mute" style="margin:0">우리가 하는 일은 app.py 한 파일을 쓰는 것뿐. 브라우저와 서버 사이 통신은 Streamlit이 알아서 해요.</p>
+    </div>
+  </div>
+
+  <h3 style="margin-top:34px">참고: 일반적인 웹은 이렇게 굴러간다</h3>
+  <p>주소를 치면 ① DNS에 IP를 묻고 → ② IP를 받아 → ③ 그 IP의 웹 서버에 페이지를 요청하고 → ④ 필요하면 WAS가 DB에 묻고 → ⑤ DB가 답하면 → ⑥ 브라우저가 HTML을 받아 그려요. 단계를 넘겨 보세요.</p>
+  <div class="web" id="web">
+    <div data-n="c">Web Client<small>사용자 브라우저 (Chrome)</small></div>
+    <div data-n="dns">DNS<small>주소 → IP</small></div>
+    <div data-n="ws">Web Server<small>Apache, IIS</small></div>
+    <div data-n="was">WAS<small>Web app: ASP, PHP, JSP</small></div>
+    <div data-n="db">DB<small>Oracle, MySQL (JDBC, ODBC)</small></div>
+  </div>
+  <div class="ctrl"><button id="webPrev">이전</button><button id="webNext" class="yel">다음 단계</button><span id="webTxt" style="font-weight:600"></span></div>
+  <div class="half" style="margin-top:18px">
+    <div class="card"><b>보통은 서버와 클라이언트가 다른 컴퓨터</b>회사 서버가 어딘가에 있고, 내 노트북 브라우저가 거기에 접속해요.</div>
+    <div class="card"><b>실습에서는 같은 컴퓨터, 127.0.0.1</b>내 노트북이 서버(Python)이자 클라이언트(브라우저)예요. <code>127.0.0.1</code> = <code>localhost</code> = "나 자신". 뒤의 <code>:8501</code>은 Streamlit이 기본으로 쓰는 포트 번호(문 번호)예요.</div>
+  </div>
+</div></section>
+
+<style>
+.steps{display:grid;gap:10px;margin:12px 0;counter-reset:st}
+.step{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start}
+.step::before{counter-increment:st;content:counter(st);width:44px;height:44px;border:2px solid var(--line);border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:18px;background:var(--y);color:var(--yi)}
+.step h4{margin:8px 0 6px;font-size:17px}
+.tree{font:14px/1.7 ui-monospace,monospace;background:var(--bg);border:1.5px solid var(--line);padding:12px 14px;margin:0}
+.guide{list-style:none;padding:0;margin:10px 0;display:grid;gap:12px;counter-reset:gs var(--s,0)}
+.guide>li{counter-increment:gs;position:relative;border:1.5px solid var(--line);background:var(--bg);padding:14px 16px 12px 66px}
+.guide>li::before{content:counter(gs);position:absolute;left:14px;top:14px;width:38px;height:38px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:800;background:var(--y);color:var(--yi)}
+.guide>li.done{background:var(--con2)}.guide>li.done::before{content:"✓";background:var(--ink);color:var(--bg)}
+.guide h4{margin:6px 0 8px;font-size:18px;padding-right:90px}
+.guide ul{padding-left:20px;margin:0 0 10px}.guide p{margin:0 0 10px}
+.guide .codebox{margin:0 0 10px}
+.gchk{position:absolute;right:12px;top:12px;display:flex;gap:6px;align-items:center;font-size:14px;font-weight:600;min-height:36px}.gchk input{width:20px;height:20px;accent-color:#111}
+.ok{color:var(--ok);font-weight:600}
+.gsec{margin:22px 0 4px;font-weight:800;font-size:20px}
+.gprog{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:14px 0}
+kbd{font:600 13px ui-monospace,monospace;border:1.5px solid var(--line);border-bottom-width:3px;border-radius:5px;padding:0 6px;background:var(--bg)}
+.guide a{color:inherit;font-weight:700}
+.faq details{border-bottom:1px solid var(--con);padding:4px 0}.faq summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}.faq p{margin:4px 0 10px}
+pre.cmd{padding-right:70px}
+@media(max-width:600px){.guide>li{padding:56px 14px 12px}.guide>li::before{top:10px}.guide h4{padding-right:0}}
+</style>
+<section class="band" id="setup"><div class="wrap">
+  <h2>VS Code에서 처음부터: 설치 13단계, 실행은 한 줄</h2>
+  <p>Windows 11 노트북 기준, 아무것도 안 깔린 상태에서 시작해요. 다 끝내면 내 컴퓨터에 <b>Python + VS Code + 가상환경(.venv) + Streamlit</b>이 준비돼요. 단계마다 "이렇게 보이면 성공"을 적어 뒀으니 그 화면이 나올 때만 다음으로 넘어가세요. 체크 표시는 이 브라우저에 저장돼요.</p>
+  <div class="gprog"><div class="big"><span id="gDone">0</span> / 13 완료</div><div class="prog" style="height:14px;flex:1"><i id="gBar" style="background:var(--ink)"></i></div><button id="gReset">체크 초기화</button></div>
+
+  <div class="gsec">1부 · 프로그램 설치 (컴퓨터에 한 번만)</div>
+  <ol class="guide">
+    <li><label class="gchk"><input type="checkbox" data-g="1">완료</label><h4>Python 설치</h4>
+      <p><a href="https://www.python.org/downloads/windows/">python.org/downloads</a>에서 최신 <b>Python 3</b> "Windows installer (64-bit)"를 받아요. 3.12 이상이면 어느 버전이든 괜찮아요(지금 최신은 3.15). <b>이미 깔려 있으면 이 단계는 건너뛰세요.</b></p>
+      <p>설치 첫 화면 맨 아래 <span class="hl">☑ Add python.exe to PATH</span>를 <b>반드시 체크</b>하고 Install Now. 이걸 빼먹으면 터미널이 python을 못 찾아요(뒤의 문제 해결 참고). 마지막 화면에 "Disable path length limit"가 보이면 눌러 두세요.</p>
+      <p class="ok">✓ 성공: 시작 메뉴에서 PowerShell을 새로 열고 아래를 치면 <code>Python 3.1x.x</code>가 나와요(예: 3.15.1).</p>
+      <div class="codebox"><pre class="term cmd">python --version</pre></div></li>
+    <li><label class="gchk"><input type="checkbox" data-g="2">완료</label><h4>VS Code 설치</h4>
+      <p><a href="https://code.visualstudio.com/">code.visualstudio.com</a> → Download for Windows. 설치 중 "추가 작업 선택" 화면에서 아래 네 개를 체크하면 편해요.</p>
+      <ul><li><b>Add "Open with Code" action to Windows Explorer file context menu</b> · 파일 우클릭으로 열기</li><li><b>… directory context menu</b> · 폴더 우클릭 → Code로 열기</li><li><b>Register Code as an editor for supported file types</b></li><li><b>Add to PATH</b> · 터미널에서 <code>code .</code>로 열기 (기본 체크)</li></ul></li>
+    <li><label class="gchk"><input type="checkbox" data-g="3">완료</label><h4>VS Code 확장 설치</h4>
+      <p>VS Code 왼쪽 세로줄의 네모 4개 아이콘(확장, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd>)에서 검색해 설치해요.</p>
+      <ul><li><b>Python</b> (게시자 Microsoft) · 필수. Pylance, Python Debugger가 같이 깔려요.</li><li><b>Jupyter</b> (Microsoft) · 실습 파일 Lv2.streamlit.ipynb를 VS Code에서 열 때.</li><li><b>Korean Language Pack</b> · 메뉴를 한국어로 보고 싶으면. 설치 후 재시작. 아래 설명은 한국어 메뉴 기준에 영어를 괄호로 같이 적었어요.</li></ul></li>
+  </ol>
+
+  <div class="gsec">2부 · 프로젝트 만들기 (프로젝트마다 한 번)</div>
+  <ol class="guide" style="--s:3">
+    <li><label class="gchk"><input type="checkbox" data-g="4">완료</label><h4>프로젝트 폴더 만들고 VS Code로 열기</h4>
+      <p>파일 탐색기에서 폴더를 만들어요. <b>경로에 한글과 공백이 없는 곳</b>이 덜 꼬여요. 예: <code>C:\dev\streamlit_project</code></p>
+      <p>VS Code → 파일(File) → 폴더 열기(Open Folder…) → 그 폴더 선택. "이 폴더에 있는 파일의 작성자를 신뢰합니까?"가 뜨면 <b>예, 작성자를 신뢰합니다</b>.</p>
+      <p class="ok">✓ 성공: 왼쪽 탐색기(Explorer) 맨 위에 STREAMLIT_PROJECT가 보여요.</p></li>
+    <li><label class="gchk"><input type="checkbox" data-g="5">완료</label><h4>터미널 열기</h4>
+      <p><kbd>Ctrl</kbd>+<kbd>`</kbd> (숫자 1 왼쪽 키), 또는 보기(View) → 터미널(Terminal). 화면 아래에 터미널이 열려요. 오른쪽 위 드롭다운에 <b>powershell</b>이라고 보이면 OK.</p>
+      <p class="ok">✓ 성공: <code>PS C:\dev\streamlit_project&gt;</code>처럼 <b>내 프로젝트 폴더 경로</b>가 보여요. 다른 경로면 4단계 폴더 열기를 다시.</p></li>
+    <li><label class="gchk"><input type="checkbox" data-g="6">완료</label><h4>가상환경 만들기</h4>
+      <div class="codebox"><pre class="term cmd">python -m venv .venv</pre></div>
+      <p>10초쯤 걸려요. 오른쪽 아래에 "새 환경이 만들어졌습니다. 작업 영역에 선택할까요?" 알림이 뜨면 <b>예(Yes)</b>.</p>
+      <p class="ok">✓ 성공: 왼쪽 탐색기에 <code>.venv</code> 폴더가 생겨요.</p></li>
+    <li><label class="gchk"><input type="checkbox" data-g="7">완료</label><h4>가상환경 켜기</h4>
+      <div class="codebox"><pre class="term cmd">.\.venv\Scripts\Activate.ps1</pre></div>
+      <p class="ok">✓ 성공: 줄 맨 앞에 <code>(.venv)</code>가 붙어요. <code>(.venv) PS C:\dev\streamlit_project&gt;</code></p>
+      <p>빨간 글씨로 <b>"이 시스템에서 스크립트를 실행할 수 없으므로…"</b>가 나오면 Windows가 스크립트 실행을 막아 둔 거예요. 아래를 <b>한 번만</b> 실행하고 <code>Y</code> 엔터, 그다음 위 명령을 다시.</p>
+      <div class="codebox"><pre class="term cmd">Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned</pre></div></li>
+    <li><label class="gchk"><input type="checkbox" data-g="8">완료</label><h4>VS Code에 "이 프로젝트는 .venv의 Python을 써" 알려주기</h4>
+      <p><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> → <b>Python: Select Interpreter</b> 입력 → <b>이름에 <code>('.venv': venv)</code>가 붙은 항목</b>을 선택. 앞의 숫자는 내가 깐 버전이라 3.15든 3.13이든 상관없어요. 예: <code>Python 3.15.x ('.venv': venv) .\.venv\Scripts\python.exe</code> 6단계에서 "예"를 눌렀다면 이미 돼 있어요.</p>
+      <p><b>클릭해도 아무 일도 안 일어난 것처럼 보이는 게 정상이에요.</b> 창이 뜨거나 메시지가 나오지 않고, 이미 열려 있던 터미널도 그대로예요. 확인하려면 터미널 오른쪽 위 휴지통 아이콘으로 지금 터미널을 닫고 <kbd>Ctrl</kbd>+<kbd>`</kbd>로 새로 열어 보세요. 줄 앞에 <code>(.venv)</code>가 자동으로 붙으면 성공.</p><p>이걸 해 두면 다음부터 <b>새 터미널을 열 때 자동으로 (.venv)가 켜지고</b>, 코드의 <code>import streamlit</code> 밑 노란·빨간 줄도 사라져요.</p>
+      <p class="ok">✓ 성공: VS Code 오른쪽 아래 상태 표시줄에 <code>3.15.x ('.venv': venv)</code>처럼 <b>'.venv'</b>가 들어간 글자가 보여요. 숫자는 버전마다 달라요.</p><p class="small mute">목록에 '.venv'가 아예 없으면: 6단계가 안 됐거나 다른 폴더를 열어 둔 거예요. 왼쪽 탐색기에 <code>.venv</code> 폴더가 있는지 확인하고, 있으면 <b>Enter interpreter path… → Find…</b>로 <code>.venv\Scripts\python.exe</code>를 직접 고르세요. 이 단계는 편의 기능이라, 7단계에서 <code>(.venv)</code>가 켜져 있으면 건너뛰어도 설치와 실행엔 문제없어요.</p></li>
+    <li><label class="gchk"><input type="checkbox" data-g="9">완료</label><h4>라이브러리 설치</h4>
+      <p><b>(.venv)가 켜진 상태인지 먼저 확인!</b> 안 켜져 있으면 컴퓨터 전체 Python에 깔려서 나중에 헷갈려요.</p>
+      <div class="codebox"><pre class="term cmd">python -m pip install --upgrade pip
+python -m pip install streamlit pandas matplotlib statsmodels</pre></div>
+      <p>1~3분. 마지막 줄이 <code>Successfully installed …</code>이면 끝. 노란 WARNING은 무시해도 돼요.</p>
+      <table class="small"><tbody><tr><td><code>streamlit</code></td><td>웹앱</td></tr><tr><td><code>pandas</code></td><td>데이터 불러오기, 전처리</td></tr><tr><td><code>matplotlib</code></td><td>시각화</td></tr><tr><td><code>statsmodels</code></td><td>통계 모델, ARIMA 시계열 예측</td></tr></tbody></table></li>
+    <li><label class="gchk"><input type="checkbox" data-g="10">완료</label><h4>파일 세 개 준비</h4>
+      <p>왼쪽 탐색기에서 폴더 이름 옆 <b>새 파일</b> 아이콘으로 <code>app.py</code>, <code>requirements.txt</code>를 만들고, 받은 <code>AirPassengers.csv</code>는 파일 탐색기에서 VS Code 탐색기로 끌어다 놓아요.</p>
+      <pre class="tree">streamlit_project/
+├── .venv/             ← 가상환경 (손대지 않기)
+├── app.py             ← 웹앱 코드
+├── AirPassengers.csv  ← 실습 데이터
+└── requirements.txt   ← 필요한 라이브러리 목록</pre>
+      <p style="margin-top:10px">requirements.txt에는 이 네 줄을 그대로 쓰고 저장. 나중에 다른 컴퓨터나 배포 서버에서 <code>python -m pip install -r requirements.txt</code> 한 줄로 똑같이 설치할 수 있어요.</p>
+      <div class="codebox"><pre class="term cmd">streamlit
+pandas
+matplotlib
+statsmodels</pre></div>
+      <p class="small mute">PowerShell에서 <code>pip freeze &gt; requirements.txt</code>로 만들면 Windows PowerShell 5에선 파일이 UTF-16으로 저장돼 다른 도구가 못 읽는 경우가 있어서, 손으로 쓰는 쪽을 권해요.</p></li>
+  </ol>
+
+  <div class="gsec">3부 · 실행 확인</div>
+  <ol class="guide" style="--s:10">
+    <li><label class="gchk"><input type="checkbox" data-g="11">완료</label><h4>설치 확인: 데모 앱</h4>
+      <div class="codebox"><pre class="term cmd">streamlit --version
+streamlit hello</pre></div>
+      <p>처음 실행하면 터미널에 <b>"Email:"</b>을 물어요. 그냥 <kbd>Enter</kbd>. Windows 방화벽 창이 뜨면 <b>개인 네트워크만 허용</b>해도 되고, 취소해도 내 컴퓨터에서 보는 건 문제없어요.</p>
+      <p class="ok">✓ 성공: 브라우저가 열리며 "Welcome to Streamlit!" 데모가 나와요. 확인했으면 터미널 클릭 → <kbd>Ctrl</kbd>+<kbd>C</kbd>로 끄기.</p></li>
+    <li><label class="gchk"><input type="checkbox" data-g="12">완료</label><h4>내 app.py 실행</h4>
+      <p>app.py에 아래 "첫 웹앱" 코드를 붙여넣고 <kbd>Ctrl</kbd>+<kbd>S</kbd>로 저장한 뒤, <b>화면 아래쪽 터미널</b>에 입력하고 <kbd>Enter</kbd>. 위쪽 app.py 편집창에 쓰는 게 아니에요. 정리하면 <b>위쪽 = Python 코드(app.py)</b>, <b>아래쪽 = 명령어(터미널)</b>.</p>
+      <div class="codebox"><pre class="term cmd">streamlit run app.py</pre></div>
+      <p class="ok">✓ 성공: 브라우저에 <code>http://localhost:8501</code>이 열리고 "My First Streamlit App"이 보여요. 안 열리면 주소를 직접 입력.</p>
+      <p>편하게 쓰려면: 브라우저 오른쪽 위 <code>⋮</code> → Settings → <b>Run on save</b> 켜기. 그리고 VS Code 파일(File) → <b>자동 저장(Auto Save)</b>도 켜 두면 고치는 즉시 화면이 바뀌어요. 탭 이름 옆에 ●가 있으면 아직 저장 안 된 거예요.</p></li>
+    <li><label class="gchk"><input type="checkbox" data-g="13">완료</label><h4>(선택) 노트북 파일 Lv2.streamlit.ipynb 열기</h4>
+      <p>.ipynb를 열면 오른쪽 위 <b>커널 선택(Select Kernel)</b> → Python 환경 → <code>.venv</code>. "ipykernel 패키지가 필요합니다"가 뜨면 설치(Install)를 누르면 돼요. 참고로 <code>st.</code> 코드는 노트북에서 돌려도 웹 화면이 안 나와요. 웹앱은 꼭 <code>.py</code> 파일 + <code>streamlit run</code>.</p></li>
+  </ol>
+
+  <div class="readout" style="margin-top:18px"><b>다음 날 다시 할 때는 세 단계만:</b> VS Code로 프로젝트 폴더 열기 → 새 터미널(<kbd>Ctrl</kbd>+<kbd>`</kbd>)에 <code>(.venv)</code>가 붙었는지 확인(없으면 7단계 명령) → <code>streamlit run app.py</code>. 설치는 다시 안 해요.</div>
+
+  <h3 style="margin-top:30px">막혔을 때: 에러 메시지로 찾기</h3>
+  <div class="faq" id="faq">
+    <details><summary>'python'은(는) 내부 또는 외부 명령… / python 용어가 인식되지 않습니다 / Microsoft Store가 열림</summary><p>1단계에서 PATH 체크가 빠졌어요. Python 설치 파일을 다시 실행 → <b>Modify</b> → 다음 → "Add Python to environment variables" 체크 → Install. 또 Windows 설정 → 앱 → 고급 앱 설정 → <b>앱 실행 별칭</b>에서 <code>python.exe</code>, <code>python3.exe</code>(앱 설치 관리자) 두 개를 끄세요. 그다음 <b>VS Code를 완전히 껐다 켜야</b> 반영돼요. 급하면 <code>python</code> 대신 <code>py</code>로 써도 돼요: <code>py -m venv .venv</code></p></details>
+    <details><summary>이 시스템에서 스크립트를 실행할 수 없으므로 Activate.ps1 파일을 로드할 수 없습니다</summary><p>7단계의 <code>Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned</code>를 한 번 실행하고 <code>Y</code>. 내 계정에서만, 내가 만든 스크립트는 실행하도록 허용하는 설정이에요.</p></details>
+    <details><summary>'streamlit' 용어가 cmdlet, 함수… 이름으로 인식되지 않습니다</summary><p>가상환경이 안 켜졌거나, 거기에 안 깔렸어요. 줄 앞에 <code>(.venv)</code>가 있는지 보고, 없으면 <code>.\.venv\Scripts\Activate.ps1</code>. 그래도 안 되면 <code>python -m streamlit run app.py</code>로 실행해도 똑같아요.</p></details>
+    <details><summary>ModuleNotFoundError: No module named 'streamlit' (또는 pandas, statsmodels)</summary><p>지금 실행하는 Python과 라이브러리를 깐 Python이 달라요. 아래를 쳐서 경로가 <code>…\streamlit_project\.venv\Scripts\python.exe</code>인지 확인하고, 아니면 가상환경을 켠 뒤 9단계를 다시.</p><div class="codebox"><pre class="term cmd">python -c "import sys; print(sys.executable)"</pre></div></details>
+    <details><summary>코드의 import 아래 노란/빨간 물결선, "Import could not be resolved"</summary><p>실행은 되는데 VS Code가 다른 Python을 보고 있는 상태예요. 8단계 <b>Python: Select Interpreter</b>에서 .venv를 고르세요.</p></details>
+    <details><summary>Port 8501 is already in use / 브라우저가 이상한 예전 화면을 보여줌</summary><p>예전에 켠 서버가 다른 터미널에서 아직 돌고 있어요. 터미널 패널 오른쪽의 터미널 목록에서 예전 것을 휴지통으로 닫거나 <kbd>Ctrl</kbd>+<kbd>C</kbd>. 아니면 다른 포트로: <code>streamlit run app.py --server.port 8502</code></p></details>
+    <details><summary>코드를 고쳤는데 화면이 안 바뀜</summary><p>저장 안 했을 가능성 1순위(탭 이름 옆 ●). <kbd>Ctrl</kbd>+<kbd>S</kbd> 후 브라우저 오른쪽 위에 뜨는 <b>Rerun</b>을 누르거나 <kbd>R</kbd> 키. Run on save를 켜면 자동.</p></details>
+    <details><summary>UnicodeDecodeError: 'utf-8' codec can't decode… (한글 CSV)</summary><p>엑셀에서 저장한 한글 CSV는 보통 cp949예요. <code>pd.read_csv(uploaded_file, encoding="cp949")</code>로 읽어 보세요. 반대로 내보낼 땐 <code>encoding="utf-8-sig"</code>가 엑셀에서 안 깨져요.</p></details>
+    <details><summary>pip install이 오래 걸리거나 statsmodels 설치 중 빨간 에러</summary><p>아주 새 Python에서 어떤 라이브러리가 아직 미리 빌드된 파일(wheel)을 안 냈을 때 생겨요. 이럴 땐 3.13을 추가로 깔고(여러 버전 공존 가능) <code>.venv</code> 폴더를 지운 뒤 <code>py -3.13 -m venv .venv</code>로 다시 만들고 7단계부터. 회사·학교 네트워크라면 와이파이를 바꿔 보는 것도 방법.</p></details>
+  </div>
+
+  <h3 style="margin-top:30px">첫 웹앱</h3>
+  <div class="half">
+    <div>
+      <div class="codebox"><pre class="py">import streamlit as st
+
+st.title("My First Streamlit App")
+st.header("데이터 분석 웹앱")
+st.write("안녕하세요. Streamlit입니다.")
+st.write("Python으로 웹앱을 구현합니다.")</pre></div>
+<pre class="term" style="margin-top:10px"><b>&gt;</b> streamlit run app.py
+
+  You can now view your Streamlit app in your browser.
+  Local URL: <b>http://localhost:8501</b></pre>
+    </div>
+    <div>
+      <div class="panel scroll">
+        <table>
+          <thead><tr><th>구분</th><th>일반 Python</th><th>Streamlit</th></tr></thead>
+          <tbody>
+            <tr><td>실행 명령</td><td><code>python app.py</code></td><td><code>streamlit run app.py</code></td></tr>
+            <tr><td>결과 출력</td><td>터미널</td><td>웹 브라우저</td></tr>
+            <tr><td>실행 방식</td><td>끝까지 실행하면 종료</td><td><b>웹 서버가 계속 켜져 있음</b></td></tr>
+            <tr><td>사용자 입력</td><td><code>input()</code></td><td>버튼, 슬라이더, 입력창</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="half" style="margin-top:18px">
+    <div class="card"><b>끄기: 터미널 클릭 → Ctrl + C</b>서버가 계속 돌고 있어서 그냥 두면 안 꺼져요. VS Code 아래 터미널 안을 한 번 클릭하고 <code>Ctrl + C</code>. 다시 켜려면 <code>streamlit run app.py</code>.</div>
+    <div class="card"><b>Auto rerun 켜두기</b>브라우저 오른쪽 위 Deploy 옆 <code>⋮</code> → Settings의 <b>Run on save</b>(슬라이드 표기: Auto rerun) 토글. 이후 VS Code에서 <code>Ctrl + S</code>만 하면 화면이 자동으로 바뀌어서 F5를 누를 필요가 없어요.</div>
+  </div>
+  <p class="small mute" style="margin-top:10px"><code>streamlit</code> 명령을 못 찾는다고 나오면 가상환경이 안 켜진 경우가 많아요. 그때는 <code>python -m streamlit run app.py</code>로 실행해도 똑같아요.</p>
+</div></section>
+
+<style>
+.picker{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
+.picker button{min-height:40px;padding:8px 12px;font-family:ui-monospace,monospace;font-size:13.5px}
+.mock{border:1.5px solid var(--line);background:var(--app);color:var(--appink);padding:18px;min-height:250px}
+.mock .t1{font-size:30px;font-weight:800;line-height:1.15;margin:0 0 6px}
+.mock .t2{font-size:23px;font-weight:700;margin:0 0 6px}
+.mock .t3{font-size:18px;font-weight:700;margin:0 0 6px}
+.df{border:1px solid color-mix(in srgb,var(--appink) 20%,transparent);font-size:14px;margin:6px 0}
+.df th,.df td{border-bottom:1px solid color-mix(in srgb,var(--appink) 12%,transparent);padding:5px 10px}
+.df th{color:color-mix(in srgb,var(--appink) 65%,transparent);font-weight:500}
+.df td.n,.df th.n{text-align:right}
+.metric{display:inline-block;margin:4px 28px 4px 0}.metric small{display:block;font-size:14px}.metric b{font-size:34px;font-weight:500;line-height:1.2}
+.metric em{display:inline-block;font-style:normal;font-size:13px;color:#09ab3b;background:color-mix(in srgb,#09ab3b 14%,transparent);padding:1px 8px;border-radius:999px}
+</style>
+<section class="band" id="comp"><div class="wrap">
+  <h2>컴포넌트: <code style="font-size:.8em">st.함수()</code> 한 줄이 화면 블록 하나</h2>
+  <p><b>컴포넌트(Component)</b>는 웹 화면을 이루는 UI 요소 하나하나예요. Streamlit에선 함수 한 번 호출 = 화면에 블록 하나. 코드에 쓴 순서대로 위에서 아래로 쌓여요. 함수를 눌러 보세요.</p>
+  <div class="picker" id="compPick"></div>
+  <div class="half">
+    <div><div class="codebox"><pre class="py" id="compCode"></pre></div><p id="compDesc" style="margin-top:10px"></p></div>
+    <div class="mock" id="compOut" aria-live="polite"></div>
+  </div>
+  <h3>헷갈리는 쌍 정리</h3>
+  <div class="cards">
+    <div class="card"><b>dataframe vs table</b><code>st.dataframe()</code>은 정렬, 스크롤, 열 너비 조절이 되는 인터랙티브 표. <code>st.table()</code>은 그대로 찍히는 정적 표. 행이 많으면 dataframe.</div>
+    <div class="card"><b>write vs markdown</b><code>st.write()</code>는 문자열, 숫자, DataFrame, 그래프까지 뭐든 받아서 알아서 보여주는 만능 출력. <code>st.markdown()</code>은 Markdown 문법을 쓰고 싶을 때.</div>
+    <div class="card"><b>line_chart vs pyplot</b><code>st.line_chart()</code>는 DataFrame만 주면 바로 그려주는 간편 차트(인덱스가 x축). <code>st.pyplot(fig)</code>은 Matplotlib으로 직접 그린 그림을 그대로 띄워요. 예측 구간 음영처럼 세밀하게 그릴 땐 pyplot.</div>
+  </div>
+  <h3>슬라이드 16 실습: 월별 매출 분석</h3>
+  <div class="half">
+    <div class="codebox"><pre class="py">import streamlit as st
+import pandas as pd
+
+df = pd.DataFrame({
+    "month": ["Jan", "Feb", "Mar", "Apr"],
+    "sales": [120, 135, 128, 150]
+})
+
+st.title("월별 매출 분석")
+st.metric("총 매출액", df["sales"].sum())
+st.dataframe(df)
+st.line_chart(df.set_index("month"))</pre></div>
+    <div class="mock" id="salesOut"></div>
+  </div>
+  <p class="small mute" style="margin-top:8px"><code>df.set_index("month")</code>를 하는 이유: <code>st.line_chart</code>는 <b>인덱스를 x축</b>, 나머지 열을 선으로 그려요. 인덱스를 month로 바꿔야 x축에 Jan~Apr가 나와요. (실제 Streamlit은 문자열 x축을 알파벳순으로 정렬할 수 있어요. 순서가 중요하면 날짜형 인덱스를 쓰세요.)</p>
+</div></section>
+
+<style>
+.wgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,2.5vw,32px);align-items:start}
+@media(max-width:820px){.wgrid{grid-template-columns:minmax(0,1fr)}}
+.wrow{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid color-mix(in srgb,var(--appink) 12%,transparent)}
+.wrow code{background:none;padding:0;font-weight:700;font-size:13px}
+.wrow small{display:block;font-size:12.5px;opacity:.7}
+.mock input[type=text],.mock input[type=number],.mock select,.mock input[type=date]{font:16px inherit;font-family:inherit;width:100%;min-height:40px;padding:6px 10px;border-radius:8px;border:1px solid color-mix(in srgb,var(--appink) 25%,transparent);background:var(--appside);color:var(--appink)}
+.mock input[type=range]{width:100%;accent-color:var(--st)}
+.mock label{font-size:14px}
+.mock .radio{display:flex;gap:14px;flex-wrap:wrap}.mock .radio label{display:flex;align-items:center;gap:4px;min-height:36px}
+.mock input[type=checkbox],.mock input[type=radio]{accent-color:var(--st);width:18px;height:18px}
+.stbtn{border-radius:8px;border:1px solid color-mix(in srgb,var(--appink) 25%,transparent);background:var(--app);color:var(--appink);font-weight:500}
+.stbtn:hover{border-color:var(--st);color:var(--st);background:var(--app)}
+.vars{font:13.5px/1.7 ui-monospace,monospace;background:#141413;color:#ecece6;padding:12px 14px;border:1.5px solid var(--line)}
+.vars .v{color:#ffe600}.vars .c{color:#9a9a92}
+.alert{padding:10px 14px;border-radius:8px;margin:8px 0;font-size:15px}
+.alert.ok{background:color-mix(in srgb,#21c354 16%,transparent);color:light-dark(#177233,#5ce488)}
+.alert.info{background:color-mix(in srgb,#1c83e1 14%,transparent);color:light-dark(#004280,#8fc8ff)}
+.alert.err{background:color-mix(in srgb,#ff2b2b 14%,transparent);color:light-dark(#7d1a1a,#ff8c8c)}
+.alert.warn{background:color-mix(in srgb,#ffbd45 22%,transparent);color:light-dark(#6b4b00,#ffd16a)}
+.drop{display:flex;align-items:center;gap:10px;border-radius:8px;background:var(--appside);padding:10px}
+.drop span{flex:1;font-size:13px;opacity:.8}
+</style>
+<section class="band" id="widget"><div class="wrap">
+  <h2>위젯은 사용자가 고른 값을 Python 변수로 돌려준다</h2>
+  <p><b>위젯(Widget)</b>은 사용자가 값을 입력·선택하거나 기능을 실행하게 하는 인터랙티브 UI 요소예요. 핵심은 <span class="hl">위젯 함수의 반환값 = 지금 화면에 들어가 있는 값</span>이라는 것. 그 값을 그대로 분석이나 모델의 입력값, 설정값으로 써요. 아래 위젯을 바꾸면 오른쪽 변수가 같이 바뀌어요.</p>
+  <div class="wgrid">
+    <div class="mock" id="wMock">
+      <div class="wrow"><div><code>st.text_input()</code><small>문자열 입력</small></div><input type="text" id="w_name" value="홍길동" aria-label="이름"></div>
+      <div class="wrow"><div><code>st.number_input()</code><small>숫자 입력</small></div><input type="number" id="w_num" value="100" aria-label="숫자"></div>
+      <div class="wrow"><div><code>st.selectbox()</code><small>목록에서 하나</small></div><select id="w_period" aria-label="예측 기간"><option>1</option><option selected>3</option><option>6</option><option>12</option></select></div>
+      <div class="wrow"><div><code>st.slider()</code><small>범위 안에서 선택</small></div><input type="range" id="w_slider" min="0" max="100" value="50" aria-label="슬라이더"></div>
+      <div class="wrow"><div><code>st.radio()</code><small>여러 개 중 하나</small></div><div class="radio" role="radiogroup" aria-label="라디오"><label><input type="radio" name="w_r" id="w_rA" value="A" checked>A</label><label><input type="radio" name="w_r" id="w_rB" value="B">B</label><label><input type="radio" name="w_r" id="w_rC" value="C">C</label></div></div>
+      <div class="wrow"><div><code>st.checkbox()</code><small>켜고 끄기</small></div><label style="display:flex;gap:8px;align-items:center;min-height:36px"><input type="checkbox" id="w_chk" checked>그래프 표시</label></div>
+      <div class="wrow"><div><code>st.file_uploader()</code><small>파일 업로드</small></div><div class="drop"><span id="w_fileTxt">파일 없음</span><button class="stbtn" id="w_file">Browse files</button></div></div>
+      <div class="wrow"><div><code>st.button()</code><small>기능 실행</small></div><button class="stbtn" id="w_btn" style="width:100%">예측 실행</button></div>
+    </div>
+    <div>
+      <div class="vars" id="wVars" aria-live="polite"></div>
+      <div class="readout"><b>st.button()은 함정이 있어요.</b> 클릭한 <b>바로 그 한 번의 재실행</b>에서만 <code>True</code>, 그다음 재실행에선 다시 <code>False</code>. "예측 실행"을 누른 뒤 위의 슬라이더를 건드려 보세요. 결과가 사라져요. 그래서 결과를 붙잡아 두려면 <code>st.session_state</code>가 필요해요(아래 섹션).</div>
+    </div>
+  </div>
+  <h3>슬라이드 19 실습: 사용자 입력을 변수로 전달</h3>
+  <div class="half">
+    <div class="codebox"><pre class="py">import streamlit as st
+
+st.title("사용자 입력 실습")
+
+name = st.text_input("이름을 입력하세요")
+period = st.selectbox(
+    "예측 기간을 선택하세요",
+    [1, 3, 6, 12]
+)
+
+if st.button("확인"):
+    st.write(f"{name}님, 안녕하세요.")
+    st.write(f"예측 기간: {period}개월")</pre></div>
+    <div class="mock" id="s19">
+      <div class="t1">사용자 입력 실습</div>
+      <label for="s19n">이름을 입력하세요</label><input type="text" id="s19n" value="">
+      <div style="height:10px"></div>
+      <label for="s19p">예측 기간을 선택하세요</label><select id="s19p"><option>1</option><option>3</option><option>6</option><option>12</option></select>
+      <div style="height:12px"></div>
+      <button class="stbtn" id="s19b">확인</button>
+      <div id="s19o" style="margin-top:10px"></div>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.flow{display:grid;gap:0;max-width:560px}
+.flow div{border:1.5px solid var(--line);padding:10px 14px;background:var(--bg);text-align:center}
+.flow div b{display:block}.flow div small{color:var(--mute)}
+.flow i{display:block;text-align:center;font-style:normal;font-weight:800;line-height:1.6}
+.flow div.y{background:var(--y);color:var(--yi);border-color:#111}.flow div.y small{color:#333}
+.prog{height:10px;background:var(--con);border-radius:999px;overflow:hidden;margin:8px 0}
+.prog i{display:block;height:100%;width:0;background:var(--st)}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+@media(max-width:600px){.cmp{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="rerun"><div class="wrap">
+  <h2>Rerun: 값이 바뀌면 처음부터 다시. 그래서 상태와 캐시가 필요하다</h2>
+  <div class="two">
+    <div>
+      <p><b>Rerun(스크립트 재실행)</b>: 위젯 값을 바꾸거나 버튼을 누르면 Streamlit은 <b>app.py 전체를 맨 위부터 다시 실행</b>해요. Streamlit 작동 방식에서 제일 중요한 개념이에요.</p>
+      <p>좋은 점: 코드가 단순해요. "슬라이더 바뀌면 이 함수 호출" 같은 이벤트 코드를 안 써도, 그냥 위에서 아래로 쓰면 돼요.</p>
+      <p>대가가 두 개 있어요.</p>
+      <ol style="padding-left:20px">
+        <li><b>변수가 매번 초기화돼요.</b> <code>count = 0</code>은 재실행마다 다시 0. → <code>st.session_state</code></li>
+        <li><b>무거운 계산도 매번 다시 해요.</b> CSV 읽기, 모델 학습이 슬라이더 움직일 때마다 반복. → <code>@st.cache_data</code>, <code>@st.cache_resource</code></li>
+      </ol>
+    </div>
+    <div class="flow" aria-label="Rerun 흐름">
+      <div><b>최초 웹앱 실행</b><small>app.py를 위에서 아래로 실행</small></div><i>↓</i>
+      <div><b>웹 화면 표시</b><small>슬라이더 기본값: 3개월</small></div><i>↓</i>
+      <div><b>사용자가 위젯 값 변경</b><small>3개월 → 6개월</small></div><i>↓</i>
+      <div class="y"><b>app.py 전체 재실행 (Rerun)</b><small>바뀐 위젯 값으로 Python 코드 실행</small></div><i>↓</i>
+      <div><b>바뀐 결과를 웹 화면에 표시</b><small>그리고 다시 입력을 기다림</small></div>
+    </div>
+  </div>
+
+  <h3 style="margin-top:32px">Session State: 재실행을 건너서 살아남는 사용자별 저장소</h3>
+  <p><code>st.session_state</code>는 딕셔너리처럼 쓰는 저장 공간이에요. 재실행돼도 지워지지 않고, 브라우저 탭(사용자 세션)마다 따로 있어요.</p>
+  <div class="half">
+    <div class="cmp">
+      <div class="codebox"><pre class="py">count = 0
+
+if st.button("+1"):
+    count += 1
+
+st.write(count)</pre></div>
+      <div class="codebox"><pre class="py">if "count" not in st.session_state:
+    st.session_state["count"] = 0
+
+if st.button("+1"):
+    st.session_state["count"] += 1
+
+st.write(st.session_state["count"])</pre></div>
+    </div>
+    <div class="mock">
+      <div class="cmp">
+        <div><div class="t3">일반 변수</div><div class="metric"><small>count</small><b id="ssA">0</b></div></div>
+        <div><div class="t3">session_state</div><div class="metric"><small>st.session_state["count"]</small><b id="ssB">0</b></div></div>
+      </div>
+      <div class="ctrl"><button class="stbtn" id="ssPlus">+1</button><button class="stbtn" id="ssOther">다른 위젯 건드리기 (재실행)</button></div>
+      <p class="small" id="ssTxt" style="margin:0">+1을 여러 번 눌러 보세요. 왼쪽은 1에서 멈춰요.</p>
+    </div>
+  </div>
+
+  <h3 style="margin-top:32px">Caching: 같은 입력이면 계산을 다시 하지 않는다</h3>
+  <p>함수 위에 데코레이터를 붙이면 Streamlit이 <b>입력값 → 결과</b>를 기억해 뒀다가 같은 입력이 오면 결과만 꺼내 줘요.</p>
+  <div class="half">
+    <div>
+      <div class="codebox"><pre class="py">@st.cache_data            # 데이터, DataFrame, 계산 결과
+def load_data(file_bytes):
+    return pd.read_csv(io.BytesIO(file_bytes))
+
+@st.cache_resource        # 모델 객체, DB 연결처럼 공유할 자원
+def load_model():
+    return joblib.load("model.pkl")</pre></div>
+      <p class="small mute" style="margin-top:8px"><code>cache_data</code>는 결과를 <b>복사</b>해서 돌려줘서 안전하고, <code>cache_resource</code>는 <b>같은 객체 하나</b>를 모두가 같이 써요. 헷갈리면 "데이터면 cache_data".</p>
+    </div>
+    <div class="mock">
+      <label style="display:flex;gap:8px;align-items:center;min-height:40px"><input type="checkbox" id="caOn"><b>@st.cache_data 붙이기</b></label>
+      <label for="caP">ARIMA p 값 (바꾸면 재실행)</label>
+      <select id="caP"><option>0</option><option>1</option><option selected>2</option><option>3</option></select>
+      <div class="ctrl"><button class="stbtn" id="caRe">같은 값으로 재실행 (다른 위젯 건드리기)</button></div>
+      <div class="prog"><i id="caBar"></i></div>
+      <div id="caTxt" class="small">모델 학습 함수가 매번 1.5초 걸린다고 해 볼게요.</div>
+      <div id="caLog" class="small mute" style="margin-top:6px"></div>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.lay{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(16px,2.5vw,32px);align-items:start}
+@media(max-width:820px){.lay{grid-template-columns:minmax(0,1fr)}}
+.dash{display:grid;grid-template-columns:150px minmax(0,1fr);border:1.5px solid var(--line);background:var(--app);color:var(--appink);min-height:330px;font-size:14px}
+@media(max-width:520px){.dash{grid-template-columns:minmax(0,1fr)}}
+.dash aside{background:var(--appside);padding:12px}
+.dash main{padding:14px}
+[data-k]{transition:outline-color .1s,background .1s;outline:2px dashed transparent;outline-offset:2px;cursor:pointer}
+[data-k].lit{outline-color:var(--st)}
+#layCode .ln{display:block;padding:0 8px;cursor:pointer}
+#layCode .ln.lit{background:#ffe600;color:#111}#layCode .ln.lit span{color:#111}
+.tabs{display:flex;gap:16px;border-bottom:1px solid color-mix(in srgb,var(--appink) 18%,transparent);margin:10px 0 8px}
+.tabs button{border:0;border-radius:0;background:none;color:var(--appink);padding:6px 0;min-height:36px;font-weight:500;font-size:14px;border-bottom:2px solid transparent}
+.tabs button.on{color:var(--st);border-bottom-color:var(--st)}
+.dash details{border:1px solid color-mix(in srgb,var(--appink) 18%,transparent);border-radius:8px;padding:6px 10px;margin-top:10px}
+.dash summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
+.dash .metric b{font-size:24px}
+</style>
+<section class="band" id="layout"><div class="wrap">
+  <h2>레이아웃: 위에서 아래로 쌓이던 블록을 좌우, 탭, 접기로 배치한다</h2>
+  <p><b>레이아웃(Layout)</b>은 제목, 입력, 표, 그래프 같은 컴포넌트를 화면에 배치하는 구조예요. 오른쪽 대시보드의 영역에 마우스를 올리거나 눌러 보면 그걸 만든 코드 줄이 노랗게 표시돼요. 코드 줄을 눌러도 돼요.</p>
+  <div class="panel scroll" style="margin-bottom:16px">
+    <table>
+      <thead><tr><th>함수</th><th>주요 기능</th><th>쓰는 법</th></tr></thead>
+      <tbody>
+        <tr><td><code>st.sidebar</code></td><td>화면 왼쪽에 별도 입력 영역</td><td><code>st.sidebar.selectbox(...)</code>처럼 앞에 붙이기</td></tr>
+        <tr><td><code>st.columns()</code></td><td>화면을 여러 열로 분할</td><td><code>col1, col2 = st.columns(2)</code>, 비율도 가능 <code>st.columns([2, 1])</code></td></tr>
+        <tr><td><code>st.tabs()</code></td><td>탭으로 화면 구성</td><td><code>with tab1:</code> 블록 안에 쓴 건 그 탭에</td></tr>
+        <tr><td><code>st.expander()</code></td><td>펼치고 접는 영역</td><td>긴 설명, 원본 데이터 숨기기</td></tr>
+        <tr><td><code>st.container()</code></td><td>여러 컴포넌트를 한 영역으로 묶기</td><td><code>with st.container():</code></td></tr>
+        <tr><td><code>st.set_page_config()</code></td><td>페이지 제목, 화면 너비 설정</td><td><b>맨 처음</b> st 명령으로 한 번만</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="lay">
+    <pre class="py" id="layCode" aria-label="대시보드 레이아웃 코드"></pre>
+    <div>
+      <div class="dash" data-k="cfg">
+        <aside data-k="sb"><div style="font-size:13px;margin-bottom:4px">예측 기간</div><select id="laySel" style="font:15px inherit;width:100%;min-height:36px;border-radius:8px;background:var(--app);color:var(--appink);border:1px solid color-mix(in srgb,var(--appink) 25%,transparent)"><option>1</option><option>3</option><option>6</option><option>12</option></select></aside>
+        <main>
+          <div class="t2" style="font-size:22px;font-weight:700" data-k="title">데이터 분석 대시보드</div>
+          <div data-k="cols" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+            <div class="metric"><small>방문자 수</small><b>10000</b></div><div class="metric"><small>구매 고객 수</small><b>900</b></div><div class="metric"><small>구매 전환율</small><b>9%</b></div>
+          </div>
+          <div data-k="tabs"><div class="tabs" role="tablist"><button class="on" data-tab="0" role="tab">데이터</button><button data-tab="1" role="tab">분석 결과</button></div><div id="tabBody">원본 데이터 표시 영역</div></div>
+          <details data-k="exp"><summary>상세 설명</summary><div style="padding:6px 0">분석 방법 및 모델 설명</div></details>
+        </main>
+      </div>
+      <p class="small mute" style="margin-top:8px"><code>layout="wide"</code>를 주면 가운데 좁은 칼럼 대신 화면 너비를 다 써요. 대시보드엔 거의 필수.</p>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.up{display:flex;flex-wrap:wrap;gap:10px;align-items:center;border:1.5px dashed color-mix(in srgb,var(--appink) 35%,transparent);border-radius:8px;padding:14px;background:var(--appside)}
+.up input[type=file]{font:14px inherit;max-width:100%}
+.dfwrap{overflow:auto;max-height:340px}
+</style>
+<section class="band" id="csv"><div class="wrap">
+  <h2>파일 업로드로 "아무 데이터나" 분석하는 웹앱이 된다</h2>
+  <p><b>파일 업로드(File Upload)</b>는 사용자의 컴퓨터에 있는 파일을 웹앱으로 보내는 기능이에요. <code>st.file_uploader()</code>로 만들어요. 아래 상자는 슬라이드 25 코드를 이 페이지에서 그대로 흉내 낸 거예요. 내 CSV를 올려도 되고(파일은 브라우저 밖으로 안 나가요), 샘플 AirPassengers를 불러와도 돼요.</p>
+  <div class="half">
+    <div>
+      <div class="codebox"><pre class="py">import streamlit as st
+import pandas as pd
+
+st.title("CSV 데이터 분석")
+
+uploaded_file = st.file_uploader(
+    "CSV 파일을 업로드하세요",
+    type=["csv"]
+)
+
+if uploaded_file is not None:
+    df = pd.read_csv(uploaded_file)
+    st.success("파일 업로드 완료")
+
+    st.subheader("데이터 미리보기")
+    st.dataframe(df.head())
+
+    st.subheader("기초 통계량")
+    st.dataframe(df.describe())
+else:
+    st.info("CSV 파일을 업로드하세요.")</pre></div>
+      <div class="panel scroll" style="margin-top:14px">
+        <table>
+          <tbody>
+            <tr><td><code>st.file_uploader()</code></td><td>파일을 고르고 올리는 화면</td></tr>
+            <tr><td><code>type=["csv"]</code></td><td>올릴 수 있는 파일 형식 제한</td></tr>
+            <tr><td><code>uploaded_file</code></td><td>업로드된 파일 객체. 아무것도 없으면 <code>None</code></td></tr>
+            <tr><td><code>if uploaded_file is not None</code></td><td>업로드됐는지 확인. 이게 없으면 첫 화면에서 바로 에러</td></tr>
+            <tr><td><code>pd.read_csv(uploaded_file)</code></td><td>파일 객체를 경로 대신 넣어도 DataFrame으로 읽혀요</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="mock">
+      <div class="t1">CSV 데이터 분석</div>
+      <div style="font-size:14px;margin-bottom:4px">CSV 파일을 업로드하세요</div>
+      <div class="up"><input type="file" id="csvIn" accept=".csv,text/csv" aria-label="CSV 파일 선택"><button class="stbtn" id="csvSample">샘플 AirPassengers.csv</button></div>
+      <div id="csvOut"><div class="alert info">CSV 파일을 업로드하세요.</div></div>
+    </div>
+  </div>
+  <div class="readout" style="margin-top:18px"><b>주의:</b> 업로드 기능 덕분에 특정 데이터에 묶이지 않지만, 사용자가 엉뚱한 파일을 올릴 수도 있어요. 분석에 필요한 <b>컬럼이 있는지, 형식(숫자, 날짜)이 맞는지</b>는 따로 검사해야 해요. 위 미리보기도 <code>time</code>, <code>value</code> 컬럼이 있는지 확인해서 알려줘요.</div>
+</div></section>
+
+<style>
+.conv{display:grid;gap:8px;margin-top:10px}
+.conv div{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:10px;align-items:center;border-bottom:1px solid var(--con);padding:6px 0}
+.conv b{font-family:ui-monospace,monospace;font-size:15px}
+.conv div.res{background:var(--y);color:var(--yi);padding:8px;border:0}
+.airfig{width:100%;height:300px;display:block;border:1.5px solid var(--line);background:var(--bg)}
+</style>
+<section class="band" id="air"><div class="wrap">
+  <h2>AirPassengers: 1949.083333을 1949년 2월 1일로 바꾸는 법</h2>
+  <p>1949년 1월부터 1960년 12월까지 <b>월별 국제선 항공 승객 수</b>(천 명)를 기록한 대표 시계열 데이터예요. 144개, 월 단위, <b>증가 추세 + 계절성</b>. 목표는 미래 승객 수 예측.</p>
+  <div class="half">
+    <div class="panel scroll">
+      <table>
+        <thead><tr><th>컬럼</th><th>의미</th></tr></thead>
+        <tbody><tr><td><code>Unnamed: 0</code></td><td>행 번호 (CSV 첫 열 이름이 비어 있어서 pandas가 붙인 이름)</td></tr><tr><td><code>time</code></td><td>관측 시점. <b>연도 + 소수</b>로 표현 (1/12 = 0.083333씩 증가)</td></tr><tr><td><code>value</code></td><td>그 달의 항공 승객 수 (천 명)</td></tr></tbody>
+      </table>
+      <table class="df" style="margin-top:6px"><thead><tr><th>Unnamed: 0</th><th class="n">time</th><th class="n">value</th></tr></thead><tbody id="airHead"></tbody></table>
+    </div>
+    <div>
+      <div class="codebox"><pre class="py">def preprocess(data):
+    year = data["time"].astype(int)
+    month = (
+        (data["time"] - year) * 12
+    ).round().astype(int) + 1
+
+    data["date"] = pd.to_datetime({
+        "year": year,
+        "month": month,
+        "day": 1
+    })
+
+    data = data[["date", "value"]]
+    data = data.sort_values("date")
+    data = data.set_index("date")
+    return data.asfreq("MS")</pre></div>
+    </div>
+  </div>
+
+  <h3>날짜 변환기: time 값을 넣어 보세요</h3>
+  <div class="half">
+    <div>
+      <div class="ctrl" style="margin-top:0"><label for="tIn" style="font-weight:600">time</label><input id="tIn" type="number" step="0.000001" value="1949.083333" style="font:16px inherit;min-height:44px;padding:6px 10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);width:11em"><button id="tRand">무작위 행</button></div>
+      <label style="display:flex;gap:8px;align-items:center;min-height:40px"><input type="checkbox" id="tNoRound" style="width:20px;height:20px">.round()를 빼면?</label>
+      <div class="conv" id="conv"></div>
+    </div>
+    <div class="panel">
+      <table>
+        <tbody>
+          <tr><th>연도 계산</th><td><code>time</code>의 정수 부분만 (<code>astype(int)</code>)</td></tr>
+          <tr><th>월 계산</th><td>소수 부분 × 12 → 반올림 → +1 (0월부터 세니까)</td></tr>
+          <tr><th>날짜 생성</th><td>연, 월, 일(1일)을 묶어서 <code>pd.to_datetime</code></td></tr>
+          <tr><th>컬럼 선택</th><td><code>date</code>, <code>value</code>만 남김</td></tr>
+          <tr><th>인덱스 설정</th><td><code>date</code>를 인덱스로. 그래야 시계열 함수, line_chart가 날짜를 x축으로 씀</td></tr>
+          <tr><th><code>asfreq("MS")</code></th><td>Month Start. 매월 1일 간격의 월간 주기를 명시. 빠진 달이 있으면 NaN 행이 생겨서 바로 드러나요. ARIMA도 주기 정보가 있어야 경고 없이 날짜로 예측해요.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <h3>Streamlit과 연결하면</h3>
+  <div class="two">
+    <div class="codebox"><pre class="py">if uploaded_file is not None:
+    raw_data = pd.read_csv(uploaded_file)
+    data = preprocess(raw_data)
+
+    st.subheader("시계열 데이터")
+    st.dataframe(data)
+
+    st.subheader("월별 항공 승객 수")
+    st.line_chart(data["value"])</pre></div>
+    <div><svg class="airfig" id="airFig" role="img" aria-label="AirPassengers 월별 항공 승객 수 1949년부터 1960년"></svg>
+    <p class="small mute" style="margin-top:6px">장기적으로 <b>올라가는 추세</b>, 매년 여름에 솟는 <b>계절 패턴</b>, 그리고 해가 갈수록 <b>출렁임이 커지는</b> 모양(곱셈형 계절성). 이 데이터가 예측 교과서에 꼭 나오는 이유예요.</p></div>
+  </div>
+</div></section>
+
+<style>
+.pipe{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;margin:16px 0 22px}
+.pipe div{border:1.5px solid var(--line);padding:14px;background:var(--bg);text-align:center}.pipe div b{display:block;font-size:17px}.pipe div small{color:var(--mute)}
+.pipe div.y{background:var(--y);color:var(--yi);border-color:#111}.pipe div.y small{color:#333}
+.pipe i{font-style:normal;font-weight:800;font-size:24px}
+@media(max-width:700px){.pipe{grid-template-columns:minmax(0,1fr)}.pipe i{transform:rotate(90deg);justify-self:center}}
+.rev{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:0;border-top:1.5px solid var(--line)}
+.rev div{padding:14px 14px 14px 0;border-bottom:1px solid var(--con)}
+.rev b{font-size:18px;display:block}
+</style>
+<section class="band" id="review"><div class="wrap">
+  <h2>리뷰: 분석은 원래 하던 대로, Streamlit은 그걸 서비스로 바꾼다</h2>
+  <div class="pipe">
+    <div><b>Data Analysis & AI Modeling</b><small>Pandas · Scikit-learn · Statsmodels · PyTorch</small></div><i>→</i>
+    <div class="y"><b>Streamlit</b><small>사용자 입력 · 분석 기능 연결 · 결과 시각화</small></div><i>→</i>
+    <div><b>Data & AI Application</b><small>사용자가 직접 쓰는 데이터 분석, AI 서비스</small></div>
+  </div>
+  <div class="rev" id="revList"></div>
+
+  <h3 style="margin-top:30px">배포(Deployment) 맛보기</h3>
+  <p class="small mute">슬라이드엔 용어만 나와서, 가장 흔한 방법을 보충했어요.</p>
+  <div class="steps">
+    <div class="step"><div><h4>requirements.txt 작성</h4><p>배포 서버가 무엇을 설치할지 알려주는 목록. 한 줄에 하나.</p><pre class="term">streamlit
+pandas
+matplotlib
+statsmodels</pre></div></div>
+    <div class="step"><div><h4>GitHub 저장소에 올리기</h4><p><code>app.py</code>, <code>requirements.txt</code>, 필요하면 데이터 파일. <code>.venv/</code>는 올리지 않아요(<code>.gitignore</code>에 추가).</p></div></div>
+    <div class="step"><div><h4>Streamlit Community Cloud에서 연결</h4><p>share.streamlit.io에 GitHub로 로그인 → 저장소, 브랜치, 메인 파일(app.py) 선택 → Deploy. 공개 URL이 생기고, GitHub에 push할 때마다 자동 반영돼요.</p></div></div>
+  </div>
+</div></section>
+
+<style>
+.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 24px;margin:8px 0 18px}
+.feat div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--con)}
+.feat code{white-space:normal;text-align:right}.feat span{flex:1}
+.app{display:grid;grid-template-columns:200px minmax(0,1fr);border:1.5px solid var(--line);background:var(--app);color:var(--appink);font-size:14px}
+@media(max-width:720px){.app{grid-template-columns:minmax(0,1fr)}}
+.app aside{background:var(--appside);padding:14px;display:grid;gap:10px;align-content:start}
+.app aside .t3{font-size:16px;margin:0}
+.app main{padding:16px}
+.app .pdq{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.app .metric{margin-right:22px}.app .metric b{font-size:26px}
+.fcfig{width:100%;height:300px;display:block}
+.app input[type=number],.app select{font:16px inherit;font-family:inherit;width:100%;min-height:40px;padding:6px 8px;border-radius:8px;border:1px solid color-mix(in srgb,var(--appink) 25%,transparent);background:var(--app);color:var(--appink)}
+.app .radio{display:flex;gap:14px;flex-wrap:wrap}.app .radio label{display:flex;align-items:center;gap:4px;min-height:36px}
+.app input[type=radio]{accent-color:var(--st);width:18px;height:18px}
+.dirty{font-size:13px;color:light-dark(#8a5a00,#ffd16a)}
+</style>
+<section class="band" id="task"><div class="wrap">
+  <h2>실습 과제: 시계열 예측 웹앱 완성하기</h2>
+  <p>지금까지 배운 걸 한 앱에 모아요. 아래는 과제 화면을 이 페이지에서 돌아가게 만든 미리보기예요. 사이드바에서 설정을 바꾸고 <b>예측 실행</b>을 눌러 보세요. 설정만 바꾸고 실행을 안 누르면 예측은 그대로 남아 있어요. 그게 <code>session_state</code>가 하는 일이에요.</p>
+  <div class="feat" id="feat"></div>
+  <div class="app">
+    <aside>
+      <div class="t3">분석 설정</div>
+      <div><div style="font-size:13px">CSV 파일 업로드</div><div class="drop" style="margin-top:4px"><span>AirPassengers.csv<br>업로드 완료</span></div></div>
+      <div><label for="fcH">예측 기간</label><select id="fcH"><option value="1">1개월</option><option value="3">3개월</option><option value="6" selected>6개월</option><option value="12">12개월</option></select></div>
+      <div><div style="font-size:14px">모델</div><div class="radio"><label><input type="radio" name="fcM" value="ARIMA" checked>ARIMA</label><label><input type="radio" name="fcM" value="SARIMA">SARIMA</label></div></div>
+      <div><div style="font-size:14px">ARIMA 차수 (p, d, q)</div><div class="pdq"><input type="number" id="fcp" min="0" max="5" value="2" aria-label="p"><input type="number" id="fcd" min="0" max="2" value="1" aria-label="d"><input type="number" id="fcq" min="0" max="5" value="1" aria-label="q"></div></div>
+      <button class="stbtn" id="fcRun" style="width:100%">예측 실행</button>
+      <div class="dirty" id="fcDirty"></div>
+    </aside>
+    <main>
+      <div class="t1" style="font-size:26px;font-weight:800">항공 승객 수 예측</div>
+      <div style="font-size:14px;opacity:.75;margin-bottom:8px">Time Series Forecasting Dashboard</div>
+      <div id="fcMetrics"></div>
+      <div class="tabs" role="tablist" id="fcTabs"><button class="on" data-t="0" role="tab">시계열 데이터 및 미래 예측</button><button data-t="1" role="tab">원본 데이터</button><button data-t="2" role="tab">기초 통계량</button></div>
+      <div id="fcT0"><svg class="fcfig" id="fcFig" role="img" aria-label="실제값과 예측값 그래프"></svg><div id="fcTable"></div></div>
+      <div id="fcT1" hidden><div class="dfwrap" id="fcRaw"></div></div>
+      <div id="fcT2" hidden><div id="fcDesc"></div></div>
+    </main>
+  </div>
+  <p class="small mute" style="margin-top:8px">브라우저에서는 statsmodels를 못 돌려서, 미리보기 예측선은 진짜 ARIMA가 아니라 "추세 × 월별 계절 비율"로 만든 근사예요. ARIMA 쪽은 계절성을 무시하고 완만하게, SARIMA 쪽은 계절 파도를 따라가게 흉내만 냈어요. p, d, q는 표시만 하고 계산엔 쓰지 않아요. 진짜 숫자는 아래 코드를 돌려서 보세요.</p>
+
+  <h3 style="margin-top:28px">추가 구현 기능 체크리스트</h3>
+  <div class="panel scroll">
+    <table class="stack">
+      <thead><tr><th>기능</th><th>함수</th><th>정답 코드에서</th></tr></thead>
+      <tbody id="extra"></tbody>
+    </table>
+  </div>
+
+  <h3 style="margin-top:28px">정답 예시 app.py (기본 + 추가 기능 전부)</h3>
+  <p>한 파일로 다 넣었어요. 숫자 주석을 따라 읽으면 슬라이드의 기능 목록 순서와 맞아요. 그래프 라벨은 Matplotlib 한글 폰트 문제를 피하려고 영어로 썼어요.</p>
+  <div class="codebox"><pre class="py" id="fullCode">import io
+
+import matplotlib.pyplot as plt
+import pandas as pd
+import streamlit as st
+from statsmodels.tsa.arima.model import ARIMA
+from statsmodels.tsa.statespace.sarimax import SARIMAX
+
+# 0. 페이지 설정: 반드시 첫 번째 st 명령
+st.set_page_config(page_title="항공 승객 수 예측", layout="wide")
+
+
+# ---------- 데이터 함수 ----------
+@st.cache_data
+def load_csv(file_bytes):
+    # 업로드 파일을 bytes로 받아야 캐시가 "같은 파일"을 알아봐요
+    return pd.read_csv(io.BytesIO(file_bytes))
+
+
+def preprocess(data):
+    data = data.copy()  # 캐시된 원본을 건드리지 않도록
+    year = data["time"].astype(int)
+    month = ((data["time"] - year) * 12).round().astype(int) + 1
+    data["date"] = pd.to_datetime({"year": year, "month": month, "day": 1})
+    data = data[["date", "value"]].sort_values("date").set_index("date")
+    return data.asfreq("MS")
+
+
+@st.cache_data
+def run_forecast(series, model_name, order, steps):
+    if model_name == "ARIMA":
+        fit = ARIMA(series, order=order).fit()
+    else:  # SARIMA: 12개월 계절 차수를 추가
+        fit = SARIMAX(series, order=order,
+                      seasonal_order=(1, 1, 1, 12)).fit(disp=False)
+    fc = fit.get_forecast(steps=steps)
+    ci = fc.conf_int()
+    out = pd.DataFrame({
+        "forecast": fc.predicted_mean,
+        "lower": ci.iloc[:, 0],
+        "upper": ci.iloc[:, 1],
+    })
+    out.index.name = "date"
+    return out
+
+
+# ---------- 사이드바: 입력 ----------
+st.sidebar.header("분석 설정")
+uploaded_file = st.sidebar.file_uploader("CSV 파일 업로드", type=["csv"])   # 1
+steps = st.sidebar.selectbox("예측 기간(개월)", [1, 3, 6, 12], index=2)     # 6
+model_name = st.sidebar.radio("모델", ["ARIMA", "SARIMA"])                 # 추가: 모델 선택
+p = st.sidebar.number_input("p", min_value=0, max_value=5, value=2)       # 추가: p, d, q
+d = st.sidebar.number_input("d", min_value=0, max_value=2, value=1)
+q = st.sidebar.number_input("q", min_value=0, max_value=5, value=1)
+run = st.sidebar.button("예측 실행")
+clear = st.sidebar.button("결과 지우기")
+
+# ---------- 제목 ----------
+st.title("항공 승객 수 예측")                                             # 추가: 제목, 설명
+st.write("CSV를 올리고 ARIMA/SARIMA로 미래 항공 승객 수를 예측하는 대시보드입니다.")
+
+if uploaded_file is None:
+    st.info("왼쪽 사이드바에서 CSV 파일을 업로드하세요.")
+    st.stop()  # 아래 코드는 실행하지 않고 여기서 멈춤
+
+# 2. 전처리 + 컬럼 검증
+raw = load_csv(uploaded_file.getvalue())
+missing = {"time", "value"} - set(raw.columns)
+if missing:
+    st.error(f"필요한 컬럼이 없습니다: {', '.join(sorted(missing))}")
+    st.stop()
+data = preprocess(raw)
+
+# 10. session_state 준비: 파일이 바뀌면 예전 결과는 지움
+if st.session_state.get("file_name") != uploaded_file.name or clear:
+    st.session_state["file_name"] = uploaded_file.name
+    st.session_state["results"] = {}
+
+# 3. 분석 지표 (추가: 평균, 최솟값, 최댓값)
+c1, c2, c3, c4 = st.columns(4)
+c1.metric("데이터 수", len(data))
+c2.metric("평균 (천 명)", f"{data['value'].mean():.1f}")
+c3.metric("최소 (천 명)", int(data["value"].min()))
+c4.metric("최대 (천 명)", int(data["value"].max()))
+
+# 추가: 탭으로 나누기
+tab1, tab2, tab3 = st.tabs(["시계열 그래프", "원본 데이터", "기초 통계량"])
+
+with tab1:
+    # 5. 시각화 + 추가: 특정 기간만 보기
+    first, last = data.index.min().date(), data.index.max().date()
+    period = st.date_input("보고 싶은 기간", value=(first, last),
+                           min_value=first, max_value=last)
+    if len(period) == 2:  # 시작일만 고른 순간엔 값이 1개
+        start, end = pd.Timestamp(period[0]), pd.Timestamp(period[1])
+        st.line_chart(data.loc[start:end, "value"])
+
+with tab2:
+    st.dataframe(data)                                                     # 4
+
+with tab3:
+    st.dataframe(data.describe())
+
+# 7. 모델 학습: 버튼을 누른 그 재실행에서만
+if run:
+    with st.spinner("모델 학습 중..."):
+        label = f"{model_name}({p},{d},{q}) {steps}m"
+        st.session_state["results"][label] = run_forecast(
+            data["value"], model_name, (int(p), int(d), int(q)), steps)
+
+# 8~10. 저장된 결과는 재실행돼도 계속 표시
+results = st.session_state["results"]
+if results:
+    st.subheader("실제값 vs 예측값")
+    fig, ax = plt.subplots(figsize=(10, 4))
+    ax.plot(data.index, data["value"], label="Actual", color="#1f5fbf")
+    for label, fc in results.items():  # 추가: 여러 모델 겹쳐 비교
+        ax.plot(fc.index, fc["forecast"], "--", label=label)
+        ax.fill_between(fc.index, fc["lower"], fc["upper"], alpha=0.15)
+    ax.axvline(data.index[-1], color="gray", linestyle=":")
+    ax.legend()
+    ax.grid(alpha=0.3)
+    st.pyplot(fig)
+
+    table = pd.concat({k: v["forecast"] for k, v in results.items()}, axis=1)
+    table.index = table.index.strftime("%Y-%m")
+    st.subheader("예측 결과")
+    st.dataframe(table.round(1))
+
+    # 9. 다운로드 (추가: 그래프도)
+    st.download_button("예측 결과 CSV 다운로드",
+                       table.to_csv().encode("utf-8-sig"),
+                       file_name="forecast.csv", mime="text/csv")
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    st.download_button("그래프 PNG 다운로드", buf.getvalue(),
+                       file_name="forecast.png", mime="image/png")
+else:
+    st.info("사이드바에서 설정을 고르고 [예측 실행]을 누르세요.")</pre></div>
+  <h3>정답 코드에서 짚을 포인트</h3>
+  <div class="cards">
+    <div class="card"><b>st.stop()</b>파일이 없거나 컬럼이 틀리면 그 아래를 실행하지 않고 멈춰요. <code>if</code> 안에 모든 코드를 들여쓰는 것보다 읽기 쉬워요.</div>
+    <div class="card"><b>getvalue()로 캐시</b>업로드 파일 객체 대신 그 bytes를 캐시 함수에 넘겨요. 같은 파일이면 다시 읽지 않아요.</div>
+    <div class="card"><b>results 딕셔너리</b>모델을 바꿔 가며 실행할 때마다 <code>session_state["results"]</code>에 쌓여서 ARIMA와 SARIMA가 한 그래프에 겹쳐져요. 이게 "모델 비교" 기능.</div>
+    <div class="card"><b>utf-8-sig</b>CSV를 엑셀로 열 때 한글이 안 깨지게 하는 인코딩.</div>
+  </div>
+</div></section>
+
+<style>
+.qz{display:grid;gap:14px;margin-top:14px}
+.qq{border:1.5px solid var(--line);padding:14px;background:var(--bg)}
+.qq h4{margin:0 0 10px;font-size:17px}
+.qq .opts{display:flex;flex-wrap:wrap;gap:8px}
+.qq .opts button{font-weight:500;border-radius:10px;text-align:left}
+.qq .opts button.right{background:var(--ok);color:#fff;border-color:var(--ok)}
+.qq .opts button.wrong{background:var(--bad);color:#fff;border-color:var(--bad)}
+.qq .ex{margin-top:10px;font-size:15px}
+.score{position:sticky;top:64px;z-index:3;display:inline-block;background:var(--y);color:var(--yi);padding:6px 14px;font-weight:800;border:1.5px solid #111}
+</style>
+<section class="band" id="quiz"><div class="wrap">
+  <h2>퀴즈: 12문제</h2>
+  <p>답을 누르면 바로 채점하고 이유를 보여줘요.</p>
+  <div class="score" id="score">0 / 12</div>
+  <div class="qz" id="qz"></div>
+  <div class="ctrl"><button id="qReset">다시 풀기</button></div>
+</div></section>
+
+<footer class="band wrap small mute" style="padding-top:10px">Data Science Lv2 · Streamlit 강의자료(34쪽)를 바탕으로 정리. 배포, 캐싱, 정답 코드는 수업 내용을 넘어 보충한 부분이에요.</footer>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const RX=/(#.*$)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|\b(import|from|as|def|return|if|elif|else|with|for|in|not|is|None|True|False|and|or)\b|\b(st|pd|np|plt|io)(?=\.)/gm;
+function hl(src){let out='',last=0;src.replace(RX,(m,c,s,k,l,off)=>{out+=esc(src.slice(last,off))+`<span class="${c?'c':s?'s':k?'k':'l'}">${esc(m)}</span>`;last=off+m.length;return m});return out+esc(src.slice(last))}
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- 차트 ---------- */
+const charts=new Map();
+const ro=new ResizeObserver(es=>{for(const e of es){const f=charts.get(e.target);f&&f()}});
+function plot(svg,cfg){const f=()=>draw(svg,cfg);if(!charts.has(svg))ro.observe(svg);charts.set(svg,f);f()}
+function nice(lo,hi,n){const span=hi-lo||1,raw=span/n,p=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].map(m=>m*p).find(s=>s>=raw);const a=Math.floor(lo/st)*st,b=Math.ceil(hi/st)*st,t=[];for(let v=a;v<=b+st/2;v+=st)t.push(+v.toFixed(6));return t}
+function draw(svg,{n,series,band=[],xt=[],yr,vline,axis='#888',grid=true}){
+  const W=svg.clientWidth||600,H=svg.clientHeight||240,L=44,R=12,T=12,B=26;
+  let vals=[];series.forEach(s=>s.v.forEach(v=>v!=null&&vals.push(v)));band.forEach(b=>{vals.push(...b.lo,...b.hi)});
+  const yt=yr?nice(yr[0],yr[1],5):nice(Math.min(...vals),Math.max(...vals),5),y0=yt[0],y1=yt[yt.length-1];
+  const X=i=>L+(W-L-R)*(n>1?i/(n-1):.5),Y=v=>T+(H-T-B)*(1-(v-y0)/(y1-y0));
+  let g='';
+  yt.forEach(v=>{g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${axis}" stroke-opacity="${grid?.25:0}"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="currentColor" opacity=".7">${v}</text>`});
+  if(y0<0&&y1>0)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(0)}" y2="${Y(0)}" stroke="currentColor" stroke-opacity=".6"/>`;
+  const step=Math.max(1,Math.ceil(xt.length/Math.max(2,Math.floor((W-L-R)/58))));
+  xt.forEach((t,j)=>{if(j%step)return;g+=`<text x="${X(t.i)}" y="${H-8}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">${esc(t.label)}</text>`});
+  band.forEach(b=>{const up=b.hi.map((v,j)=>`${X(b.s+j)},${Y(v)}`),dn=b.lo.map((v,j)=>`${X(b.s+j)},${Y(v)}`).reverse();g+=`<polygon points="${up.concat(dn).join(' ')}" fill="${b.c}" fill-opacity=".18"/>`});
+  if(vline!=null)g+=`<line x1="${X(vline)}" x2="${X(vline)}" y1="${T}" y2="${H-B}" stroke="currentColor" stroke-dasharray="3 4" stroke-opacity=".6"/>`;
+  series.forEach(s=>{const pts=s.v.map((v,j)=>v==null?null:`${X((s.s||0)+j)},${Y(v)}`).filter(Boolean);g+=`<polyline points="${pts.join(' ')}" fill="none" stroke="${s.c}" stroke-width="${s.w||2}" ${s.d?'stroke-dasharray="6 4"':''} stroke-linejoin="round"/>`;if(s.dots)s.v.forEach((v,j)=>{g+=`<circle cx="${X((s.s||0)+j)}" cy="${Y(v)}" r="3.5" fill="${s.c}"/>`})});
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
+}
+
+/* ---------- 데이터 ---------- */
+const AIR=[112,118,132,129,121,135,148,148,136,119,104,118,115,126,141,135,125,149,170,170,158,133,114,140,145,150,178,163,172,178,199,199,184,162,146,166,171,180,193,181,183,218,230,242,209,191,172,194,196,196,236,235,229,243,264,272,237,211,180,201,204,188,235,227,234,264,302,293,259,229,203,229,242,233,267,269,270,315,364,347,312,274,237,278,284,277,317,313,318,374,413,405,355,306,271,306,315,301,356,348,355,422,465,467,404,347,305,336,340,318,362,348,363,435,491,505,404,359,310,337,360,342,406,396,420,472,548,559,463,407,362,405,417,391,419,461,472,535,622,606,508,461,390,432];
+const AIRT=AIR.map((_,i)=>(1949+i/12).toFixed(6));
+const yearTicks=(n,off=0)=>Array.from({length:Math.ceil(n/12)},(_,k)=>({i:k*12,label:String(1949+k+off)})).filter(t=>t.i<n);
+const SAMPLE='"","time","value"\n'+AIR.map((v,i)=>`"${i+1}",${AIRT[i]},${v}`).join('\n');
+
+/* ---------- 히어로: Rerun 시뮬레이터 ---------- */
+const HERO=['import streamlit as st','import numpy as np','import pandas as pd','','st.title("회귀직선 시뮬레이션")','','b0 = st.slider("절편", 20, 80, 50)','b1 = st.slider("기울기", -5.0, 5.0, 3.0)','','x = np.arange(0, 11)','y = b0 + b1 * x','df = pd.DataFrame({"X": x, "Y": y})','','st.write(f"Y = {b0} + ({b1})X")','st.line_chart(df.set_index("X"))'];
+$('heroCode').innerHTML=HERO.map(l=>`<span class="ln">${hl(l)||' '}</span>`).join('');
+const lns=[...$('heroCode').children];let gen=0,runs=1;
+function heroOut(){const b0=+$('b0').value,b1=+$('b1').value;$('b0v').textContent=b0;$('b1v').textContent=b1.toFixed(2);$('o_write').textContent=`Y = ${b0} + (${b1.toFixed(1)})X`;
+  plot($('o_chart'),{n:11,series:[{v:Array.from({length:11},(_,x)=>b0+b1*x),c:'var(--stb)',w:2.5,dots:true}],xt:Array.from({length:11},(_,i)=>({i,label:String(i)})),yr:[-40,140]})}
+function rerun(who){
+  const my=++gen;runs++;$('rerunN').textContent=runs;$('rerunTxt').innerHTML=`${esc(who)}이(가) 바뀌어서 <b>1번 줄부터 15번 줄까지 전부</b> 다시 실행했어요. 슬라이더 값만 새 값으로 들어가요.`;
+  ['o_title','o_write','o_chart'].forEach(i=>$(i).classList.add('stale'));$('running').classList.add('on');
+  lns.forEach(l=>l.classList.remove('run','done'));
+  const fin=()=>{lns.forEach(l=>l.classList.remove('run'));$('running').classList.remove('on');['o_title','o_write','o_chart'].forEach(i=>$(i).classList.remove('stale'));heroOut()};
+  if(reduce){fin();return}
+  lns.forEach((l,i)=>setTimeout(()=>{if(my!==gen)return;lns.forEach(k=>k.classList.remove('run'));l.classList.add('run');for(let k=0;k<i;k++)lns[k].classList.add('done');
+    if(i===4)$('o_title').classList.remove('stale');if(i===13){heroOut();$('o_write').classList.remove('stale')}if(i===14)$('o_chart').classList.remove('stale');
+    if(i===lns.length-1)setTimeout(()=>{if(my===gen){fin();setTimeout(()=>my===gen&&lns.forEach(k=>k.classList.remove('done')),500)}},110)},i*65));
+}
+$('b0').addEventListener('input',()=>{$('b0v').textContent=$('b0').value});$('b1').addEventListener('input',()=>{$('b1v').textContent=(+$('b1').value).toFixed(2)});
+$('b0').addEventListener('change',()=>rerun('절편 슬라이더'));$('b1').addEventListener('change',()=>rerun('기울기 슬라이더'));
+heroOut();
+
+/* ---------- 웹 구조 ---------- */
+const WEB=[['c','dns','① 브라우저가 DNS에 "www.주소.com의 IP가 뭐야?" 하고 물어요.'],['dns','c','② DNS가 IP(예: 192.168.0.1)로 답해요.'],['c','ws','③ 그 IP의 웹 서버에 index.html을 요청해요.'],['was','db','④ 동적인 내용이 필요하면 웹 서버 뒤의 WAS(웹앱)가 커넥터로 DB에 요청해요.'],['db','was','⑤ DB가 데이터를 돌려주고 WAS가 페이지를 완성해요.'],['ws','c','⑥ 웹 서버가 index.html(html, JavaScript…)을 응답하고 브라우저가 그려요.']];
+let wi=0;const webShow=()=>{const[a,b,t]=WEB[wi];[...$('web').children].forEach(d=>d.classList.toggle('act',d.dataset.n===a||d.dataset.n===b));$('webTxt').textContent=t};
+$('webNext').onclick=()=>{wi=(wi+1)%WEB.length;webShow()};$('webPrev').onclick=()=>{wi=(wi+WEB.length-1)%WEB.length;webShow()};webShow();
+
+/* ---------- 출력 컴포넌트 ---------- */
+const sdf=(cols,rows,idx=true)=>`<div class="dfwrap"><table class="df"><thead><tr>${idx?'<th></th>':''}${cols.map(c=>`<th class="n">${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map((r,i)=>`<tr>${idx?`<th>${i}</th>`:''}${r.map(v=>`<td class="n">${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const MON=['Jan','Feb','Mar','Apr'],SAL=[120,135,128,150];
+const COMP=[
+ ['st.title()','st.title("월별 매출 분석")','페이지 제목. 페이지 맨 위 가장 큰 글씨, 보통 한 번.',()=>`<div class="t1">월별 매출 분석</div>`],
+ ['st.header()','st.header("데이터 분석 웹앱")','주요 섹션 제목.',()=>`<div class="t2">데이터 분석 웹앱</div>`],
+ ['st.subheader()','st.subheader("데이터 미리보기")','하위 섹션 제목.',()=>`<div class="t3">데이터 미리보기</div>`],
+ ['st.write()','st.write("안녕하세요. Streamlit입니다.")\nst.write(df)','만능 출력. 문자열이면 글, DataFrame이면 표, 그래프면 그래프로 알아서 보여줘요.',()=>`<p>안녕하세요. Streamlit입니다.</p>`+sdf(['month','sales'],MON.map((m,i)=>[m,SAL[i]]))],
+ ['st.markdown()','st.markdown("**굵게**, *기울임*, `코드`")','Markdown 문법으로 꾸민 글.',()=>`<p><b>굵게</b>, <i>기울임</i>, <code>코드</code></p>`],
+ ['st.dataframe()','st.dataframe(df)','인터랙티브 표. 열 머리를 눌러 정렬, 스크롤, 너비 조절.',()=>sdf(['month','sales'],MON.map((m,i)=>[m,SAL[i]]))],
+ ['st.table()','st.table(df)','정적인 표. 모든 행을 그대로 찍어요. 짧은 요약표용.',()=>`<table class="df" style="width:auto"><thead><tr><th></th><th>month</th><th class="n">sales</th></tr></thead><tbody>${MON.map((m,i)=>`<tr><th>${i}</th><td>${m}</td><td class="n">${SAL[i]}</td></tr>`).join('')}</tbody></table>`],
+ ['st.metric()','st.metric("총 매출액", 533, delta="+22")','핵심 성과 지표(KPI) 카드. delta로 변화량도 표시.',()=>`<div class="metric"><small>총 매출액</small><b>533</b><br><em>↑ +22</em></div>`],
+ ['st.line_chart()','st.line_chart(df.set_index("month"))','선 그래프. 인덱스가 x축.',()=>`<svg class="chart" id="cc"></svg>`,'line'],
+ ['st.bar_chart()','st.bar_chart(df.set_index("month"))','막대그래프. 범주 비교에.',()=>`<div style="display:flex;align-items:flex-end;gap:12px;height:200px;padding:10px 4px;border-bottom:1px solid currentColor">${SAL.map((v,i)=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px"><span style="font-size:12px">${v}</span><div style="width:100%;height:${v/150*150}px;background:var(--stb)"></div><span style="font-size:12px">${MON[i]}</span></div>`).join('')}</div>`],
+ ['st.pyplot()','fig, ax = plt.subplots()\nax.plot(df["month"], df["sales"], marker="o")\nst.pyplot(fig)','Matplotlib Figure를 그대로 표시. 세밀한 그래프가 필요할 때.',()=>`<svg class="chart" id="cc" style="background:#fff;color:#222;border:1px solid #ddd"></svg>`,'mpl']];
+$('compPick').innerHTML=COMP.map((c,i)=>`<button data-i="${i}">${c[0]}</button>`).join('');
+function comp(i){const c=COMP[i];[...$('compPick').children].forEach((b,j)=>b.classList.toggle('on',j===i));$('compCode').innerHTML=hl(c[1]);$('compDesc').textContent=c[2];$('compOut').innerHTML=c[3]();
+  if(c[4])plot($('cc'),{n:4,series:[{v:SAL,c:c[4]==='mpl'?'#1f77b4':'var(--stb)',w:2.5,dots:c[4]==='mpl'}],xt:MON.map((m,i)=>({i,label:m})),axis:c[4]==='mpl'?'#bbb':'#888'})}
+$('compPick').onclick=e=>{const b=e.target.closest('button');b&&comp(+b.dataset.i)};comp(0);
+$('salesOut').innerHTML=`<div class="t1">월별 매출 분석</div><div class="metric"><small>총 매출액</small><b>533</b></div>${sdf(['month','sales'],MON.map((m,i)=>[m,SAL[i]]))}<svg class="chart" id="salesC" style="height:180px"></svg>`;
+plot($('salesC'),{n:4,series:[{v:SAL,c:'var(--stb)',w:2.5}],xt:MON.map((m,i)=>({i,label:m}))});
+
+/* ---------- 위젯 ---------- */
+let wRuns=1,wClicked=false,wFile=null;
+const wVal=()=>({name:$('w_name').value,num:$('w_num').value,period:$('w_period').value,s:$('w_slider').value,r:document.querySelector('input[name=w_r]:checked').value,chk:$('w_chk').checked});
+function wRender(){const v=wVal(),py=s=>`<span class="v">${esc(s)}</span>`;
+  $('wVars').innerHTML=`<span class="c"># ${wRuns}번째 실행 결과</span>\nname    = st.text_input(...)    → ${py(JSON.stringify(v.name))}\nnum     = st.number_input(...)  → ${py(v.num===''?'0':v.num)}\nperiod  = st.selectbox(...)     → ${py(v.period)}\nvalue   = st.slider(...)        → ${py(v.s)}\nchoice  = st.radio(...)         → ${py("'"+v.r+"'")}\nshow    = st.checkbox(...)      → ${py(v.chk?'True':'False')}\nfile    = st.file_uploader(...) → ${py(wFile?'UploadedFile(name="AirPassengers.csv")':'None')}\nclicked = st.button("예측 실행")  → ${py(wClicked?'True':'False')}${wClicked?`\n\n<span class="c"># if clicked: 블록 실행됨</span>\n${py(`${v.period}개월 예측을 실행합니다`)}`:''}`.replace(/\n/g,'<br>')}
+function wRe(click=false){wRuns++;wClicked=click;wRender()}
+['w_name','w_num','w_period','w_slider','w_chk','w_rA','w_rB','w_rC'].forEach(i=>$(i).addEventListener('change',()=>wRe()));
+$('w_file').onclick=()=>{wFile=!wFile;$('w_fileTxt').textContent=wFile?'AirPassengers.csv 1.7KB':'파일 없음';$('w_file').textContent=wFile?'✕ 제거':'Browse files';wRe()};
+$('w_btn').onclick=()=>wRe(true);wRender();
+const s19=(click)=>{const n=$('s19n').value,p=$('s19p').value;$('s19o').innerHTML=click?`<p style="margin:0">${esc(n)}님, 안녕하세요.</p><p style="margin:0">예측 기간: ${esc(p)}개월</p>`:''};
+$('s19b').onclick=()=>s19(true);$('s19n').addEventListener('change',()=>s19(false));$('s19p').addEventListener('change',()=>s19(false));
+
+/* ---------- session_state ---------- */
+let ssB=0;
+$('ssPlus').onclick=()=>{ssB++;$('ssA').textContent=1;$('ssB').textContent=ssB;$('ssTxt').textContent='재실행 → count = 0으로 다시 시작 → 버튼이 True라 +1 → 항상 1. session_state 쪽은 계속 쌓여요.'};
+$('ssOther').onclick=()=>{$('ssA').textContent=0;$('ssB').textContent=ssB;$('ssTxt').textContent='버튼을 안 누른 재실행: 일반 변수는 0으로 돌아가고, session_state는 그대로.'};
+
+/* ---------- 캐싱 ---------- */
+const cache=new Set();let caBusy=0;
+function caRun(why){const on=$('caOn').checked,p=$('caP').value,hit=on&&cache.has(p),my=++caBusy,bar=$('caBar');
+  const log=t=>{$('caLog').innerHTML=`<div>${esc(t)}</div>`+$('caLog').innerHTML.split('</div>').slice(0,4).join('</div>')+''};
+  if(hit){bar.style.transition='none';bar.style.width='100%';$('caTxt').innerHTML=`<b>캐시 적중.</b> p=${esc(p)} 결과를 이미 기억하고 있어서 0초.`;log(`${why}: p=${p} → 캐시에서 꺼냄 (0초)`);return}
+  bar.style.transition='none';bar.style.width='0';$('caTxt').textContent=`모델 학습 중… (p=${p})`;
+  requestAnimationFrame(()=>{bar.style.transition=reduce?'none':'width 1.5s linear';bar.style.width='100%'});
+  setTimeout(()=>{if(my!==caBusy)return;if(on)cache.add(p);$('caTxt').innerHTML=on?`학습 완료 1.5초. p=${esc(p)} 결과를 <b>캐시에 저장</b>했어요. 같은 값이면 다음엔 즉시.`:'학습 완료 1.5초. 캐시가 없어서 다음 재실행 때 또 1.5초.';log(`${why}: p=${p} → 새로 계산 (1.5초)`)},reduce?50:1500)}
+$('caRe').onclick=()=>caRun('재실행');$('caP').onchange=()=>caRun('p 변경');$('caOn').onchange=()=>{cache.clear();$('caLog').innerHTML='';$('caTxt').textContent=$('caOn').checked?'캐시를 켰어요. 같은 p로 두 번 실행해 보세요.':'캐시를 껐어요.'};
+
+/* ---------- 레이아웃 ---------- */
+const LAY=[['cfg','import streamlit as st'],['',''],['cfg','st.set_page_config(layout="wide")'],['title','st.title("데이터 분석 대시보드")'],['',''],['sb','period = st.sidebar.selectbox('],['sb','    "예측 기간",'],['sb','    [1, 3, 6, 12]'],['sb',')'],['',''],['cols','col1, col2, col3 = st.columns(3)'],['cols','col1.metric("방문자 수", 10000)'],['cols','col2.metric("구매 고객 수", 900)'],['cols','col3.metric("구매 전환율", "9%")'],['',''],['tabs','tab1, tab2 = st.tabs(["데이터", "분석 결과"])'],['tabs','with tab1:'],['tabs','    st.write("원본 데이터 표시 영역")'],['tabs','with tab2:'],['tabs','    st.write("분석 결과 표시 영역")'],['',''],['exp','with st.expander("상세 설명"):'],['exp','    st.write("분석 방법 및 모델 설명")']];
+$('layCode').innerHTML=LAY.map(([k,l])=>`<span class="ln" data-c="${k}">${hl(l)||' '}</span>`).join('');
+const lit=k=>{document.querySelectorAll('#layCode .ln').forEach(e=>e.classList.toggle('lit',!!k&&e.dataset.c===k));document.querySelectorAll('.dash [data-k],.dash[data-k]').forEach(e=>e.classList.toggle('lit',!!k&&e.dataset.k===k))};
+document.querySelectorAll('.dash [data-k]').forEach(e=>{e.addEventListener('mouseenter',()=>lit(e.dataset.k));e.addEventListener('click',ev=>{ev.stopPropagation();lit(e.dataset.k)})});
+document.querySelector('.dash').addEventListener('mouseleave',()=>lit(''));document.querySelector('.dash').addEventListener('click',()=>lit('cfg'));
+$('layCode').onclick=e=>{const l=e.target.closest('.ln');l&&l.dataset.c&&lit(l.dataset.c)};
+document.querySelector('.dash .tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;[...b.parentNode.children].forEach(x=>x.classList.toggle('on',x===b));$('tabBody').textContent=b.dataset.tab==='0'?'원본 데이터 표시 영역':'분석 결과 표시 영역'};
+
+/* ---------- CSV 업로드 ---------- */
+function parseCSV(t){const rows=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);f='';if(r.length>1||r[0]!=='')rows.push(r);r=[]}else f+=c}if(f!==''||r.length){r.push(f);rows.push(r)}return rows}
+const fmt=v=>{if(!isFinite(v))return'NaN';const a=Math.abs(v);return Number.isInteger(v)&&a<1e9?String(v):v.toFixed(6)};
+function q(a,p){const s=[...a].sort((x,y)=>x-y),h=(s.length-1)*p,lo=Math.floor(h);return s[lo]+(s[Math.min(lo+1,s.length-1)]-s[lo])*(h-lo)}
+function describe(cols,data){const num=cols.map((c,j)=>data.every(r=>r[j]===''||isFinite(+r[j]))?j:-1).filter(j=>j>=0);
+  const stats=['count','mean','std','min','25%','50%','75%','max'];
+  const vals=num.map(j=>data.map(r=>r[j]).filter(v=>v!=='').map(Number));
+  const row=s=>vals.map(a=>{const n=a.length,m=a.reduce((x,y)=>x+y,0)/n;return s==='count'?n.toFixed(6):s==='mean'?m.toFixed(6):s==='std'?Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/(n-1)).toFixed(6):s==='min'?Math.min(...a).toFixed(6):s==='max'?Math.max(...a).toFixed(6):q(a,parseInt(s)/100).toFixed(6)});
+  return `<div class="dfwrap"><table class="df"><thead><tr><th></th>${num.map(j=>`<th class="n">${esc(cols[j])}</th>`).join('')}</tr></thead><tbody>${stats.map(s=>`<tr><th>${s}</th>${row(s).map(v=>`<td class="n">${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
+function showCSV(text,name){try{const rows=parseCSV(text.replace(/^\uFEFF/,''));if(rows.length<2)throw new Error('행이 부족해요');
+  const cols=rows[0].map((c,j)=>c.trim()===''?`Unnamed: ${j}`:c.trim()),data=rows.slice(1);
+  const ok=cols.includes('time')&&cols.includes('value');
+  $('csvOut').innerHTML=`<div class="alert ok">파일 업로드 완료 · ${esc(name)} · ${data.length}행 × ${cols.length}열</div><div class="t3" style="margin-top:12px">데이터 미리보기</div>${sdf(cols,data.slice(0,5).map(r=>cols.map((_,j)=>r[j]??'')))}<div class="t3" style="margin-top:12px">기초 통계량</div>${describe(cols,data)}<div class="alert ${ok?'info':'warn'}">${ok?'time, value 컬럼이 있어요. AirPassengers 전처리(preprocess)를 그대로 쓸 수 있어요.':'time, value 컬럼이 없어요. 이 파일로는 preprocess()가 KeyError를 내요. 미리 검증이 필요한 이유!'}</div>`}catch(e){$('csvOut').innerHTML=`<div class="alert err">읽지 못했어요: ${esc(e.message)}</div>`}}
+$('csvIn').onchange=async()=>{const f=$('csvIn').files[0];if(!f){$('csvOut').innerHTML='<div class="alert info">CSV 파일을 업로드하세요.</div>';return}if(f.size>20e6){$('csvOut').innerHTML='<div class="alert err">20MB 이하 파일만 미리 볼 수 있어요(Streamlit 기본 한도는 200MB).</div>';return}showCSV(await f.text(),f.name)};
+$('csvSample').onclick=()=>showCSV(SAMPLE,'AirPassengers.csv');
+
+/* ---------- AirPassengers ---------- */
+$('airHead').innerHTML=AIR.slice(0,5).map((v,i)=>`<tr><td>${i+1}</td><td class="n">${AIRT[i]}</td><td class="n">${v}</td></tr>`).join('');
+plot($('airFig'),{n:144,series:[{v:AIR,c:'var(--blue)',w:1.8}],xt:yearTicks(144)});
+function conv(){const t=parseFloat($('tIn').value),nr=$('tNoRound').checked;if(!isFinite(t)){$('conv').innerHTML='';return}
+  const y=Math.trunc(t),fr=t-y,x12=fr*12,r=nr?Math.trunc(x12):Math.round(x12),m=r+1,ok=m>=1&&m<=12;
+  const rows=[['year = astype(int)',y],['time − year',fr.toFixed(6)],['× 12',x12.toFixed(6)],[nr?'astype(int) (버림!)':'.round().astype(int)',r],['+ 1 → month',m]];
+  $('conv').innerHTML=rows.map(([a,b])=>`<div><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('')+`<div class="res"><b>date</b><span>${ok?`${y}-${String(m).padStart(2,'0')}-01`:'달이 범위 밖이에요'}${nr&&Math.round(x12)!==Math.trunc(x12)?' ← 원래는 '+y+'-'+String(Math.round(x12)+1).padStart(2,'0')+'-01이어야 해요. 소수 계산 오차(0.999996)를 버림하면 한 달씩 밀려요!':''}</span></div>`}
+$('tIn').oninput=conv;$('tNoRound').onchange=conv;$('tRand').onclick=()=>{$('tIn').value=AIRT[Math.floor(Math.random()*144)];conv()};conv();
+
+/* ---------- 리뷰 ---------- */
+$('revList').innerHTML=[['Streamlit','Python 기반 데이터 분석, AI 웹앱 구현 프레임워크'],['Client / Server','사용자 화면(브라우저)과 Python 실행 환경'],['Component','웹 화면을 이루는 요소. st.title, st.dataframe…'],['Widget','사용자 입력을 받는 UI 요소. 반환값이 곧 변수'],['Rerun','입력이 바뀔 때마다 스크립트 전체 재실행'],['Layout','sidebar, columns, tabs, expander로 배치'],['Session State','재실행 사이에도 사용자별 상태 유지'],['Caching','반복 연산 방지, 결과 재사용'],['Deployment','다른 사람이 쓸 수 있게 웹앱을 공개']].map(([a,b])=>`<div><b>${a}</b>${b}</div>`).join('');
+
+/* ---------- 실습 과제 ---------- */
+$('feat').innerHTML=[['사용자 파일 업로드','st.file_uploader()'],['시계열 데이터 전처리','Pandas'],['분석 지표 표시','st.metric()'],['원본 데이터 확인','st.dataframe()'],['시계열 데이터 시각화','st.line_chart()'],['예측 기간 선택','st.selectbox()'],['예측 모델 학습','ARIMA'],['실제값 및 예측값 시각화','Matplotlib'],['예측 결과 다운로드','st.download_button()'],['예측 결과 유지','st.session_state']].map(([a,b],i)=>`<div><span>${i+1}. ${a}</span><code>${b}</code></div>`).join('');
+$('extra').innerHTML=[['웹앱 제목과 설명 변경','st.title(), st.write()','"# 추가: 제목, 설명" 부분'],['평균, 최솟값, 최댓값 출력','st.metric()','st.columns(4)로 네 칸'],['원본 데이터와 기초 통계량을 별도 탭에','st.tabs()','tab2, tab3'],['ARIMA p, d, q를 사용자가 선택','st.number_input()','사이드바 세 칸 → order=(p, d, q)'],['실제 데이터의 특정 기간만 시각화','st.date_input()','범위(튜플)로 받아 data.loc[start:end]'],['예측 결과 및 그래프 다운로드','st.download_button()','CSV는 to_csv(), 그래프는 savefig → BytesIO'],['ARIMA와 SARIMA 예측 비교','모델 선택 위젯','st.radio + results 딕셔너리에 쌓아 겹쳐 그리기']].map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('');
+(()=>{const n=144,mean=AIR.reduce((a,b)=>a+b)/n;
+  $('fcMetrics').innerHTML=[['데이터 수',n],['평균 (천 명)',mean.toFixed(1)],['최소 (천 명)',Math.min(...AIR)],['최대 (천 명)',Math.max(...AIR)]].map(([a,b])=>`<div class="metric"><small>${a}</small><b>${b}</b></div>`).join('');
+  // 계절 비율: 2x12 중심이동평균 대비
+  const ma=AIR.map((_,i)=>{if(i<6||i>n-7)return null;let s=AIR[i-6]/2+AIR[i+6]/2;for(let k=-5;k<=5;k++)s+=AIR[i+k];return s/12});
+  const sf=Array(12).fill(0).map((_,m)=>{const r=[];for(let i=m;i<n;i+=12)ma[i]&&r.push(AIR[i]/ma[i]);return r.reduce((a,b)=>a+b)/r.length});
+  const norm=sf.reduce((a,b)=>a+b)/12;sf.forEach((v,i)=>sf[i]=v/norm);
+  const ds=AIR.map((v,i)=>Math.log(v/sf[i%12])),t0=n-48,xs=ds.slice(t0).map((_,i)=>t0+i),ys=ds.slice(t0);
+  const xm=xs.reduce((a,b)=>a+b)/48,ym=ys.reduce((a,b)=>a+b)/48,b=xs.reduce((a,x,i)=>a+(x-xm)*(ys[i]-ym),0)/xs.reduce((a,x)=>a+(x-xm)**2,0),a=ym-b*xm;
+  const res=ys.map((y,i)=>y-(a+b*xs[i])),sig=Math.sqrt(res.reduce((s,r)=>s+r*r,0)/46);
+  function fc(model,h){const out=[];for(let k=1;k<=h;k++){const t=n-1+k,lvl=Math.exp(a+b*t);
+      if(model==='SARIMA'){const v=lvl*sf[t%12],e=1.96*sig*Math.sqrt(k)*v;out.push([v,v-e,v+e])}
+      else{const v=lvl+(AIR[n-1]-lvl)*.55**k+12*Math.sin(k*1.3)*.6**k,e=1.96*34*Math.sqrt(k);out.push([v,v-e,v+e])}}return out}
+  let saved=null;const cur=()=>({h:+$('fcH').value,m:document.querySelector('input[name=fcM]:checked').value,pdq:[$('fcp').value,$('fcd').value,$('fcq').value].join(',')});
+  const key=c=>`${c.m} ${c.h} ${c.pdq}`;
+  function render(){const c=cur();$('fcDirty').textContent=saved&&key(c)!==saved.key?'설정이 바뀌었어요. [예측 실행]을 눌러야 반영돼요. 지금 그래프는 session_state에 저장된 이전 결과예요.':'';
+    const lab=[...yearTicks(n)];if(!saved){plot($('fcFig'),{n,series:[{v:AIR,c:'var(--stb)',w:1.6}],xt:lab});$('fcTable').innerHTML='<div class="alert info">사이드바에서 설정을 고르고 [예측 실행]을 누르세요.</div>';return}
+    const f=saved.f,N=n+f.length;lab.push({i:N-1,label:''});
+    plot($('fcFig'),{n:N,series:[{v:AIR,c:'var(--stb)',w:1.6},{v:[AIR[n-1],...f.map(r=>r[0])],s:n-1,c:'#f08a24',w:2.2,d:true}],band:[{lo:f.map(r=>r[1]),hi:f.map(r=>r[2]),s:n,c:'#f08a24'}],vline:n-1,xt:lab});
+    const ym=k=>`1961-${String(k+1).padStart(2,'0')}`;
+    $('fcTable').innerHTML=`<div class="t3" style="margin-top:6px">예측 결과 · ${esc(saved.label)}</div>${sdf(['date','forecast','lower','upper'],f.map((r,k)=>[ym(k),r[0].toFixed(1),r[1].toFixed(1),r[2].toFixed(1)]),false)}<button class="stbtn" id="fcCopy">⤓ 예측 결과 CSV 복사</button> <span class="small" id="fcCopied"></span>`;
+    $('fcCopy').onclick=async()=>{const csv='date,forecast,lower,upper\n'+f.map((r,k)=>[ym(k),...r.map(v=>v.toFixed(1))].join(',')).join('\n');try{await navigator.clipboard.writeText(csv);$('fcCopied').textContent='복사했어요 (실제 앱에선 st.download_button으로 파일 다운로드)'}catch{$('fcCopied').textContent='이 화면에선 복사가 막혀 있어요'}}}
+  $('fcRun').onclick=()=>{const c=cur();saved={key:key(c),f:fc(c.m,c.h),label:`${c.m}(${c.pdq}) · ${c.h}개월`};render()};
+  ['fcH','fcp','fcd','fcq'].forEach(i=>$(i).addEventListener('change',render));document.querySelectorAll('input[name=fcM]').forEach(e=>e.addEventListener('change',render));
+  $('fcTabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;[...b.parentNode.children].forEach(x=>x.classList.toggle('on',x===b));[0,1,2].forEach(i=>$('fcT'+i).hidden=String(i)!==b.dataset.t);if(b.dataset.t==='0')render()};
+  const dates=AIR.map((_,i)=>`${1949+Math.floor(i/12)}-${String(i%12+1).padStart(2,'0')}-01`);
+  $('fcRaw').innerHTML=`<table class="df"><thead><tr><th>date</th><th class="n">value</th></tr></thead><tbody>${AIR.map((v,i)=>`<tr><th>${dates[i]}</th><td class="n">${v}</td></tr>`).join('')}</tbody></table>`;
+  $('fcDesc').innerHTML=describe(['value'],AIR.map(v=>[String(v)]));
+  render()})();
+
+/* ---------- 코드 하이라이트 + 복사 ---------- */
+document.querySelectorAll('.codebox pre.py').forEach(p=>{if(p.id==='compCode')return;const src=p.textContent;p.innerHTML=hl(src);const b=document.createElement('button');b.className='cp';b.textContent='Copy';b.onclick=async()=>{try{await navigator.clipboard.writeText(src);b.textContent='복사됨'}catch{b.textContent='복사 실패'}setTimeout(()=>b.textContent='Copy',1400)};p.parentNode.appendChild(b)});
+
+/* ---------- 설치 체크 ---------- */
+{const K='st-setup-v1';let saved={};try{saved=JSON.parse(localStorage.getItem(K)||'{}')}catch{}
+const boxes=[...document.querySelectorAll('[data-g]')];
+const upd=()=>{let n=0;boxes.forEach(b=>{b.closest('li').classList.toggle('done',b.checked);b.checked&&n++});$('gDone').textContent=n;$('gBar').style.width=n/13*100+'%'};
+boxes.forEach(b=>{b.checked=!!saved[b.dataset.g];b.onchange=()=>{saved[b.dataset.g]=b.checked;try{localStorage.setItem(K,JSON.stringify(saved))}catch{}upd()}});
+$('gReset').onclick=()=>{saved={};try{localStorage.removeItem(K)}catch{}boxes.forEach(b=>b.checked=false);upd()};upd();}
+document.querySelectorAll('.codebox pre.cmd').forEach(p=>{const src=p.textContent;const b=document.createElement('button');b.className='cp';b.textContent='Copy';b.onclick=async()=>{try{await navigator.clipboard.writeText(src);b.textContent='복사됨'}catch{b.textContent='복사 실패'}setTimeout(()=>b.textContent='Copy',1400)};p.parentNode.appendChild(b)});
+
+/* ---------- 퀴즈 ---------- */
+const QZ=[
+ ['Streamlit 웹앱을 실행하는 명령은?',['python app.py','streamlit run app.py','python -m venv app.py'],1,'python app.py는 터미널에서 한 번 돌고 끝나요. 웹 서버를 띄우려면 streamlit run.'],
+ ['슬라이더 값을 바꾸면 Streamlit은 무엇을 하나요?',['슬라이더와 연결된 줄만 다시 실행','app.py 전체를 맨 위부터 다시 실행','브라우저만 새로고침'],1,'이게 Rerun. 위젯이 바뀌면 스크립트 전체가 처음부터 다시 돌아요.'],
+ ['st.button("확인")의 반환값이 True인 때는?',['한 번 누르면 그 뒤로 계속','클릭 직후의 그 한 번의 재실행 동안만','마우스를 올리고 있는 동안'],1,'다음 재실행에선 다시 False. 결과를 유지하려면 session_state에 저장해요.'],
+ ['재실행돼도 값을 잃지 않는 저장 공간은?',['전역 변수','st.session_state','st.sidebar'],1,'일반 변수는 재실행마다 초기화. session_state는 사용자 세션별로 유지돼요.'],
+ ['CSV 읽기처럼 같은 입력에 같은 결과인 무거운 계산을 반복하지 않게 하려면?',['@st.cache_data','st.rerun()','st.expander()'],0,'cache_data는 입력이 같으면 저장된 결과를 돌려줘요. 모델 객체, DB 연결은 cache_resource.'],
+ ['화면 왼쪽에 별도 입력 영역을 만드는 것은?',['st.columns()','st.sidebar','st.container()'],1,'st.sidebar.selectbox(...)처럼 앞에 붙여 써요.'],
+ ['정렬, 스크롤이 되는 인터랙티브 표는?',['st.table()','st.dataframe()','st.metric()'],1,'st.table은 정적 표. 인터랙티브는 dataframe.'],
+ ['파일을 아직 안 올렸을 때 uploaded_file의 값은?',['빈 DataFrame','None','"" (빈 문자열)'],1,'그래서 if uploaded_file is not None: 으로 확인해요.'],
+ ['AirPassengers의 time = 1949.833333은 몇 월?',['10월','11월','12월'],1,'0.833333 × 12 = 10 → 반올림 10 → +1 = 11월.'],
+ ['asfreq("MS")의 뜻은?',['매월 마지막 날 기준','매월 첫째 날 기준 월간 주기','밀리초 단위'],1,'MS = Month Start. 매월 1일 간격의 월간 시계열로 주기를 명시해요.'],
+ ['실습에서 서버와 클라이언트가 같은 컴퓨터일 때 쓰는 주소는?',['192.168.0.1','127.0.0.1 (localhost)','8.8.8.8'],1,'127.0.0.1 = localhost = 나 자신. Streamlit 기본 포트는 8501.'],
+ ['VS Code 터미널에서 Streamlit 서버를 끄는 키는?',['Ctrl + S','Ctrl + C','F5'],1,'터미널 안을 한 번 클릭하고 Ctrl + C. Ctrl + S는 저장(Auto rerun이면 화면 갱신).']];
+let score=0;
+function quiz(){score=0;$('score').textContent=`0 / ${QZ.length}`;$('qz').innerHTML=QZ.map(([qq,o],i)=>`<div class="qq" data-i="${i}"><h4>${i+1}. ${esc(qq)}</h4><div class="opts">${o.map((t,j)=>`<button data-j="${j}">${esc(t)}</button>`).join('')}</div><div class="ex" aria-live="polite"></div></div>`).join('')}
+$('qz').onclick=e=>{const b=e.target.closest('.opts button');if(!b)return;const box=b.closest('.qq');if(box.dataset.done)return;box.dataset.done=1;const[, ,ans,ex]=QZ[+box.dataset.i],j=+b.dataset.j;
+  box.querySelectorAll('.opts button')[ans].classList.add('right');if(j!==ans)b.classList.add('wrong');else score++;
+  $('score').textContent=`${score} / ${QZ.length}`;box.querySelector('.ex').innerHTML=`<b>${j===ans?'정답!':'아쉬워요.'}</b> ${esc(ex)}`};
+$('qReset').onclick=quiz;quiz();
+}
+</script>
+</body>
+</html>
